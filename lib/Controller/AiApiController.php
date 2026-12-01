@@ -18,9 +18,10 @@ use OCP\IUserSession;
  * queued lrc_aijob and returns its id; the UI polls jobs/{id}. A request
  * thread never blocks on the provider (§8 latency).
  *
- * Zero learner surface: this controller is the only AI path and every
- * method runs the full gate (role → master+ack → feature → license →
- * provider → caps). The companion API exposes no AI routes.
+ * Zero learner surface: this controller is the only AI HTTP path, while
+ * AiAssistService::submit() itself runs the full gate (role → master+ack →
+ * feature → license → provider → caps) so authorization does not depend on
+ * controller discipline. The companion API exposes no AI routes.
  */
 class AiApiController extends ApiController
 {
@@ -49,8 +50,7 @@ class AiApiController extends ApiController
 	public function draft(): JSONResponse
 	{
 		$uid = $this->uid();
-		$this->ai->gate($uid, 'draft');
-		$job = $this->ai->submit($uid, 'draft', $this->ai->buildInput('draft', $this->request->getParams()));
+		$job = $this->ai->submit($uid, 'draft', $this->request->getParams());
 		return $this->json(['job_id' => (int)$job->getId(), 'status' => $job->getStatus()], 202);
 	}
 
@@ -59,8 +59,7 @@ class AiApiController extends ApiController
 	public function improve(): JSONResponse
 	{
 		$uid = $this->uid();
-		$this->ai->gate($uid, 'improve');
-		$job = $this->ai->submit($uid, 'improve', $this->ai->buildInput('improve', $this->request->getParams()));
+		$job = $this->ai->submit($uid, 'improve', $this->request->getParams());
 		return $this->json(['job_id' => (int)$job->getId(), 'status' => $job->getStatus()], 202);
 	}
 
@@ -69,8 +68,7 @@ class AiApiController extends ApiController
 	public function reviewAssist(): JSONResponse
 	{
 		$uid = $this->uid();
-		$this->ai->gate($uid, 'review_assist');
-		$job = $this->ai->submit($uid, 'review_assist', $this->ai->buildInput('review_assist', $this->request->getParams()));
+		$job = $this->ai->submit($uid, 'review_assist', $this->request->getParams());
 		return $this->json(['job_id' => (int)$job->getId(), 'status' => $job->getStatus()], 202);
 	}
 
@@ -79,11 +77,10 @@ class AiApiController extends ApiController
 	public function summary(int $courseId): JSONResponse
 	{
 		$uid = $this->uid();
-		$this->ai->gate($uid, 'summary');
 		if ($courseId <= 0) {
 			throw new ValidationException(['course_id' => 'required']);
 		}
-		$job = $this->ai->submit($uid, 'summary', $this->ai->buildInput('summary', ['course_id' => $courseId]));
+		$job = $this->ai->submit($uid, 'summary', ['course_id' => $courseId]);
 		return $this->json(['job_id' => (int)$job->getId(), 'status' => $job->getStatus()], 202);
 	}
 

@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Service;
 
 use OCA\LearnCheck\Db\Attempt;
+use OCA\LearnCheck\Db\AttemptEvent;
+use OCA\LearnCheck\Db\AttemptEventMapper;
 use OCA\LearnCheck\Db\AttemptMapper;
+use OCA\LearnCheck\Db\AttemptProjection;
+use OCA\LearnCheck\Db\AttemptProjectionMapper;
 use OCA\LearnCheck\Db\Attsnap;
 use OCA\LearnCheck\Db\AttsnapMapper;
 use OCA\LearnCheck\Db\ModuleMapper;
@@ -30,6 +34,8 @@ class AttemptService
 {
 	public function __construct(
 		private readonly AttemptMapper $attempts,
+		private readonly AttemptProjectionMapper $projections,
+		private readonly AttemptEventMapper $events,
 		private readonly AttsnapMapper $snaps,
 		private readonly ResponseMapper $responses,
 		private readonly ReviewMapper $reviews,
@@ -92,6 +98,7 @@ class AttemptService
 			$sampled = $this->interleaveDue($uid, (int)$module->getCourseId(), (int)$poolId, $sampled, $count, $seed);
 		}
 
+		$questionIds = array_map(fn ($q) => (int)$q->getId(), $sampled);
 		$attempt = new Attempt();
 		$attempt->setUserId($uid);
 		$attempt->setQuizKind($module->getKind() === 'exam' ? 'exam' : 'practice');
@@ -99,8 +106,8 @@ class AttemptService
 		$attempt->setModuleId($moduleId);
 		$attempt->setRequestId($requestId !== '' ? $requestId : null);
 		$attempt->setSeed((string)$seed);
-		$attempt->setState('in_progress');
 		$attempt->setConfigJson((string)$module->getPayloadJson());
+		$attempt->setQuestionIds(json_encode($questionIds));
 		$attempt->setStartedAt(new \DateTime());
 		if ($module->getKind() === 'exam') {
 			$minutes = max(1, (int)($payload['duration_minutes'] ?? 60));
@@ -109,10 +116,8 @@ class AttemptService
 		$this->db->beginTransaction();
 		try {
 			$attempt = $this->attempts->insert($attempt);
-			$questionIds = [];
 			$pos = 0;
 			foreach ($sampled as $q) {
-				$questionIds[] = (int)$q->getId();
 				$snap = new Attsnap();
 				$snap->setAttemptId((int)$attempt->getId());
 				$snap->setQuestionId((int)$q->getId());
@@ -125,13 +130,36 @@ class AttemptService
 				$snap->setCreatedAt(new \DateTime());
 				$this->snaps->insert($snap);
 			}
-			$attempt->setQuestionIds(json_encode($questionIds));
-			$attempt = $this->attempts->update($attempt);
+			$projection = new AttemptProjection();
+			$projection->setAttemptId((int)$attempt->getId());
+			$projection->setState('in_progress');
+			$projection->setOpenUserId($uid);
+			$projection->setOpenModuleId($moduleId);
+			$this->projections->insert($projection);
 			$this->db->commit();
 		} catch (\Throwable $e) {
 			$this->db->rollBack();
+			if ($this->isUniqueViolation($e)) {
+				// Two concurrent starts can race either the request_id fact key or
+				// the projection's open (user,module) key. Return the winner instead
+				// of double-spawning; the loser transaction is already rolled back.
+				if ($requestId !== '') {
+					$existing = $this->attempts->findByRequestId($uid, $requestId);
+					if ($existing !== null) {
+						return $existing;
+					}
+				}
+				$openAfterRace = $this->attempts->findInProgress($uid, $moduleId);
+				if ($openAfterRace !== null) {
+					return $openAfterRace;
+				}
+			}
 			throw $e;
 		}
+		// Hydrate the read model in memory; these setters are never flushed back
+		// to lrc_attempt because AttemptMapper::insert whitelists fact columns and
+		// update()/delete() fail closed.
+		$attempt->setState('in_progress');
 		return $attempt;
 	}
 
@@ -172,6 +200,14 @@ class AttemptService
 		$response->setCreatedAt(new \DateTime());
 		$this->db->beginTransaction();
 		try {
+			// Serialize the answer against submit on the projection row. A response
+			// that wins the lock is included in the score; one that loses after a
+			// completed submit receives the same attempt_closed contract as before.
+			$this->projections->lockForAttempt($attemptId);
+			$projection = $this->projections->findByAttemptId($attemptId);
+			if (($projection?->getSubmittedAt() ?? $attempt->getSubmittedAt()) !== null) {
+				throw new DomainException('attempt_closed', 'Attempt already submitted', 409);
+			}
 			$response = $this->responses->insert($response);
 			if ($result['needs_review']) {
 				$review = new Review();
@@ -198,44 +234,92 @@ class AttemptService
 		return $response;
 	}
 
-	/** Submit: finalize score + pass/fail against the module config. */
+	/** Submit: append the terminal event and project current score/pass state. */
 	public function submit(string $uid, int $attemptId): Attempt
 	{
 		$attempt = $this->requireOwn($uid, $attemptId);
 		if ($attempt->getSubmittedAt() !== null) {
 			return $attempt;
 		}
-		$responses = $this->responses->findByAttempt($attemptId);
-		$total = count($this->snaps->findByAttempt($attemptId));
-		$correct = 0;
-		foreach ($responses as $r) {
-			if ($r->getCorrect() === 1) {
-				$correct++;
+
+		$alreadySubmitted = false;
+		$raceLost = false;
+		$state = 'submitted';
+		$percent = 0.0;
+		$passed = 0;
+		$submittedAt = new \DateTime();
+		$this->db->beginTransaction();
+		try {
+			$this->projections->lockForAttempt($attemptId);
+			$projection = $this->projections->findByAttemptId($attemptId);
+			if ($projection === null) {
+				throw new \RuntimeException('attempt projection missing for attempt ' . $attemptId);
+			}
+			if ($projection->getSubmittedAt() !== null) {
+				$alreadySubmitted = true;
+			} else {
+				// Calculate after taking the lifecycle lock: every response that won
+				// respond()'s lock before this transaction is part of the score.
+				$total = count($this->snaps->findByAttempt($attemptId));
+				$correct = 0;
+				foreach ($this->responses->findByAttempt($attemptId) as $r) {
+					if ($r->getCorrect() === 1) {
+						$correct++;
+					}
+				}
+				$percent = $total > 0 ? round($correct * 100 / $total, 1) : 0.0;
+				$config = json_decode((string)$attempt->getConfigJson(), true) ?: [];
+				$pass = (float)($config['pass_percent'] ?? 0);
+				$passed = $percent >= $pass ? 1 : 0;
+				// Edge 12: submits land inside the grace window; past it the
+				// attempt is timed out — score stays visible, but it cannot pass.
+				$deadline = $this->graceDeadline($attempt);
+				if ($deadline !== null && new \DateTime() > $deadline) {
+					$state = 'expired';
+					$passed = 0;
+				}
+				$written = $this->projections->finalizeIfOpen($attemptId, $state, $percent, $passed, $submittedAt);
+				if ($written !== 1) {
+					$raceLost = true;
+				} else {
+					$this->insertAttemptEvent($attemptId, $state, [
+						'score' => $percent,
+						'passed' => $passed,
+						'submitted_at' => $submittedAt->format('c'),
+					], $submittedAt);
+				}
+			}
+			if ($raceLost) {
+				$this->db->rollBack();
+			} else {
+				$this->db->commit();
+			}
+		} catch (\Throwable $e) {
+			$this->db->rollBack();
+			throw $e;
+		}
+
+		if ($alreadySubmitted || $raceLost) {
+			$fresh = $this->attempts->findById($attemptId);
+			if ($fresh !== null && $fresh->getSubmittedAt() !== null) {
+				return $fresh;
+			}
+			if ($raceLost) {
+				throw new \RuntimeException('attempt projection compare-and-set failed for attempt ' . $attemptId);
 			}
 		}
-		$percent = $total > 0 ? round($correct * 100 / $total, 1) : 0.0;
+
+		$attempt->setState($state);
 		$attempt->setScore($percent);
-		$config = json_decode((string)$attempt->getConfigJson(), true) ?: [];
-		$pass = (float)($config['pass_percent'] ?? 0);
-		$attempt->setPassed($percent >= $pass ? 1 : 0);
-		// Edge 12: submits land inside the grace window; past it the
-		// attempt is timed out — score stays visible, but it cannot pass.
-		$deadline = $this->graceDeadline($attempt);
-		if ($deadline !== null && new \DateTime() > $deadline) {
-			$attempt->setState('expired');
-			$attempt->setPassed(0);
-		} else {
-			$attempt->setState('submitted');
-		}
-		$attempt->setSubmittedAt(new \DateTime());
-		$attempt = $this->attempts->update($attempt);
-		if ($attempt->getPassed() === 1 && $attempt->getModuleId() !== null) {
+		$attempt->setPassed($passed);
+		$attempt->setSubmittedAt($submittedAt);
+		if ($passed === 1 && $attempt->getModuleId() !== null) {
 			$this->moduleService->markDone($uid, (int)$attempt->getModuleId());
 		}
 		return $attempt;
 	}
 
-	/** Author resolves a free-text review; idempotent. */
+	/** Author resolves a free-text review; idempotent and race-safe. */
 	public function resolveReview(string $uid, int $reviewId, bool $correct): Review
 	{
 		$review = $this->reviews->findById($reviewId);
@@ -249,18 +333,37 @@ class AttemptService
 		}
 		$pool = $this->pools->findById((int)$attempt->getPoolId());
 		$this->courses->requireEditable($uid, (int)$pool->getCourseId());
-		if ($review->getVerdict() === null || $review->getVerdict() === '') {
-			$review->setVerdict($correct ? 'accepted' : 'rejected');
-			$review->setReviewerUid($uid);
-			$review->setResolvedAt(new \DateTime());
-			$review = $this->reviews->update($review);
-			$response->setCorrect($correct ? 1 : 0);
-			$response->setNeedsReview(0);
-			$this->responses->update($response);
-			$this->rescore((int)$attempt->getId());
-			if ($attempt->getQuizKind() === 'practice') {
-				$this->cardStates->applyResult($attempt->getUserId(), (int)$response->getQuestionId(), $correct);
+		if ($review->getVerdict() !== null && $review->getVerdict() !== '') {
+			return $review;
+		}
+
+		$verdict = $correct ? 'accepted' : 'rejected';
+		$resolvedAt = new \DateTime();
+		$claimed = false;
+		$this->db->beginTransaction();
+		try {
+			$claimed = $this->reviews->resolveIfPending($reviewId, $verdict, $uid, $resolvedAt) === 1;
+			if ($claimed) {
+				// The projection lock serializes concurrent verdict rescoring for
+				// one attempt. lrc_response itself is never touched after insert.
+				$this->projections->lockForAttempt((int)$attempt->getId());
+				$this->rescoreLocked($attempt);
 			}
+			$this->db->commit();
+		} catch (\Throwable $e) {
+			$this->db->rollBack();
+			throw $e;
+		}
+
+		if (!$claimed) {
+			$fresh = $this->reviews->findById($reviewId);
+			return $fresh ?? $review;
+		}
+		$review->setVerdict($verdict);
+		$review->setReviewerUid($uid);
+		$review->setResolvedAt($resolvedAt);
+		if ($attempt->getQuizKind() === 'practice') {
+			$this->cardStates->applyResult($attempt->getUserId(), (int)$response->getQuestionId(), $correct);
 		}
 		return $review;
 	}
@@ -363,23 +466,40 @@ class AttemptService
 		return $previous instanceof \Throwable && $this->isUniqueViolation($previous);
 	}
 
-	private function rescore(int $attemptId): void
+	/**
+	 * Reproject a submitted attempt after a review verdict. Caller must hold the
+	 * projection row lock inside a transaction. Expired stays terminal-failed.
+	 */
+	private function rescoreLocked(Attempt $attempt): void
 	{
-		$attempt = $this->attempts->findById($attemptId);
-		if ($attempt === null || $attempt->getSubmittedAt() === null) {
-			return;
+		$attemptId = (int)$attempt->getId();
+		$projection = $this->projections->findByAttemptId($attemptId);
+		if ($projection === null) {
+			throw new \RuntimeException('attempt projection missing for attempt ' . $attemptId);
+		}
+		if ($projection->getSubmittedAt() === null) {
+			return; // submit calculates effective correctness when the attempt closes
 		}
 		$total = count($this->snaps->findByAttempt($attemptId));
 		$correct = $this->responses->countCorrectByAttempt($attemptId);
 		$percent = $total > 0 ? round($correct * 100 / $total, 1) : 0.0;
-		$attempt->setScore($percent);
 		$config = json_decode((string)$attempt->getConfigJson(), true) ?: [];
-		// An expired attempt stays failed even when a late review verdict
-		// would push it over the pass mark — timeouts are terminal.
-		$attempt->setPassed(
-			$attempt->getState() !== 'expired' && $percent >= (float)($config['pass_percent'] ?? 0) ? 1 : 0
-		);
-		$this->attempts->update($attempt);
+		$passed = $projection->getState() !== 'expired' && $percent >= (float)($config['pass_percent'] ?? 0) ? 1 : 0;
+		$this->projections->applyRescore($attemptId, $percent, $passed);
+		$this->insertAttemptEvent($attemptId, 'rescored', [
+			'score' => $percent,
+			'passed' => $passed,
+		], new \DateTime());
+	}
+
+	private function insertAttemptEvent(int $attemptId, string $kind, array $payload, \DateTime $createdAt): void
+	{
+		$event = new AttemptEvent();
+		$event->setAttemptId($attemptId);
+		$event->setKind($kind);
+		$event->setPayloadJson(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+		$event->setCreatedAt($createdAt);
+		$this->events->insert($event);
 	}
 
 	private function requireOwn(string $uid, int $attemptId): Attempt

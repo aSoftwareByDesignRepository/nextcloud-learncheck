@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Controller;
 
 use OCA\LearnCheck\Service\AccessControlService;
-use OCA\LearnCheck\Service\CsvFormulaSanitizer;
 use OCA\LearnCheck\Service\ReportingService;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\DataDownloadResponse;
@@ -36,43 +35,26 @@ class ReportApiController extends ApiController
 		return new JSONResponse($this->reports->transcript($this->uid()));
 	}
 
-	/** R6 — GDPR export of everything stored about me (JSON). */
+	/** Legacy JSON view of the GDPR export (kept for existing clients). */
 	#[NoAdminRequired]
 	public function gdprExport(): DataDownloadResponse
 	{
 		$this->access->assertAccess($this->uid());
 		$data = $this->reports->gdprExport($this->uid());
 		return new DataDownloadResponse(
-			json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+			json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
 			'learncheck-gdpr-export.json',
 			'application/json'
 		);
 	}
 
-	/** R1 — my transcript as CSV (attempts + certificates). */
+	/** R1b — GDPR export of everything stored about me (JSON + CSV ZIP). */
 	#[NoAdminRequired]
-	public function transcriptCsv(): DataDownloadResponse
+	public function gdprExportZip(): DataDownloadResponse
 	{
 		$this->access->assertAccess($this->uid());
-		$t = $this->reports->transcript($this->uid());
-		$lines = ['kind,course,module_or_pool,state_or_status,score,at'];
-		foreach ($t['attempts'] as $a) {
-			$lines[] = $this->csvRow([
-				'attempt', '', 'pool:' . $a['pool_id'], $a['state'],
-				$a['score'] ?? '', $a['submitted_at'] ?? $a['started_at'],
-			]);
-		}
-		foreach ($t['certificates'] as $c) {
-			$lines[] = $this->csvRow([
-				'certificate', $c['course_title'] ?? '', $c['cert_id'] ?? '',
-				'issued', $c['score'] ?? '', $c['issued_at'],
-			]);
-		}
-		return new DataDownloadResponse(
-			implode("\r\n", $lines) . "\r\n",
-			'learncheck-transcript.csv',
-			'text/csv'
-		);
+		$export = $this->reports->gdprExportZip($this->uid());
+		return new DataDownloadResponse($export['zip'], $export['filename'], 'application/zip');
 	}
 
 	/** R2 — author pool-health report. */
@@ -97,6 +79,27 @@ class ReportApiController extends ApiController
 		return new JSONResponse($this->reports->complianceSnapshot($this->uid(), $assignmentId, $asOf));
 	}
 
+	/** R3 — assignment-scoped cohort report (the only named-learner report). */
+	#[NoAdminRequired]
+	public function assignmentReport(int $assignmentId): JSONResponse
+	{
+		return new JSONResponse($this->reports->assignmentReport($this->uid(), $assignmentId));
+	}
+
+	/** R4 — manager compliance dashboard. */
+	#[NoAdminRequired]
+	public function complianceDashboard(): JSONResponse
+	{
+		return new JSONResponse($this->reports->complianceDashboard($this->uid()));
+	}
+
+	/** R6 — certificate registry. */
+	#[NoAdminRequired]
+	public function certificateRegistry(): JSONResponse
+	{
+		return new JSONResponse($this->reports->certificateRegistry($this->uid()));
+	}
+
 	/** R5 — admin usage report. */
 	#[NoAdminRequired]
 	public function usage(): JSONResponse
@@ -104,11 +107,4 @@ class ReportApiController extends ApiController
 		return new JSONResponse($this->reports->usage($this->uid()));
 	}
 
-	private function csvRow(array $cells): string
-	{
-		return implode(',', array_map(
-			static fn ($v) => '"' . str_replace('"', '""', CsvFormulaSanitizer::sanitize($v)) . '"',
-			$cells
-		));
-	}
 }

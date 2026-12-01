@@ -22,7 +22,7 @@ class AiUsageMapper extends LrcMapper
 	public const TABLE = 'lrc_aiusage';
 	public const SCOPE_USER = 'user';
 	public const SCOPE_INSTANCE = 'instance';
-	public const INSTANCE_OWNER = '';
+	public const INSTANCE_OWNER = '__instance__';
 
 	public function __construct(IDBConnection $db)
 	{

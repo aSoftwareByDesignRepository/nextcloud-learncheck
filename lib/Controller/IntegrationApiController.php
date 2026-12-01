@@ -8,7 +8,12 @@ use OCA\LearnCheck\Db\Extgate;
 use OCA\LearnCheck\Db\ExtgateMapper;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
+use OCA\LearnCheck\Integration\AzcOrgBridge;
 use OCA\LearnCheck\Integration\SiblingApps;
+use OCA\LearnCheck\Integration\TasksBridge;
+use OCA\LearnCheck\Integration\TicketCheckKbBridge;
+use OCA\LearnCheck\Public\DutyTypeGateReadFacade;
+use OCA\LearnCheck\Public\LrcCompletionReadFacade;
 use OCA\LearnCheck\Service\AccessControlService;
 use OCA\LearnCheck\Service\CourseService;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -28,6 +33,9 @@ class IntegrationApiController extends ApiController
 		private readonly SiblingApps $siblings,
 		private readonly ExtgateMapper $extgates,
 		private readonly CourseService $courses,
+		private readonly AzcOrgBridge $azcOrg,
+		private readonly TicketCheckKbBridge $ticketcheckKb,
+		private readonly TasksBridge $tasks,
 	) {
 		parent::__construct($request, $userSession, $access);
 	}
@@ -35,7 +43,37 @@ class IntegrationApiController extends ApiController
 	#[NoAdminRequired]
 	public function status(): JSONResponse
 	{
-		return $this->json(['integrations' => $this->siblings->summary()]);
+		// Backward-compatible booleans stay in `integrations`; `details` is
+		// additive and carries probe reasons so consumers can hide exactly the
+		// right affordance instead of inventing their own sibling detection.
+		return $this->json([
+			'integrations' => $this->siblings->summary(),
+			'details' => [
+				'azc' => $this->azcOrg->status(),
+				'dutycheck' => [
+					'app' => $this->siblings->dutycheck(),
+					'completion_read' => $this->localFacadeUsable(LrcCompletionReadFacade::class, ['hasCompleted', 'completionFor']),
+					'duty_gate_read' => $this->localFacadeUsable(DutyTypeGateReadFacade::class, ['verdictFor']),
+					'reason' => $this->siblings->dutycheck() ? null : 'disabled',
+				],
+				'ticketcheck' => $this->ticketcheckKb->status(),
+				'tasks' => $this->tasks->status($this->uid()),
+			],
+		]);
+	}
+
+	/** @param list<string> $methods */
+	private function localFacadeUsable(string $class, array $methods): bool
+	{
+		if (!class_exists($class) || !defined($class . '::FACADE_VERSION')) {
+			return false;
+		}
+		foreach ($methods as $method) {
+			if (!method_exists($class, $method)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	#[NoAdminRequired]

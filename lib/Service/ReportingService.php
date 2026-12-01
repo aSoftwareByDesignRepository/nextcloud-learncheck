@@ -50,29 +50,29 @@ class ReportingService
 			'SELECT c.id AS course_id, c.title AS course_title, COUNT(m.id) AS modules_total,'
 			. ' SUM(CASE WHEN mp.status = \'done\' THEN 1 ELSE 0 END) AS modules_done,'
 			. ' MAX(mp.completed_at) AS last_module_completion'
-			. ' FROM `*PREFIX*lrc_course` c'
-			. ' JOIN `*PREFIX*lrc_module` m ON m.course_id = c.id'
-			. ' LEFT JOIN `*PREFIX*lrc_modprog` mp ON mp.module_id = m.id AND mp.user_id = ?'
+			. ' FROM *PREFIX*lrc_course c'
+			. ' JOIN *PREFIX*lrc_module m ON m.course_id = c.id'
+			. ' LEFT JOIN *PREFIX*lrc_modprog mp ON mp.module_id = m.id AND mp.user_id = ?'
 			. ' WHERE c.id IN ('
-			. ' SELECT mm.course_id FROM `*PREFIX*lrc_modprog` mp2 JOIN `*PREFIX*lrc_module` mm ON mm.id = mp2.module_id WHERE mp2.user_id = ?'
-			. ' UNION SELECT course_id FROM `*PREFIX*lrc_completion` WHERE user_id = ?'
-			. ' UNION SELECT m3.course_id FROM `*PREFIX*lrc_attempt` a JOIN `*PREFIX*lrc_module` m3 ON m3.id = a.module_id WHERE a.user_id = ?'
+			. ' SELECT mm.course_id FROM *PREFIX*lrc_modprog mp2 JOIN *PREFIX*lrc_module mm ON mm.id = mp2.module_id WHERE mp2.user_id = ?'
+			. ' UNION SELECT course_id FROM *PREFIX*lrc_completion WHERE user_id = ?'
+			. ' UNION SELECT m3.course_id FROM *PREFIX*lrc_attempt a JOIN *PREFIX*lrc_module m3 ON m3.id = a.module_id WHERE a.user_id = ?'
 			. ' ) GROUP BY c.id, c.title ORDER BY c.id',
 			[$uid, $uid, $uid, $uid]
 		);
 		$cardRows = $this->indexBy($this->query(
 			'SELECT p.course_id, COUNT(q.id) AS questions_total, COUNT(cs.id) AS seen,'
 			. ' COALESCE(SUM(cs.box), 0) AS box_sum'
-			. ' FROM `*PREFIX*lrc_pool` p'
-			. ' JOIN `*PREFIX*lrc_question` q ON q.pool_id = p.id AND q.active = 1'
-			. ' LEFT JOIN `*PREFIX*lrc_cardstate` cs ON cs.question_id = q.id AND cs.user_id = ?'
+			. ' FROM *PREFIX*lrc_pool p'
+			. ' JOIN *PREFIX*lrc_question q ON q.pool_id = p.id AND q.active = 1'
+			. ' LEFT JOIN *PREFIX*lrc_cardstate cs ON cs.question_id = q.id AND cs.user_id = ?'
 			. ' GROUP BY p.course_id',
 			[$uid]
 		), 'course_id');
 		$examRows = $this->indexBy($this->query(
 			'SELECT m.course_id, MAX(a.score) AS best_score, AVG(a.score) AS avg_score, MAX(a.submitted_at) AS last_exam_at'
-			. ' FROM `*PREFIX*lrc_attempt` a'
-			. ' JOIN `*PREFIX*lrc_module` m ON m.id = a.module_id'
+			. ' FROM *PREFIX*lrc_attempt a'
+			. ' JOIN *PREFIX*lrc_module m ON m.id = a.module_id'
 			. ' WHERE a.user_id = ? AND a.quiz_kind = \'exam\' AND a.state = \'submitted\' AND a.score IS NOT NULL'
 			. ' GROUP BY m.course_id',
 			[$uid]
@@ -116,23 +116,23 @@ class ReportingService
 		$rows = $this->query(
 			'SELECT m.course_id, c.title AS course_title, m.id AS module_id, m.title AS module_title,'
 			. ' m.kind, mp.status, mp.dwell_seconds, mp.completed_at'
-			. ' FROM `*PREFIX*lrc_modprog` mp'
-			. ' JOIN `*PREFIX*lrc_module` m ON m.id = mp.module_id'
-			. ' JOIN `*PREFIX*lrc_course` c ON c.id = m.course_id'
+			. ' FROM *PREFIX*lrc_modprog mp'
+			. ' JOIN *PREFIX*lrc_module m ON m.id = mp.module_id'
+			. ' JOIN *PREFIX*lrc_course c ON c.id = m.course_id'
 			. ' WHERE mp.user_id = ?'
 			. ' ORDER BY m.course_id, m.position',
 			[$uid]
 		);
 		$attempts = $this->query(
 			'SELECT id, quiz_kind, pool_id, module_id, state, score, passed, started_at, submitted_at'
-			. ' FROM `*PREFIX*lrc_attempt` WHERE user_id = ? ORDER BY started_at',
+			. ' FROM *PREFIX*lrc_attempt WHERE user_id = ? ORDER BY started_at',
 			[$uid]
 		);
 		$completions = $this->query(
 			'SELECT co.id, co.course_id, c.title AS course_title, co.score, co.cert_id,'
 			. ' co.issued_at, co.valid_until, co.acknowledged_at'
-			. ' FROM `*PREFIX*lrc_completion` co'
-			. ' LEFT JOIN `*PREFIX*lrc_course` c ON c.id = co.course_id'
+			. ' FROM *PREFIX*lrc_completion co'
+			. ' LEFT JOIN *PREFIX*lrc_course c ON c.id = co.course_id'
 			. ' WHERE co.user_id = ?',
 			[$uid]
 		);
@@ -159,7 +159,7 @@ class ReportingService
 	{
 		$days = array_map(
 			static fn (array $r): string => (string)$r['day'],
-			$this->query('SELECT DISTINCT day FROM `*PREFIX*lrc_ledger` WHERE user_id = ? ORDER BY day DESC', [$uid])
+			$this->query('SELECT DISTINCT day FROM *PREFIX*lrc_ledger WHERE user_id = ? ORDER BY day DESC', [$uid])
 		);
 		if ($days === []) {
 			return 0;
@@ -185,35 +185,35 @@ class ReportingService
 	 */
 	public function poolHealth(string $uid, int $poolId): array
 	{
-		$pool = $this->row('SELECT * FROM `*PREFIX*lrc_pool` WHERE id = ?', [$poolId]);
+		$pool = $this->row('SELECT * FROM *PREFIX*lrc_pool WHERE id = ?', [$poolId]);
 		if ($pool === null) {
 			throw new NotFoundException();
 		}
 		$this->courses->requireEditable($uid, (int)$pool['course_id']);
 
 		$questions = $this->query(
-			'SELECT id, type, stem, payload, active FROM `*PREFIX*lrc_question` WHERE pool_id = ? ORDER BY id',
+			'SELECT id, type, stem, payload, active FROM *PREFIX*lrc_question WHERE pool_id = ? ORDER BY id',
 			[$poolId]
 		);
 		$stats = $this->indexBy($this->query(
 			'SELECT question_id, COUNT(*) AS n, SUM(correct = 1) AS correct_n,'
 			. ' SUM(needs_review = 1) AS review_n'
-			. ' FROM `*PREFIX*lrc_response` WHERE question_id IN'
-			. ' (SELECT id FROM `*PREFIX*lrc_question` WHERE pool_id = ?)'
+			. ' FROM *PREFIX*lrc_response WHERE question_id IN'
+			. ' (SELECT id FROM *PREFIX*lrc_question WHERE pool_id = ?)'
 			. ' GROUP BY question_id',
 			[$poolId]
 		), 'question_id');
 		$anonStats = $this->indexBy($this->query(
 			'SELECT question_id, COUNT(*) AS anon_n, SUM(correct = 1) AS anon_correct_n'
-			. ' FROM `*PREFIX*lrc_anonresp` WHERE question_id IN'
-			. ' (SELECT id FROM `*PREFIX*lrc_question` WHERE pool_id = ?)'
+			. ' FROM *PREFIX*lrc_anonresp WHERE question_id IN'
+			. ' (SELECT id FROM *PREFIX*lrc_question WHERE pool_id = ?)'
 			. ' GROUP BY question_id',
 			[$poolId]
 		), 'question_id');
 		$flags = $this->indexBy($this->query(
 			'SELECT question_id, COUNT(*) AS flag_n, COUNT(DISTINCT user_id) AS flag_users'
-			. ' FROM `*PREFIX*lrc_qflag` WHERE status = \'open\' AND question_id IN'
-			. ' (SELECT id FROM `*PREFIX*lrc_question` WHERE pool_id = ?)'
+			. ' FROM *PREFIX*lrc_qflag WHERE status = \'open\' AND question_id IN'
+			. ' (SELECT id FROM *PREFIX*lrc_question WHERE pool_id = ?)'
 			. ' GROUP BY question_id',
 			[$poolId]
 		), 'question_id');
@@ -294,8 +294,8 @@ class ReportingService
 	private function optionPicks(int $poolId): array
 	{
 		$rows = $this->query(
-			'SELECT question_id, payload FROM `*PREFIX*lrc_response` WHERE question_id IN'
-			. ' (SELECT id FROM `*PREFIX*lrc_question` WHERE pool_id = ?)',
+			'SELECT question_id, payload FROM *PREFIX*lrc_response WHERE question_id IN'
+			. ' (SELECT id FROM *PREFIX*lrc_question WHERE pool_id = ?)',
 			[$poolId]
 		);
 		$picks = [];
@@ -334,8 +334,8 @@ class ReportingService
 		$course = $this->courses->requireVisible($uid, $courseId);
 		$this->access->assertAuthor($uid);
 		$users = $this->query(
-			'SELECT DISTINCT o.user_id FROM `*PREFIX*lrc_obligation` o'
-			. ' JOIN `*PREFIX*lrc_assignment` a ON a.id = o.assignment_id'
+			'SELECT DISTINCT o.user_id FROM *PREFIX*lrc_obligation o'
+			. ' JOIN *PREFIX*lrc_assignment a ON a.id = o.assignment_id'
 			. ' WHERE a.course_id = ? AND o.status != \'removed\'',
 			[$courseId]
 		);
@@ -358,21 +358,21 @@ class ReportingService
 		}
 
 		foreach ($this->query(
-			'SELECT o.status, COUNT(*) AS n FROM `*PREFIX*lrc_obligation` o'
-			. ' JOIN `*PREFIX*lrc_assignment` a ON a.id = o.assignment_id'
+			'SELECT o.status, COUNT(*) AS n FROM *PREFIX*lrc_obligation o'
+			. ' JOIN *PREFIX*lrc_assignment a ON a.id = o.assignment_id'
 			. ' WHERE a.course_id = ? AND o.status != \'removed\' GROUP BY o.status',
 			[$courseId]
 		) as $r) {
 			$result['status_counts'][(string)$r['status']] = (int)$r['n'];
 		}
 
-		$moduleCount = (int)$this->scalar('SELECT COUNT(*) FROM `*PREFIX*lrc_module` WHERE course_id = ?', [$courseId]);
+		$moduleCount = (int)$this->scalar('SELECT COUNT(*) FROM *PREFIX*lrc_module WHERE course_id = ?', [$courseId]);
 		$progressRows = $this->query(
 			'SELECT o.user_id, COUNT(DISTINCT CASE WHEN mp.status = \'done\' THEN m.id ELSE NULL END) AS done'
-			. ' FROM `*PREFIX*lrc_obligation` o'
-			. ' JOIN `*PREFIX*lrc_assignment` a ON a.id = o.assignment_id'
-			. ' LEFT JOIN `*PREFIX*lrc_module` m ON m.course_id = a.course_id'
-			. ' LEFT JOIN `*PREFIX*lrc_modprog` mp ON mp.module_id = m.id AND mp.user_id = o.user_id'
+			. ' FROM *PREFIX*lrc_obligation o'
+			. ' JOIN *PREFIX*lrc_assignment a ON a.id = o.assignment_id'
+			. ' LEFT JOIN *PREFIX*lrc_module m ON m.course_id = a.course_id'
+			. ' LEFT JOIN *PREFIX*lrc_modprog mp ON mp.module_id = m.id AND mp.user_id = o.user_id'
 			. ' WHERE a.course_id = ? AND o.status != \'removed\' GROUP BY o.user_id',
 			[$courseId]
 		);
@@ -384,10 +384,10 @@ class ReportingService
 
 		$scoreRows = $this->query(
 			'SELECT o.user_id, MAX(at.score) AS best_score'
-			. ' FROM `*PREFIX*lrc_obligation` o'
-			. ' JOIN `*PREFIX*lrc_assignment` a ON a.id = o.assignment_id'
-			. ' LEFT JOIN `*PREFIX*lrc_module` am ON am.course_id = a.course_id'
-			. ' LEFT JOIN `*PREFIX*lrc_attempt` at ON at.module_id = am.id AND at.user_id = o.user_id AND at.state = \'submitted\''
+			. ' FROM *PREFIX*lrc_obligation o'
+			. ' JOIN *PREFIX*lrc_assignment a ON a.id = o.assignment_id'
+			. ' LEFT JOIN *PREFIX*lrc_module am ON am.course_id = a.course_id'
+			. ' LEFT JOIN *PREFIX*lrc_attempt at ON at.module_id = am.id AND at.user_id = o.user_id AND at.state = \'submitted\''
 			. ' WHERE a.course_id = ? AND o.status != \'removed\' GROUP BY o.user_id',
 			[$courseId]
 		);
@@ -415,8 +415,8 @@ class ReportingService
 		$rows = $this->query(
 			'SELECT o.id AS obligation_id, o.user_id, o.status, o.window_start, o.window_due,'
 			. ' o.completed_at, o.cycle, c.id AS completion_id, c.score, c.cert_id, c.issued_at, c.valid_until'
-			. ' FROM `*PREFIX*lrc_obligation` o'
-			. ' LEFT JOIN `*PREFIX*lrc_completion` c ON c.id = o.completion_id'
+			. ' FROM *PREFIX*lrc_obligation o'
+			. ' LEFT JOIN *PREFIX*lrc_completion c ON c.id = o.completion_id'
 			. ' WHERE o.assignment_id = ? AND o.status != \'removed\''
 			. ' ORDER BY o.user_id, o.cycle, o.id',
 			[$assignmentId]
@@ -436,12 +436,12 @@ class ReportingService
 		$missed = [];
 		foreach ($this->query(
 			'SELECT q.id AS question_id, q.stem, COUNT(r.id) AS n, SUM(r.correct = 1) AS correct_n'
-			. ' FROM `*PREFIX*lrc_response` r'
-			. ' JOIN `*PREFIX*lrc_attempt` at ON at.id = r.attempt_id'
-			. ' JOIN `*PREFIX*lrc_module` m ON m.id = at.module_id'
-			. ' JOIN `*PREFIX*lrc_question` q ON q.id = r.question_id'
+			. ' FROM *PREFIX*lrc_response r'
+			. ' JOIN *PREFIX*lrc_attempt at ON at.id = r.attempt_id'
+			. ' JOIN *PREFIX*lrc_module m ON m.id = at.module_id'
+			. ' JOIN *PREFIX*lrc_question q ON q.id = r.question_id'
 			. ' WHERE m.course_id = ? AND at.user_id IN'
-			. ' (SELECT user_id FROM `*PREFIX*lrc_obligation` WHERE assignment_id = ? AND status != \'removed\')'
+			. ' (SELECT user_id FROM *PREFIX*lrc_obligation WHERE assignment_id = ? AND status != \'removed\')'
 			. ' GROUP BY q.id, q.stem',
 			[$courseId, $assignmentId]
 		) as $r) {
@@ -486,7 +486,7 @@ class ReportingService
 		$this->access->assertManager($uid);
 		$assignmentRows = $this->query(
 			'SELECT a.id, a.course_id, a.creator_uid, a.title AS assignment_title, a.due_at, a.active, c.title AS course_title'
-			. ' FROM `*PREFIX*lrc_assignment` a LEFT JOIN `*PREFIX*lrc_course` c ON c.id = a.course_id'
+			. ' FROM *PREFIX*lrc_assignment a LEFT JOIN *PREFIX*lrc_course c ON c.id = a.course_id'
 			. ' ORDER BY a.id DESC'
 		);
 		$assignments = [];
@@ -502,7 +502,7 @@ class ReportingService
 			$ids[] = $id;
 			$counts = [];
 			foreach ($this->query(
-				'SELECT status, COUNT(*) AS n FROM `*PREFIX*lrc_obligation` WHERE assignment_id = ? AND status != \'removed\' GROUP BY status',
+				'SELECT status, COUNT(*) AS n FROM *PREFIX*lrc_obligation WHERE assignment_id = ? AND status != \'removed\' GROUP BY status',
 				[$id]
 			) as $r) {
 				$counts[(string)$r['status']] = (int)$r['n'];
@@ -525,8 +525,8 @@ class ReportingService
 				],
 				'overdue_by_team' => $this->query(
 					'SELECT ae.target_id AS team, COUNT(o.id) AS overdue'
-					. ' FROM `*PREFIX*lrc_assignee` ae'
-					. ' JOIN `*PREFIX*lrc_obligation` o ON o.assignment_id = ae.assignment_id'
+					. ' FROM *PREFIX*lrc_assignee ae'
+					. ' JOIN *PREFIX*lrc_obligation o ON o.assignment_id = ae.assignment_id'
 					. ' WHERE ae.assignment_id = ? AND ae.target_type = \'group\' AND o.status = \'overdue\''
 					. ' GROUP BY ae.target_id ORDER BY overdue DESC',
 					[$id]
@@ -540,9 +540,9 @@ class ReportingService
 			$start = new \DateTimeImmutable('today');
 			$end = $start->modify('+31 days');
 			$dueCurve = $this->query(
-				'SELECT DATE(window_due) AS day, COUNT(*) AS n FROM `*PREFIX*lrc_obligation`'
+				'SELECT CAST(window_due AS DATE) AS day, COUNT(*) AS n FROM *PREFIX*lrc_obligation'
 				. " WHERE assignment_id IN ({$in}) AND window_due >= ? AND window_due < ? AND status NOT IN ('completed','done','waived','removed')"
-				. ' GROUP BY DATE(window_due) ORDER BY day',
+				. ' GROUP BY CAST(window_due AS DATE) ORDER BY day',
 				array_merge($ids, [$start->format('Y-m-d H:i:s'), $end->format('Y-m-d H:i:s')])
 			);
 		}
@@ -566,7 +566,7 @@ class ReportingService
 			'SELECT co.id, co.user_id, co.assignment_id, co.course_id,'
 			. ' COALESCE(co.course_title, c.title) AS course_title, co.score, co.cert_id,'
 			. ' co.issued_at, co.valid_until, co.acknowledged_at'
-			. ' FROM `*PREFIX*lrc_completion` co LEFT JOIN `*PREFIX*lrc_course` c ON c.id = co.course_id'
+			. ' FROM *PREFIX*lrc_completion co LEFT JOIN *PREFIX*lrc_course c ON c.id = co.course_id'
 			. ' WHERE co.cert_id IS NOT NULL AND co.cert_id != \'\''
 			. ' ORDER BY co.issued_at DESC, co.id DESC'
 		);
@@ -599,7 +599,7 @@ class ReportingService
 		$cutoff = $dt->setTime(23, 59, 59);
 		$rows = $this->query(
 			'SELECT user_id, status, window_start, window_due, completed_at, created_at'
-			. ' FROM `*PREFIX*lrc_obligation` WHERE assignment_id = ? AND created_at <= ?',
+			. ' FROM *PREFIX*lrc_obligation WHERE assignment_id = ? AND created_at <= ?',
 			[$assignmentId, $cutoff->format('Y-m-d H:i:s')]
 		);
 		$out = [];
@@ -643,33 +643,37 @@ class ReportingService
 			'questions' => 'lrc_question', 'attempts' => 'lrc_attempt',
 			'responses' => 'lrc_response', 'completions' => 'lrc_completion',
 			'obligations' => 'lrc_obligation', 'ledger' => 'lrc_ledger',
-			'ai_jobs' => 'lrc_aijob', 'anon_attempts' => 'lrc_anonattempt',
+			'ai_jobs' => 'lrc_aijob', 'ai_usage_rows' => 'lrc_aiusage', 'anon_attempts' => 'lrc_anonattempt',
 			'media' => 'lrc_media',
 		];
 		$counts = [];
 		foreach ($tables as $key => $table) {
-			$counts[$key] = (int)$this->scalar("SELECT COUNT(*) FROM `*PREFIX*{$table}`");
+			$counts[$key] = (int)$this->scalar("SELECT COUNT(*) FROM *PREFIX*{$table}");
 		}
 		$cutoff = (new \DateTimeImmutable('-30 days'))->format('Y-m-d H:i:s');
 		$perDay = $this->query(
-			'SELECT DATE(started_at) AS day, COUNT(*) AS n FROM `*PREFIX*lrc_attempt`'
-			. ' WHERE started_at >= ? GROUP BY DATE(started_at) ORDER BY day',
+			'SELECT CAST(started_at AS DATE) AS day, COUNT(*) AS n FROM *PREFIX*lrc_attempt'
+			. ' WHERE started_at >= ? GROUP BY CAST(started_at AS DATE) ORDER BY day',
 			[$cutoff]
 		);
 		$anonPerDay = $this->query(
-			'SELECT DATE(started_at) AS day, COUNT(*) AS n FROM `*PREFIX*lrc_anonattempt`'
-			. ' WHERE started_at >= ? GROUP BY DATE(started_at) ORDER BY day',
+			'SELECT CAST(started_at AS DATE) AS day, COUNT(*) AS n FROM *PREFIX*lrc_anonattempt'
+			. ' WHERE started_at >= ? GROUP BY CAST(started_at AS DATE) ORDER BY day',
 			[$cutoff]
 		);
 		$active = (int)$this->scalar(
-			'SELECT COUNT(DISTINCT user_id) FROM `*PREFIX*lrc_attempt` WHERE started_at >= ?',
+			'SELECT COUNT(DISTINCT user_id) FROM *PREFIX*lrc_attempt WHERE started_at >= ?',
 			[$cutoff]
 		);
-		$aiByStatus = $this->query('SELECT status, COUNT(*) AS n FROM `*PREFIX*lrc_aijob` GROUP BY status ORDER BY status');
-		$aiByKind = $this->query('SELECT kind, COUNT(*) AS n FROM `*PREFIX*lrc_aijob` GROUP BY kind ORDER BY kind');
+		$aiByStatus = $this->query('SELECT status, COUNT(*) AS n FROM *PREFIX*lrc_aijob GROUP BY status ORDER BY status');
+		$aiByKind = $this->query('SELECT kind, COUNT(*) AS n FROM *PREFIX*lrc_aijob GROUP BY kind ORDER BY kind');
+		$aiUsage30d = (int)$this->scalar(
+			'SELECT COALESCE(SUM(used_count), 0) FROM *PREFIX*lrc_aiusage WHERE day >= ?',
+			[(new \DateTimeImmutable('-30 days'))->format('Y-m-d')]
+		);
 		$storageBytes = (int)$this->scalar(
-			'SELECT COALESCE(SUM(fc.size), 0) FROM `*PREFIX*lrc_media` m'
-			. ' JOIN `*PREFIX*filecache` fc ON fc.fileid = m.file_id'
+			'SELECT COALESCE(SUM(fc.size), 0) FROM *PREFIX*lrc_media m'
+			. ' JOIN *PREFIX*filecache fc ON fc.fileid = m.file_id'
 		);
 		return [
 			'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
@@ -681,6 +685,7 @@ class ReportingService
 			'storage_bytes' => $storageBytes,
 			'ai_jobs_by_status' => $aiByStatus,
 			'ai_jobs_by_kind' => $aiByKind,
+			'ai_usage_count_30d' => $aiUsage30d,
 		];
 	}
 
@@ -690,14 +695,13 @@ class ReportingService
 	 */
 	public function gdprExport(string $uid): array
 	{
-		$attempts = $this->query('SELECT * FROM `*PREFIX*lrc_attempt` WHERE user_id = ?', [$uid]);
+		$attempts = $this->query('SELECT * FROM *PREFIX*lrc_attempt WHERE user_id = ?', [$uid]);
 		$attemptIds = array_map(static fn ($r) => (int)$r['id'], $attempts);
-		$responses = [];
+		$responses = $this->query('SELECT * FROM *PREFIX*lrc_response WHERE user_id = ?', [$uid]);
 		$snaps = [];
 		if ($attemptIds !== []) {
 			$in = implode(',', array_fill(0, count($attemptIds), '?'));
-			$responses = $this->query("SELECT * FROM `*PREFIX*lrc_response` WHERE attempt_id IN ({$in})", $attemptIds);
-			$snaps = $this->query("SELECT * FROM `*PREFIX*lrc_attsnap` WHERE attempt_id IN ({$in})", $attemptIds);
+			$snaps = $this->query("SELECT * FROM *PREFIX*lrc_attsnap WHERE attempt_id IN ({$in})", $attemptIds);
 		}
 		$byUser = [
 			'module_progress' => ['lrc_modprog', 'user_id'],
@@ -711,11 +715,27 @@ class ReportingService
 			'question_flags' => ['lrc_qflag', 'user_id'],
 			'completions' => ['lrc_completion', 'user_id'],
 			'seats' => ['lrc_seat', 'user_id'],
+			'imports' => ['lrc_import', 'admin_uid'],
+			'reviews_given' => ['lrc_review', 'reviewer_uid'],
+			'owned_courses' => ['lrc_course', 'owner_uid'],
+			'created_assignments' => ['lrc_assignment', 'creator_uid'],
+			'created_public_shares' => ['lrc_pubshare', 'creator_uid'],
+			'owned_media' => ['lrc_media', 'owner_uid'],
+			'ai_usage' => ['lrc_aiusage', 'owner_uid'],
 		];
 		$data = ['user_id' => $uid, 'exported_at' => (new \DateTime())->format('c'), 'attempts' => $attempts, 'responses' => $responses, 'attempt_snapshots' => $snaps];
 		foreach ($byUser as $key => [$table, $col]) {
-			$data[$key] = $this->query("SELECT * FROM `*PREFIX*{$table}` WHERE `{$col}` = ?", [$uid]);
+			$data[$key] = $this->query("SELECT * FROM *PREFIX*{$table} WHERE {$col} = ?", [$uid]);
 		}
+		$data['assignment_target_rows'] = $this->query(
+			"SELECT * FROM *PREFIX*lrc_assignee WHERE target_type = 'user' AND target_id = ?",
+			[$uid]
+		);
+		$data['course_share_target_rows'] = $this->query(
+			"SELECT * FROM *PREFIX*lrc_share WHERE target_type = 'user' AND target_id = ?",
+			[$uid]
+		);
+		$data['obligations_waived_by_me'] = $this->query('SELECT * FROM *PREFIX*lrc_obligation WHERE waived_by = ?', [$uid]);
 		return $data;
 	}
 
@@ -784,24 +804,25 @@ class ReportingService
 	}
 
 	/**
-	 * Write an export incrementally to a stream. Callers may pass a backing
-	 * php://temp stream with a low memory ceiling; rows are never concatenated
-	 * into one large string here, which keeps >500-row exports bounded.
+	 * Iterate CSV lines incrementally. Export responses yield these lines
+	 * directly; stream-backed callers can also write them to a resource.
 	 *
-	 * @param resource $stream
 	 * @param list<string> $columns
 	 * @param iterable<array<string,mixed>|list<mixed>> $rows
 	 * @param array<string,mixed> $metadata
+	 * @return \Generator<int,string>
 	 */
-	public static function writeCsvStream($stream, array $columns, iterable $rows, array $metadata = []): void
+	public static function iterCsvLines(array $columns, iterable $rows, array $metadata = []): \Generator
 	{
-		foreach (['generated_at' => gmdate('Y-m-d\TH:i:s\Z')] + $metadata + [
+		$meta = $metadata + [
+			'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
 			'data_protection_notice' => self::EXPORT_NOTICE,
-		] as $key => $value) {
-			self::writeLine($stream, self::csvRow(['export_meta', $key, self::cellString($value)]));
+		];
+		foreach ($meta as $key => $value) {
+			yield self::csvRow(['export_meta', $key, self::cellString($value)]);
 		}
-		self::writeLine($stream, '');
-		self::writeLine($stream, self::csvRow($columns));
+		yield '';
+		yield self::csvRow($columns);
 		foreach ($rows as $row) {
 			$cells = [];
 			if (array_is_list($row)) {
@@ -811,7 +832,22 @@ class ReportingService
 					$cells[] = $row[$col] ?? '';
 				}
 			}
-			self::writeLine($stream, self::csvRow($cells));
+			yield self::csvRow($cells);
+		}
+	}
+
+	/**
+	 * Write an export incrementally to a stream.
+	 *
+	 * @param resource $stream
+	 * @param list<string> $columns
+	 * @param iterable<array<string,mixed>|list<mixed>> $rows
+	 * @param array<string,mixed> $metadata
+	 */
+	public static function writeCsvStream($stream, array $columns, iterable $rows, array $metadata = []): void
+	{
+		foreach (self::iterCsvLines($columns, $rows, $metadata) as $line) {
+			self::writeLine($stream, $line);
 		}
 	}
 
@@ -832,9 +868,10 @@ class ReportingService
 	public function odsDocument(string $sheetName, array $columns, array $rows, array $metadata = []): string
 	{
 		$metaRows = [];
-		foreach (['generated_at' => gmdate('Y-m-d\TH:i:s\Z')] + $metadata + [
+		foreach (($metadata + [
+			'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
 			'data_protection_notice' => self::EXPORT_NOTICE,
-		] as $key => $value) {
+		]) as $key => $value) {
 			$metaRows[] = [$key, self::cellString($value)];
 		}
 		$dataRows = [];
@@ -960,7 +997,7 @@ class ReportingService
 		}
 		$max = max(array_keys($objects));
 		$xref = strlen($pdf);
-		$pdf .= 'xref\n0 ' . ($max + 1) . "\n0000000000 65535 f \n";
+		$pdf .= "xref\n0 " . ($max + 1) . "\n0000000000 65535 f \n";
 		for ($i = 1; $i <= $max; $i++) {
 			$pdf .= sprintf('%010d 00000 n ', $offsets[$i] ?? 0) . "\n";
 		}

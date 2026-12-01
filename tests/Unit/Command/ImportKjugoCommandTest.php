@@ -15,7 +15,7 @@ final class ImportKjugoCommandTest extends TestCase
 {
 	private function report(array $overrides = []): array
 	{
-		return [
+		return array_merge([
 			'source' => 'kjugo', 'source_hash' => 'abc', 'dry_run' => false,
 			'already_imported' => false,
 			'courses' => [['kurs_id' => 1, 'title' => 'Anatomy', 'course_id' => 5, 'owner_uid' => 'admin', 'owner_attributed_to_importer' => true, 'quizzes' => [['quiz_id' => 10, 'title' => 'Quiz A', 'module_id' => 9, 'questions' => 3]]]],
@@ -26,7 +26,7 @@ final class ImportKjugoCommandTest extends TestCase
 			'media_flags' => [],
 			'dropped_rows' => [],
 			'totals' => ['courses' => 1, 'pools' => 1, 'modules' => 1, 'questions' => 3, 'deduplicated' => 0, 'skipped' => 1, 'dropped' => 0],
-		] + $overrides;
+		], $overrides);
 	}
 
 	private function file(): string

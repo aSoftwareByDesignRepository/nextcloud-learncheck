@@ -94,7 +94,7 @@ SQL;
 			$p->setId(2000 + count($this->createdPools));
 			return $p;
 		});
-		$questionService->method('createQuestion')->willReturnCallback(function ($uid, $poolId, $data) {
+		$questionService->method('createQuestion')->willReturnCallback(function ($uid, $poolId, $data) use ($opts) {
 			if (($opts['failOnStem'] ?? null) !== null && str_contains((string)$data['stem'], (string)$opts['failOnStem'])) {
 				throw new \RuntimeException('bad stem');
 			}

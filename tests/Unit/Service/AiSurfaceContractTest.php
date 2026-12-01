@@ -62,18 +62,29 @@ final class AiSurfaceContractTest extends TestCase
 		$this->assertStringNotContainsString('PublicPage', $controller);
 	}
 
-	public function testEveryAiRouteRunsTheGate(): void
+	public function testEveryAiRouteUsesTheSelfGatingSubmitService(): void
 	{
 		$controller = file_get_contents(self::APP . '/lib/Controller/AiApiController.php');
 		self::assertIsString($controller);
-		// status() exposes availability only; every mutating route calls gate().
+		// status() exposes availability only; every mutating route delegates to
+		// submit(), which is itself gated. Controller-local gate calls are not
+		// the security boundary and must not be required for safety.
 		foreach (['draft', 'improve', 'reviewAssist', 'summary'] as $method) {
-			$this->assertMatchesRegularExpression(
-				'/public function ' . $method . '\([^)]*\)[^{]*\{[^}]*gate\(/s',
-				$controller,
-				"{$method} must run the AI gate"
-			);
+			$start = strpos($controller, 'public function ' . $method . '(');
+			$this->assertIsInt($start, $method . ' must exist');
+			$next = strpos($controller, "\n\tpublic function ", $start + 1);
+			$body = substr($controller, $start, $next === false ? 1200 : $next - $start);
+			$this->assertStringContainsString('->submit(', $body, "{$method} must delegate to the self-gating submit service");
 		}
+
+		$service = file_get_contents(self::APP . '/lib/Service/AiAssistService.php');
+		self::assertIsString($service);
+		$submitPos = strpos($service, 'public function submit(');
+		self::assertIsInt($submitPos);
+		$submitBody = substr((string)$service, $submitPos, 1800);
+		$this->assertLessThan(strpos($submitBody, 'buildInput('), strpos($submitBody, 'gate($uid, $kind)'));
+		$this->assertLessThan(strpos($submitBody, 'buildPrompt('), strpos($submitBody, 'buildInput('));
+		$this->assertStringContainsString('insertJobReservingBudgets(', $submitBody);
 	}
 
 	public function testAcceptedDraftsCarryProvenance(): void

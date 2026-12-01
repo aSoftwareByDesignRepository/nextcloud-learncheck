@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Tests\Unit\Service;
 
 use OCA\LearnCheck\Db\Attempt;
+use OCA\LearnCheck\Db\AttemptEventMapper;
 use OCA\LearnCheck\Db\AttemptMapper;
+use OCA\LearnCheck\Db\AttemptProjection;
+use OCA\LearnCheck\Db\AttemptProjectionMapper;
 use OCA\LearnCheck\Db\Attsnap;
 use OCA\LearnCheck\Db\AttsnapMapper;
 use OCA\LearnCheck\Db\ModuleMapper;
@@ -26,6 +29,8 @@ use Test\TestCase;
 final class AttemptServiceTest extends TestCase
 {
 	private AttemptMapper $attempts;
+	private AttemptProjectionMapper $projections;
+	private AttemptEventMapper $events;
 	private AttsnapMapper $snaps;
 	private ResponseMapper $responses;
 	private ReviewMapper $reviews;
@@ -42,6 +47,8 @@ final class AttemptServiceTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->attempts = $this->createMock(AttemptMapper::class);
+		$this->projections = $this->createMock(AttemptProjectionMapper::class);
+		$this->events = $this->createMock(AttemptEventMapper::class);
 		$this->snaps = $this->createMock(AttsnapMapper::class);
 		$this->responses = $this->createMock(ResponseMapper::class);
 		$this->reviews = $this->createMock(ReviewMapper::class);
@@ -55,6 +62,8 @@ final class AttemptServiceTest extends TestCase
 		$this->db = $this->createMock(IDBConnection::class);
 		$this->s = new AttemptService(
 			$this->attempts,
+			$this->projections,
+			$this->events,
 			$this->snaps,
 			$this->responses,
 			$this->reviews,
@@ -90,6 +99,14 @@ final class AttemptServiceTest extends TestCase
 		$s->setQuestionId($questionId);
 		$s->setSnapshotJson(json_encode(['type' => $type, 'stem' => 'S', 'payload' => $payload]));
 		return $s;
+	}
+
+	private function openProjection(): AttemptProjection
+	{
+		$p = new AttemptProjection();
+		$p->setAttemptId(7);
+		$p->setState('in_progress');
+		return $p;
 	}
 
 	// ── Ordering leak (snapshots must never serve the correct order) ──
@@ -173,7 +190,10 @@ final class AttemptServiceTest extends TestCase
 		$attempt = $this->ownAttempt((new \DateTime())->modify('-60 seconds'), '{"pass_percent":50}');
 		$this->responses->method('findByAttempt')->willReturn([]);
 		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', [])]);
-		$this->attempts->method('update')->willReturnArgument(0);
+		$this->projections->method('findByAttemptId')->willReturn($this->openProjection());
+		$this->projections->method('finalizeIfOpen')->willReturn(1);
+		$this->events->method('insert')->willReturnArgument(0);
+		$this->attempts->expects($this->never())->method('update');
 		$out = $this->s->submit('u1', 7);
 		$this->assertSame('submitted', $out->getState());
 	}
@@ -183,7 +203,10 @@ final class AttemptServiceTest extends TestCase
 		$attempt = $this->ownAttempt((new \DateTime())->modify('-300 seconds'), '{"pass_percent":0}');
 		$this->responses->method('findByAttempt')->willReturn([]);
 		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', [])]);
-		$this->attempts->method('update')->willReturnArgument(0);
+		$this->projections->method('findByAttemptId')->willReturn($this->openProjection());
+		$this->projections->method('finalizeIfOpen')->willReturn(1);
+		$this->events->method('insert')->willReturnArgument(0);
+		$this->attempts->expects($this->never())->method('update');
 		$out = $this->s->submit('u1', 7);
 		$this->assertSame('expired', $out->getState());
 		$this->assertSame(0, $out->getPassed());

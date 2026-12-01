@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Tests\Unit\Service;
 
 use OCA\LearnCheck\Db\AijobMapper;
+use OCA\LearnCheck\Db\AiUsageMapper;
 use OCA\LearnCheck\Exception\AiForbiddenException;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
@@ -29,6 +30,7 @@ final class AiAssistServiceTest extends TestCase
 	private LicenseService $license;
 	private AccessControlService $access;
 	private AijobMapper $jobs;
+	private AiUsageMapper $usage;
 	private ITaskProcessingManager $taskManager;
 	private IRootFolder $rootFolder;
 	private IAppManager $appManager;
@@ -41,12 +43,13 @@ final class AiAssistServiceTest extends TestCase
 		$this->license = $this->createMock(LicenseService::class);
 		$this->access = $this->createMock(AccessControlService::class);
 		$this->jobs = $this->createMock(AijobMapper::class);
+		$this->usage = $this->createMock(AiUsageMapper::class);
 		$this->taskManager = $this->createMock(ITaskProcessingManager::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->appManager = $this->createMock(IAppManager::class);
 		$this->db = $this->createMock(IDBConnection::class);
 		$this->s = new AiAssistService(
-			$this->settings, $this->license, $this->access, $this->jobs,
+			$this->settings, $this->license, $this->access, $this->jobs, $this->usage,
 			new ScoringService(), $this->taskManager, $this->rootFolder,
 			$this->appManager, $this->db
 		);
@@ -100,9 +103,8 @@ final class AiAssistServiceTest extends TestCase
 		$this->settings->method('isAiMasterEnabled')->willReturn(true);
 		$this->settings->method('isAiFeatureEnabled')->willReturn(true);
 		$this->taskManager->method('getAvailableTaskTypes')->willReturn([TextToText::ID => []]);
-		$this->jobs->method('findForUser')->willReturn([]);
 		$this->settings->method('getAiUserDailyCap')->willReturn(50);
-		$this->settings->method('aiCallsToday')->willReturn(500);
+		$this->usage->method('used')->willReturnOnConsecutiveCalls(0, 500);
 		$this->settings->method('getAiInstanceDailyBudget')->willReturn(500);
 		$this->expectException(AiForbiddenException::class);
 		$this->s->gate('author', 'draft');

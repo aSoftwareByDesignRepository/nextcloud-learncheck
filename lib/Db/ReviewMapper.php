@@ -56,4 +56,23 @@ class ReviewMapper extends LrcMapper
 			return null;
 		}
 	}
+
+	/**
+	 * Atomically claim a still-pending review. The rowcount is the CAS witness;
+	 * concurrent resolvers cannot both apply scheduler/scoring side effects.
+	 */
+	public function resolveIfPending(int $reviewId, string $verdict, string $reviewerUid, \DateTime $resolvedAt): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('verdict', $qb->createNamedParameter($verdict))
+			->set('reviewer_uid', $qb->createNamedParameter($reviewerUid))
+			->set('resolved_at', $qb->createNamedParameter($resolvedAt, IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($reviewId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->isNull('verdict'),
+				$qb->expr()->eq('verdict', $qb->createNamedParameter(''))
+			));
+		return $qb->executeStatement();
+	}
 }

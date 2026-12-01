@@ -97,11 +97,15 @@ return [
 
 		// ── Reporting (R1–R7, §10.9c) ─────────────────────────────────
 		['name' => 'reportApi#transcript', 'url' => '/api/v1/me/transcript', 'verb' => 'GET'],
-		['name' => 'reportApi#transcriptCsv', 'url' => '/api/v1/me/transcript.csv', 'verb' => 'GET'],
+		['name' => 'exportApi#transcriptCsv', 'url' => '/api/v1/me/transcript.csv', 'verb' => 'GET'],
 		['name' => 'reportApi#gdprExport', 'url' => '/api/v1/me/export', 'verb' => 'GET'],
+		['name' => 'reportApi#gdprExportZip', 'url' => '/api/v1/me/export.zip', 'verb' => 'GET'],
 		['name' => 'reportApi#poolHealth', 'url' => '/api/v1/pools/{poolId}/health', 'verb' => 'GET', 'requirements' => ['poolId' => '\d+']],
 		['name' => 'reportApi#cohort', 'url' => '/api/v1/courses/{courseId}/cohort', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'reportApi#snapshot', 'url' => '/api/v1/assignments/{assignmentId}/snapshot', 'verb' => 'GET', 'requirements' => ['assignmentId' => '\d+']],
+		['name' => 'reportApi#assignmentReport', 'url' => '/api/v1/assignments/{assignmentId}/report', 'verb' => 'GET', 'requirements' => ['assignmentId' => '\d+']],
+		['name' => 'reportApi#complianceDashboard', 'url' => '/api/v1/reports/compliance', 'verb' => 'GET'],
+		['name' => 'reportApi#certificateRegistry', 'url' => '/api/v1/reports/certificates', 'verb' => 'GET'],
 		['name' => 'reportApi#usage', 'url' => '/api/v1/admin/usage', 'verb' => 'GET'],
 
 		// ── Gamification ──────────────────────────────────────────────
@@ -120,6 +124,15 @@ return [
 
 		// ── Proof exports (NH-13 audit pack, NH-14 quiz print) ────────
 		['name' => 'exportApi#auditPack', 'url' => '/api/v1/assignments/{assignmentId}/audit-pack.zip', 'verb' => 'GET', 'requirements' => ['assignmentId' => '\d+']],
+		['name' => 'exportApi#transcriptPdf', 'url' => '/api/v1/me/transcript.pdf', 'verb' => 'GET'],
+		['name' => 'exportApi#poolHealthCsv', 'url' => '/api/v1/pools/{poolId}/health.csv', 'verb' => 'GET', 'requirements' => ['poolId' => '\d+']],
+		['name' => 'exportApi#assignmentReportCsv', 'url' => '/api/v1/assignments/{assignmentId}/report.csv', 'verb' => 'GET', 'requirements' => ['assignmentId' => '\d+']],
+		['name' => 'exportApi#assignmentReportOds', 'url' => '/api/v1/assignments/{assignmentId}/report.ods', 'verb' => 'GET', 'requirements' => ['assignmentId' => '\d+']],
+		['name' => 'exportApi#snapshotCsv', 'url' => '/api/v1/assignments/{assignmentId}/snapshot.csv', 'verb' => 'GET', 'requirements' => ['assignmentId' => '\d+']],
+		['name' => 'exportApi#snapshotOds', 'url' => '/api/v1/assignments/{assignmentId}/snapshot.ods', 'verb' => 'GET', 'requirements' => ['assignmentId' => '\d+']],
+		['name' => 'exportApi#complianceCsv', 'url' => '/api/v1/reports/compliance.csv', 'verb' => 'GET'],
+		['name' => 'exportApi#complianceOds', 'url' => '/api/v1/reports/compliance.ods', 'verb' => 'GET'],
+		['name' => 'exportApi#certificateRegistryCsv', 'url' => '/api/v1/reports/certificates.csv', 'verb' => 'GET'],
 		['name' => 'exportApi#quizPrintPdf', 'url' => '/api/v1/pools/{poolId}/print.pdf', 'verb' => 'GET', 'requirements' => ['poolId' => '\d+']],
 
 		// ── Review queue + flags ──────────────────────────────────────

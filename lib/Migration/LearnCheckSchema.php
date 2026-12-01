@@ -21,8 +21,8 @@ final class LearnCheckSchema
 {
 	public const TABLES = [
 		'lrc_course', 'lrc_module', 'lrc_modprog', 'lrc_pool', 'lrc_share',
-		'lrc_question', 'lrc_media', 'lrc_attempt', 'lrc_attsnap', 'lrc_response',
-		'lrc_review', 'lrc_qflag', 'lrc_cardstate', 'lrc_assignment', 'lrc_assignee',
+		'lrc_question', 'lrc_media', 'lrc_attempt', 'lrc_attempt_proj', 'lrc_attempt_event',
+		'lrc_attsnap', 'lrc_response', 'lrc_review', 'lrc_qflag', 'lrc_cardstate', 'lrc_assignment', 'lrc_assignee',
 		'lrc_obligation', 'lrc_completion', 'lrc_ledger', 'lrc_leaderoptin',
 		'lrc_pubshare', 'lrc_anonattempt', 'lrc_anonresp', 'lrc_import',
 		'lrc_aijob', 'lrc_aiusage', 'lrc_extgate', 'lrc_studyplan', 'lrc_daily', 'lrc_pref',
@@ -193,7 +193,11 @@ final class LearnCheckSchema
 			$changed = true;
 		}
 
-		// ── lrc_attempt (append-only, NN-02) ────────────────────────
+		// ── lrc_attempt (immutable start fact, NN-02) ───────────────
+		// Current state lives in lrc_attempt_proj; lifecycle transitions live in
+		// lrc_attempt_event. Legacy pre-refactor installs may still physically carry
+		// state/score/passed/submitted_at until Version1003 drops them after the
+		// projection backfill. The mapper never reads or writes those legacy columns.
 		if (!$schema->hasTable('lrc_attempt')) {
 			$t = $schema->createTable('lrc_attempt');
 			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
@@ -202,11 +206,7 @@ final class LearnCheckSchema
 			$t->addColumn('module_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 			$t->addColumn('assignment_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
-			$t->addColumn('state', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => 'in_progress']);
-			$t->addColumn('score', Types::FLOAT, ['notnull' => false]);
-			$t->addColumn('passed', Types::SMALLINT, ['notnull' => false]);
 			$t->addColumn('started_at', Types::DATETIME, ['notnull' => true]);
-			$t->addColumn('submitted_at', Types::DATETIME, ['notnull' => false]);
 			$t->addColumn('expires_at', Types::DATETIME, ['notnull' => false]);
 			$t->addColumn('seed', Types::STRING, ['notnull' => true, 'length' => 64]);
 			$t->addColumn('question_ids', Types::TEXT, ['notnull' => false]);
@@ -214,10 +214,45 @@ final class LearnCheckSchema
 			$t->addColumn('request_id', Types::STRING, ['notnull' => false, 'length' => 64]);
 			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
 			$t->setPrimaryKey(['id'], 'lrc_attempt_pk');
-			$t->addIndex(['user_id', 'state'], 'lrc_attempt_user');
+			$t->addIndex(['user_id'], 'lrc_attempt_user');
 			$t->addIndex(['pool_id'], 'lrc_attempt_pool');
 			$t->addIndex(['assignment_id'], 'lrc_attempt_assign');
 			$t->addUniqueIndex(['request_id'], 'lrc_attempt_req_uq');
+			$changed = true;
+		}
+
+		// ── lrc_attempt_proj (mutable current-state projection) ─────
+		if (!$schema->hasTable('lrc_attempt_proj')) {
+			$t = $schema->createTable('lrc_attempt_proj');
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('attempt_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('state', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => 'in_progress']);
+			$t->addColumn('score', Types::FLOAT, ['notnull' => false]);
+			$t->addColumn('passed', Types::SMALLINT, ['notnull' => false]);
+			$t->addColumn('submitted_at', Types::DATETIME, ['notnull' => false]);
+			// Open-key columns enforce one open attempt per user+module at the
+			// storage layer; submit clears them. NULLs do not collide.
+			$t->addColumn('open_user_id', Types::STRING, ['notnull' => false, 'length' => 64]);
+			$t->addColumn('open_module_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
+			$t->addColumn('updated_at', Types::DATETIME, ['notnull' => true]);
+			$t->setPrimaryKey(['id'], 'lrc_attempt_proj_pk');
+			$t->addUniqueIndex(['attempt_id'], 'lrc_attempt_proj_uq');
+			$t->addUniqueIndex(['open_user_id', 'open_module_id'], 'lrc_attproj_open_uq');
+			$t->addIndex(['state'], 'lrc_attproj_state');
+			$changed = true;
+		}
+
+		// ── lrc_attempt_event (append-only lifecycle events) ────────
+		if (!$schema->hasTable('lrc_attempt_event')) {
+			$t = $schema->createTable('lrc_attempt_event');
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('attempt_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('kind', Types::STRING, ['notnull' => true, 'length' => 24]);
+			$t->addColumn('payload_json', Types::TEXT, ['notnull' => false]);
+			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
+			$t->setPrimaryKey(['id'], 'lrc_attempt_event_pk');
+			$t->addIndex(['attempt_id', 'id'], 'lrc_attevent_attempt');
 			$changed = true;
 		}
 
@@ -272,17 +307,31 @@ final class LearnCheckSchema
 		}
 
 		// ── lrc_review ──────────────────────────────────────────────
+		// A row starts as a pending review assignment and later receives exactly
+		// one verdict through the mapper's compare-and-set update. The answer fact
+		// in lrc_response is never mutated; readers derive effective correctness.
 		if (!$schema->hasTable('lrc_review')) {
 			$t = $schema->createTable('lrc_review');
 			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
 			$t->addColumn('response_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
-			$t->addColumn('reviewer_uid', Types::STRING, ['notnull' => true, 'length' => 64]);
-			$t->addColumn('verdict', Types::STRING, ['notnull' => true, 'length' => 16]);
+			$t->addColumn('reviewer_uid', Types::STRING, ['notnull' => false, 'length' => 64]);
+			$t->addColumn('verdict', Types::STRING, ['notnull' => false, 'length' => 16]);
 			$t->addColumn('ai_verdict', Types::STRING, ['notnull' => false, 'length' => 16]);
-			$t->addColumn('resolved_at', Types::DATETIME, ['notnull' => true]);
+			$t->addColumn('resolved_at', Types::DATETIME, ['notnull' => false]);
 			$t->setPrimaryKey(['id'], 'lrc_review_pk');
 			$t->addUniqueIndex(['response_id'], 'lrc_review_resp_uq');
 			$changed = true;
+		} else {
+			// v1 schema incorrectly marked pending-review fields NOT NULL while
+			// the service inserted response_id-only queue rows. Relax in place;
+			// verdicts are still single-use through resolveIfPending().
+			$t = $schema->getTable('lrc_review');
+			foreach (['reviewer_uid', 'verdict', 'resolved_at'] as $col) {
+				if ($t->hasColumn($col) && $t->getColumn($col)->getNotnull()) {
+					$t->changeColumn($col, ['notnull' => false]);
+					$changed = true;
+				}
+			}
 		}
 
 		// ── lrc_qflag (report-this-question, US-110) ────────────────

@@ -6,6 +6,7 @@ namespace OCA\LearnCheck\Tests\Unit\Service;
 
 use OCA\LearnCheck\Db\Aijob;
 use OCA\LearnCheck\Db\AijobMapper;
+use OCA\LearnCheck\Db\AiUsageMapper;
 use OCA\LearnCheck\Exception\AiForbiddenException;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
@@ -37,6 +38,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 	private LicenseService $license;
 	private AccessControlService $access;
 	private AijobMapper $jobs;
+	private AiUsageMapper $usage;
 	private ITaskProcessingManager $taskManager;
 	private IRootFolder $rootFolder;
 	private IAppManager $appManager;
@@ -49,15 +51,31 @@ final class AiAssistServiceLifecycleTest extends TestCase
 		$this->license = $this->createMock(LicenseService::class);
 		$this->access = $this->createMock(AccessControlService::class);
 		$this->jobs = $this->createMock(AijobMapper::class);
+		$this->usage = $this->createMock(AiUsageMapper::class);
 		$this->taskManager = $this->createMock(ITaskProcessingManager::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->appManager = $this->createMock(IAppManager::class);
 		$this->db = $this->createMock(IDBConnection::class);
 		$this->s = new AiAssistService(
-			$this->settings, $this->license, $this->access, $this->jobs,
+			$this->settings, $this->license, $this->access, $this->jobs, $this->usage,
 			new ScoringService(), $this->taskManager, $this->rootFolder,
 			$this->appManager, $this->db
 		);
+	}
+
+	/** Configure the non-capacity gate so lifecycle tests reach submit(). */
+	private function allowAiSubmission(bool $incrementSucceeds = true): void
+	{
+		$this->access->method('hasAiRole')->willReturn(true);
+		$this->settings->method('isAiMasterEnabled')->willReturn(true);
+		$this->settings->method('isAiFeatureEnabled')->willReturn(true);
+		$this->taskManager->method('getAvailableTaskTypes')->willReturn([TextToText::ID => []]);
+		$this->settings->method('getAiUserDailyCap')->willReturn(50);
+		$this->settings->method('getAiInstanceDailyBudget')->willReturn(500);
+		$this->usage->method('used')->willReturn(0);
+		if ($incrementSucceeds) {
+			$this->usage->method('incrementIfBelow')->willReturn(true);
+		}
 	}
 
 	private function jobFixture(string $status = 'queued', ?string $taskId = '7'): Aijob
@@ -112,15 +130,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 		$this->settings->method('isAiFeatureEnabled')->willReturn(true);
 		$this->taskManager->method('getAvailableTaskTypes')->willReturn([TextToText::ID => []]);
 		$this->settings->method('getAiUserDailyCap')->willReturn(2);
-		$today = new \DateTime();
-		$j1 = new Aijob();
-		$j1->setCreatedAt($today);
-		$j2 = new Aijob();
-		$j2->setCreatedAt($today);
-		// a job from yesterday must NOT count against today's cap
-		$old = new Aijob();
-		$old->setCreatedAt((new \DateTime())->modify('-2 days'));
-		$this->jobs->method('findForUser')->willReturn([$j1, $j2, $old]);
+		$this->usage->method('used')->willReturn(2);
 		$this->expectException(AiForbiddenException::class);
 		$this->s->gate('author', 'draft');
 	}
@@ -132,8 +142,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 		$this->settings->method('isAiFeatureEnabled')->willReturn(true);
 		$this->taskManager->method('getAvailableTaskTypes')->willReturn([TextToText::ID => []]);
 		$this->settings->method('getAiUserDailyCap')->willReturn(5);
-		$this->jobs->method('findForUser')->willReturn([]);
-		$this->settings->method('aiCallsToday')->willReturn(0);
+		$this->usage->method('used')->willReturn(0);
 		$this->settings->method('getAiInstanceDailyBudget')->willReturn(100);
 		$this->s->gate('author', 'draft'); // no exception = pass
 		$this->addToAssertionCount(1);
@@ -143,6 +152,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSubmitQueuesJobWithDigestNotPrompt(): void
 	{
+		$this->allowAiSubmission();
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->taskManager->expects($this->once())
 			->method('scheduleTask')
@@ -150,7 +160,6 @@ final class AiAssistServiceLifecycleTest extends TestCase
 				$t->setId(42);
 			});
 		$this->jobs->expects($this->once())->method('update')->willReturnArgument(0);
-		$this->settings->expects($this->once())->method('recordAiCall');
 
 		$job = $this->s->submit('author1', 'draft', $this->draftInput());
 
@@ -169,8 +178,86 @@ final class AiAssistServiceLifecycleTest extends TestCase
 		$this->assertNotNull($job->getCreatedAt());
 	}
 
+	public function testSubmitSelfGatesEvenWhenControllerDidNot(): void
+	{
+		$this->access->method('hasAiRole')->willReturn(false);
+		$this->jobs->expects($this->never())->method('insert');
+		$this->taskManager->expects($this->never())->method('scheduleTask');
+		$this->usage->expects($this->never())->method('incrementIfBelow');
+		$this->expectException(AiForbiddenException::class);
+		$this->s->submit('learner', 'draft', $this->draftInput());
+	}
+
+	public function testSubmitReAllowlistsRawInputBeforePromptAndPersistence(): void
+	{
+		$this->allowAiSubmission();
+		$this->jobs->method('insert')->willReturnArgument(0);
+		$this->jobs->method('update')->willReturnArgument(0);
+		$captured = null;
+		$this->taskManager->method('scheduleTask')->willReturnCallback(static function (Task $t) use (&$captured): void {
+			$captured = (string)$t->getInput()['input'];
+		});
+		$job = $this->s->submit('author1', 'draft', $this->draftInput([
+			'user_id' => 'victim-user',
+			'uid' => 'victim-user',
+			'email' => 'victim@example.org',
+			'learner_name' => 'Victim Person',
+		]));
+		foreach (['victim-user', 'victim@example.org', 'Victim Person'] as $pii) {
+			$this->assertStringNotContainsString($pii, (string)$captured);
+			$this->assertStringNotContainsString($pii, (string)$job->getInputJson());
+		}
+	}
+
+	public function testSubmitRollsBackBothCountersAndSkipsJobWhenInstanceBudgetIsFull(): void
+	{
+		$this->allowAiSubmission(false);
+		$increments = [];
+		$this->usage->method('incrementIfBelow')->willReturnCallback(static function (string $scope) use (&$increments): bool {
+			$increments[] = $scope;
+			return count($increments) === 1; // user succeeds, instance is full
+		});
+		$this->db->expects($this->once())->method('beginTransaction');
+		$this->db->expects($this->never())->method('commit');
+		$this->db->method('inTransaction')->willReturn(true);
+		$this->db->expects($this->once())->method('rollBack');
+		$this->jobs->expects($this->never())->method('insert');
+		$this->taskManager->expects($this->never())->method('scheduleTask');
+
+		try {
+			$this->s->submit('author1', 'draft', $this->draftInput());
+			$this->fail('expected ai_instance_budget refusal');
+		} catch (AiForbiddenException $e) {
+			$this->assertSame('ai_instance_budget', $e->getMessage());
+		}
+		$this->assertSame([AiUsageMapper::SCOPE_USER, AiUsageMapper::SCOPE_INSTANCE], $increments);
+	}
+
+	public function testSubmitCommitsReservationBeforeSchedulingProvider(): void
+	{
+		$this->allowAiSubmission();
+		$events = [];
+		$this->db->method('beginTransaction')->willReturnCallback(static function () use (&$events): void {
+			$events[] = 'begin';
+		});
+		$this->jobs->method('insert')->willReturnCallback(static function (Aijob $job) use (&$events): Aijob {
+			$events[] = 'insert';
+			return $job;
+		});
+		$this->db->method('commit')->willReturnCallback(static function () use (&$events): void {
+			$events[] = 'commit';
+		});
+		$this->jobs->method('update')->willReturnArgument(0);
+		$this->taskManager->method('scheduleTask')->willReturnCallback(static function () use (&$events): void {
+			$events[] = 'schedule';
+		});
+		$this->s->submit('author1', 'draft', $this->draftInput());
+		$this->assertSame(['begin', 'insert', 'commit', 'schedule'], $events);
+	}
+
 	public function testSubmitDraftPromptCarriesSourceAndContract(): void
 	{
+		$this->allowAiSubmission();
 		$captured = null;
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->jobs->method('update')->willReturnArgument(0);
@@ -198,6 +285,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testDraftCountClampedToBounds(): void
 	{
+		$this->allowAiSubmission();
 		$prompts = [];
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->jobs->method('update')->willReturnArgument(0);
@@ -212,6 +300,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testDraftTypeAllowlistFallsBackToSingle(): void
 	{
+		$this->allowAiSubmission();
 		$captured = null;
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->jobs->method('update')->willReturnArgument(0);
@@ -224,6 +313,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testDraftPromptUsesTrueFalseSchemaNotOptions(): void
 	{
+		$this->allowAiSubmission();
 		$captured = null;
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->jobs->method('update')->willReturnArgument(0);
@@ -238,6 +328,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testDraftPromptUsesFreeTextAcceptedSchemaNotOptions(): void
 	{
+		$this->allowAiSubmission();
 		$captured = null;
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->jobs->method('update')->willReturnArgument(0);
@@ -252,6 +343,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSubmitKbDraftSummarizesArticleId(): void
 	{
+		$this->allowAiSubmission();
 		$this->appManager->method('isEnabledForUser')->with('ticketcheck')->willReturn(true);
 		$this->stubKbQuery(['title' => 'KB title', 'content' => 'KB body']);
 		$this->jobs->method('insert')->willReturnArgument(0);
@@ -265,6 +357,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSubmitImprovePromptCarriesStemAndOptions(): void
 	{
+		$this->allowAiSubmission();
 		$captured = null;
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->jobs->method('update')->willReturnArgument(0);
@@ -290,6 +383,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSubmitReviewAssistPromptCarriesStemAndAnswer(): void
 	{
+		$this->allowAiSubmission();
 		$captured = null;
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->jobs->method('update')->willReturnArgument(0);
@@ -310,6 +404,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSubmitImproveSummarizesStemLengthOnly(): void
 	{
+		$this->allowAiSubmission();
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->jobs->method('update')->willReturnArgument(0);
 		$job = $this->s->submit('author1', 'improve', [
@@ -323,6 +418,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSubmitReviewAssistNeverPersistsLearnerAnswer(): void
 	{
+		$this->allowAiSubmission();
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->jobs->method('update')->willReturnArgument(0);
 		$job = $this->s->submit('author1', 'review_assist', [
@@ -332,13 +428,13 @@ final class AiAssistServiceLifecycleTest extends TestCase
 		$this->assertStringNotContainsString('secret learner answer', (string)$job->getInputJson());
 	}
 
-	public function testSubmitScheduleFailureMarksFailedAndSkipsBudget(): void
+	public function testSubmitScheduleFailureMarksFailedAfterBudgetedInsert(): void
 	{
+		$this->allowAiSubmission();
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->taskManager->method('scheduleTask')
 			->willThrowException(new \RuntimeException('provider down'));
 		$this->jobs->expects($this->once())->method('update')->willReturnArgument(0);
-		$this->settings->expects($this->never())->method('recordAiCall');
 
 		$job = $this->s->submit('author1', 'draft', $this->draftInput());
 		$this->assertSame('failed', $job->getStatus());
@@ -348,12 +444,14 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSubmitImproveRejectsEmptyStem(): void
 	{
+		$this->allowAiSubmission();
 		$this->expectException(ValidationException::class);
 		$this->s->submit('author1', 'improve', ['stem' => '  ', 'options' => [], 'explanation' => '']);
 	}
 
 	public function testSubmitReviewAssistRequiresBothFields(): void
 	{
+		$this->allowAiSubmission();
 		try {
 			$this->s->submit('author1', 'review_assist', ['stem' => '', 'submitted_text' => 'x']);
 			$this->fail('expected ValidationException');
@@ -370,6 +468,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSubmitUnknownKind404sBeforeInsert(): void
 	{
+		$this->allowAiSubmission();
 		$this->jobs->expects($this->never())->method('insert');
 		$this->expectException(NotFoundException::class);
 		$this->s->submit('author1', 'bogus_kind', []);
@@ -379,6 +478,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSummaryBelowLearnerFloorRefused(): void
 	{
+		$this->allowAiSubmission();
 		$this->stubSummaryQueries(['satisfied' => 4, 'open_count' => 2, 'learners' => 9], []);
 		try {
 			$this->s->submit('author1', 'summary', ['course_id' => 5]);
@@ -390,6 +490,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSummaryPromptAggregatesNeverNames(): void
 	{
+		$this->allowAiSubmission();
 		$this->stubSummaryQueries(
 			['satisfied' => 8, 'open_count' => 4, 'learners' => 12],
 			['completions' => 6, 'avg_score' => '81.44']
@@ -403,12 +504,14 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSummaryRejectsNonPositiveCourseId(): void
 	{
+		$this->allowAiSubmission();
 		$this->expectException(ValidationException::class);
 		$this->s->submit('author1', 'summary', ['course_id' => 0]);
 	}
 
 	public function testSummaryPromptCarriesAggregatesNotRows(): void
 	{
+		$this->allowAiSubmission();
 		$this->stubSummaryQueries(
 			['satisfied' => 8, 'open_count' => 4, 'learners' => 12],
 			['completions' => 6, 'avg_score' => '81.44']
@@ -430,6 +533,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSummaryNullAggregatesCoerceToZero(): void
 	{
+		$this->allowAiSubmission();
 		$this->stubSummaryQueries([], []);
 		$captured = null;
 		$this->jobs->method('insert')->willReturnArgument(0);
@@ -448,6 +552,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSummaryLearnersExactlyAtFloorAllowed(): void
 	{
+		$this->allowAiSubmission();
 		$this->stubSummaryQueries(
 			['satisfied' => 1, 'open_count' => 9, 'learners' => 10],
 			['completions' => 0, 'avg_score' => null]
@@ -602,27 +707,32 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	// ── mutant killers: file source, cap edges, SQL, lengths ─────
 
-	public function testGateIgnoresJobWithNullCreatedAt(): void
+	public function testGateReadsUserThenInstanceCounterBuckets(): void
 	{
-		// NotIdentical on the null check: a legacy job without createdAt
-		// must NOT count against today's cap
 		$this->access->method('hasAiRole')->willReturn(true);
 		$this->settings->method('isAiMasterEnabled')->willReturn(true);
 		$this->settings->method('isAiFeatureEnabled')->willReturn(true);
 		$this->taskManager->method('getAvailableTaskTypes')->willReturn([TextToText::ID => []]);
 		$this->settings->method('getAiUserDailyCap')->willReturn(2);
-		$ghost = new Aijob(); // createdAt null — uncountable
-		$j = new Aijob();
-		$j->setCreatedAt(new \DateTime());
-		$this->jobs->method('findForUser')->willReturn([$ghost, $j]);
-		$this->settings->method('aiCallsToday')->willReturn(0);
 		$this->settings->method('getAiInstanceDailyBudget')->willReturn(100);
-		$this->s->gate('author', 'draft'); // used=1 < 2 → pass
-		$this->addToAssertionCount(1);
+		$seen = [];
+		$this->usage->method('used')->willReturnCallback(static function (string $scope, string $owner, string $day) use (&$seen): int {
+			$seen[] = [$scope, $owner, $day];
+			return 0;
+		});
+		$this->s->gate('author', 'draft');
+		$this->assertCount(2, $seen);
+		$this->assertSame(AiUsageMapper::SCOPE_USER, $seen[0][0]);
+		$this->assertSame('author', $seen[0][1]);
+		$this->assertSame(AiUsageMapper::SCOPE_INSTANCE, $seen[1][0]);
+		$this->assertSame(AiUsageMapper::INSTANCE_OWNER, $seen[1][1]);
+		$this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $seen[0][2]);
+		$this->assertSame($seen[0][2], $seen[1][2]);
 	}
 
 	public function testSubmitFileSourceRejectsOversized(): void
 	{
+		$this->allowAiSubmission();
 		$file = $this->createMock(File::class);
 		$file->method('getSize')->willReturn(200001);
 		$folder = $this->createMock(Folder::class);
@@ -638,6 +748,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSubmitFileSourceRejectsMissing(): void
 	{
+		$this->allowAiSubmission();
 		$folder = $this->createMock(Folder::class);
 		$folder->method('get')->willThrowException(new FileNotFoundException());
 		$this->rootFolder->method('getUserFolder')->willReturn($folder);
@@ -651,6 +762,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSubmitFileSourceRejectsDirectory(): void
 	{
+		$this->allowAiSubmission();
 		$node = $this->createMock(Folder::class); // resolves, but is no File
 		$folder = $this->createMock(Folder::class);
 		$folder->method('get')->willReturn($node);
@@ -665,6 +777,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSubmitFileSourceRejectsEmptyAndUnreadable(): void
 	{
+		$this->allowAiSubmission();
 		$folder = $this->createMock(Folder::class);
 		$this->rootFolder->method('getUserFolder')->willReturn($folder);
 		foreach ([false, '', '   '] as $content) {
@@ -683,6 +796,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSubmitFileSourceHappyPathFeedsPrompt(): void
 	{
+		$this->allowAiSubmission();
 		$file = $this->createMock(File::class);
 		$file->method('getSize')->willReturn(64);
 		$file->method('getContent')->willReturn('FILE-SOURCE-SENTINEL text.');
@@ -701,6 +815,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSourceTextTruncatedAtMultibyteBoundary(): void
 	{
+		$this->allowAiSubmission();
 		// 60000 multibyte chars: mb_substr→50000 chars; byte substr→25000 chars
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->jobs->method('update')->willReturnArgument(0);
@@ -735,6 +850,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testReviewAssistSummaryUsesMultibyteLengths(): void
 	{
+		$this->allowAiSubmission();
 		// mb_strlen not strlen: 'äää'=3 chars/6 bytes, 'ö'=1 char/2 bytes
 		$this->jobs->method('insert')->willReturnArgument(0);
 		$this->jobs->method('update')->willReturnArgument(0);
@@ -748,6 +864,7 @@ final class AiAssistServiceLifecycleTest extends TestCase
 
 	public function testSummarySqlCarriesAggregateColumns(): void
 	{
+		$this->allowAiSubmission();
 		// capture the two SQL strings — concat mutants silently drop
 		// columns/tables from the compliance aggregate
 		$sqls = [];

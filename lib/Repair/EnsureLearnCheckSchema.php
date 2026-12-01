@@ -58,6 +58,15 @@ final class EnsureLearnCheckSchema implements IRepairStep
 			$this->db->migrateToSchema($schema->getWrappedSchema());
 			$output->info('LearnCheck: schema drift applied.');
 		}
+		// If a restored/partial database still has the pre-NN-02 mutable attempt
+		// columns, copy their values forward before any later migration drops them.
+		// The backfill is insert-only and idempotent.
+		if ($schema->hasTable('lrc_attempt') && $schema->getTable('lrc_attempt')->hasColumn('state')) {
+			$copied = \OCA\LearnCheck\Migration\AttemptProjectionBackfill::copyLegacyRows($this->db);
+			if ($copied > 0) {
+				$output->info('LearnCheck: copied ' . $copied . ' legacy attempt state row(s) into the projection model.');
+			}
+		}
 		if ($missing !== []) {
 			$still = [];
 			foreach (SchemaTableCatalog::EXPECTED_TABLES as $table) {
