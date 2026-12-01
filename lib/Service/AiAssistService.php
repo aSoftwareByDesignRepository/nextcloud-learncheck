@@ -146,10 +146,19 @@ class AiAssistService
 
 	/**
 	 * Create a queued job, schedule the provider task, return the job.
-	 * @param array<string,mixed> $input already allowlist-built input
+	 *
+	 * Defense in depth: submit is self-gating and re-applies the payload
+	 * allowlist even when a caller bypassed the AI controllers. Budgets are
+	 * reserved atomically with the job insert; scheduling happens only after
+	 * that transaction commits, so no provider task is started for a job and
+	 * reservation that failed to persist.
+	 *
+	 * @param array<string,mixed> $input raw or already allowlist-built input
 	 */
 	public function submit(string $uid, string $kind, array $input): Aijob
 	{
+		$this->gate($uid, $kind);
+		$input = $this->buildInput($kind, $input);
 		$prompt = $this->buildPrompt($uid, $kind, $input);
 
 		$job = new Aijob();
@@ -160,7 +169,7 @@ class AiAssistService
 		$job->setInputHash(hash('sha256', $prompt));
 		$job->setInputJson(json_encode($this->summarizeInput($kind, $input)));
 		$job->setCreatedAt(new \DateTime());
-		$job = $this->jobs->insert($job);
+		$job = $this->insertJobReservingBudgets($job, $uid);
 
 		try {
 			$task = new Task(TextToText::ID, ['input' => $prompt], Application::APP_ID, $uid);
@@ -172,10 +181,36 @@ class AiAssistService
 			$job->setCompletedAt(new \DateTime());
 		}
 		$this->jobs->update($job);
-		if ($job->getStatus() !== 'failed') {
-			$this->settings->recordAiCall();
-		}
 		return $job;
+	}
+
+	/**
+	 * Reserve both counters and insert the job in one transaction. Each
+	 * counter increment is a conditional single UPDATE; the transaction makes
+	 * the pair plus job row succeed or fail together. User rows are always
+	 * locked before the instance row, so concurrent submissions cannot form a
+	 * lock-order cycle.
+	 */
+	private function insertJobReservingBudgets(Aijob $job, string $uid): Aijob
+	{
+		$today = $this->today();
+		$this->db->beginTransaction();
+		try {
+			if (!$this->usage->incrementIfBelow(AiUsageMapper::SCOPE_USER, $uid, $today, $this->settings->getAiUserDailyCap())) {
+				throw new AiForbiddenException('ai_user_cap', 429);
+			}
+			if (!$this->usage->incrementIfBelow(AiUsageMapper::SCOPE_INSTANCE, AiUsageMapper::INSTANCE_OWNER, $today, $this->settings->getAiInstanceDailyBudget())) {
+				throw new AiForbiddenException('ai_instance_budget', 429);
+			}
+			$inserted = $this->jobs->insert($job);
+			$this->db->commit();
+			return $inserted;
+		} catch (\Throwable $e) {
+			if ($this->db->inTransaction()) {
+				$this->db->rollBack();
+			}
+			throw $e;
+		}
 	}
 
 	/**

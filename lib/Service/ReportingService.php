@@ -595,10 +595,7 @@ class ReportingService
 		if ($dt === false) {
 			throw new ValidationException(['as_of' => 'YYYY-MM-DD']);
 		}
-		$assignment = $this->row('SELECT * FROM `*PREFIX*lrc_assignment` WHERE id = ?', [$assignmentId]);
-		if ($assignment === null) {
-			throw new NotFoundException();
-		}
+		$this->assignmentAuth->requireManageable($uid, $assignmentId);
 		$cutoff = $dt->setTime(23, 59, 59);
 		$rows = $this->query(
 			'SELECT user_id, status, window_start, window_due, completed_at, created_at'
@@ -609,7 +606,8 @@ class ReportingService
 		foreach ($rows as $r) {
 			$completedAt = $r['completed_at'] !== null ? new \DateTimeImmutable((string)$r['completed_at']) : null;
 			$due = $r['window_due'] !== null ? new \DateTimeImmutable((string)$r['window_due']) : null;
-			$state = 'open';
+			$windowStart = $r['window_start'] !== null ? new \DateTimeImmutable((string)$r['window_start']) : null;
+			$state = $windowStart !== null && $windowStart > $cutoff ? 'scheduled' : 'open';
 			if ($completedAt !== null && $completedAt <= $cutoff) {
 				$state = 'done';
 			} elseif ($due !== null && $due < $cutoff) {
@@ -623,6 +621,9 @@ class ReportingService
 			];
 		}
 		return [
+			'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
+			'scope' => 'assignment:' . $assignmentId . '@' . $dt->format('Y-m-d'),
+			'data_protection_notice' => self::EXPORT_NOTICE,
 			'assignment_id' => $assignmentId,
 			'as_of' => $dt->format('Y-m-d'),
 			'rows' => $out,

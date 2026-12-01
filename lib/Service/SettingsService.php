@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Service;
 
 use OCA\LearnCheck\AppInfo\Application;
+use OCA\LearnCheck\Db\AiUsageMapper;
 use OCP\IConfig;
 
 /**
