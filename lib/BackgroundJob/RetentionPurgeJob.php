@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\BackgroundJob;
 
 use OCA\LearnCheck\Db\AijobMapper;
+use OCA\LearnCheck\Db\AiUsageMapper;
 use OCA\LearnCheck\Db\AnonattemptMapper;
 use OCA\LearnCheck\Service\SettingsService;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -22,6 +23,7 @@ class RetentionPurgeJob extends TimedJob
 		private readonly IDBConnection $db,
 		private readonly AnonattemptMapper $anonAttempts,
 		private readonly AijobMapper $aiJobs,
+		private readonly AiUsageMapper $aiUsage,
 		private readonly SettingsService $settings,
 	) {
 		parent::__construct($time);
@@ -47,5 +49,8 @@ class RetentionPurgeJob extends TimedJob
 		foreach ($this->aiJobs->findOlderThan($cutoff) as $j) {
 			$this->aiJobs->delete($j);
 		}
+		// Daily cap buckets are authorization state, not history. Past days
+		// cannot authorize anything and age out with the daily sweep.
+		$this->aiUsage->deleteBeforeDay((new \DateTime())->format('Y-m-d'));
 	}
 }

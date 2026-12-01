@@ -37,6 +37,7 @@ final class UpgradeBackupCatalog
 	/** @var list<string> */
 	public const BACKUP_TABLES = [
 		'lrc_aijob',
+		'lrc_aiusage',
 		'lrc_anonattempt',
 		'lrc_anonresp',
 		'lrc_assignee',
@@ -70,6 +71,7 @@ final class UpgradeBackupCatalog
 	/** @var list<string> */
 	public const RESTORE_TABLE_ORDER = [
 		'lrc_aijob',
+		'lrc_aiusage',
 		'lrc_anonattempt',
 		'lrc_anonresp',
 		'lrc_assignee',

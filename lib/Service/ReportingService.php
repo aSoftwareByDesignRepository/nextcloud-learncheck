@@ -719,6 +719,283 @@ class ReportingService
 		return $data;
 	}
 
+	/**
+	 * R1b — GDPR self-export ZIP: canonical JSON plus one formula-safe CSV
+	 * per data section so a learner can inspect the export without tooling.
+	 *
+	 * @return array{zip:string,filename:string,sections:int}
+	 */
+	public function gdprExportZip(string $uid): array
+	{
+		$data = $this->gdprExport($uid);
+		$data['generated_at'] = gmdate('Y-m-d\TH:i:s\Z');
+		$data['scope'] = 'self:' . $uid;
+		$data['data_protection_notice'] = self::EXPORT_NOTICE;
+		$files = [
+			'README.txt' => "LearnCheck personal data export\n"
+				. "Generated: {$data['generated_at']}\n"
+				. "Scope: only data stored about {$uid}\n"
+				. self::EXPORT_NOTICE . "\n",
+			'personal-data.json' => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n",
+		];
+		$sections = 0;
+		foreach ($data as $key => $rows) {
+			if (!is_array($rows) || $rows === [] || !is_array(reset($rows))) {
+				continue;
+			}
+			$columns = [];
+			foreach ($rows as $row) {
+				foreach (array_keys($row) as $col) {
+					$columns[$col] = true;
+				}
+			}
+			$cols = array_keys($columns);
+			$csv = fopen('php://temp/maxmemory:1048576', 'w+');
+			if ($csv === false) {
+				throw new \RuntimeException('Could not create export stream.');
+			}
+			self::writeCsvStream($csv, $cols, $rows, [
+				'generated_at' => $data['generated_at'],
+				'scope' => 'self',
+				'section' => (string)$key,
+			]);
+			rewind($csv);
+			$files['csv/' . preg_replace('/[^a-z0-9_-]/i', '-', (string)$key) . '.csv'] = (string)stream_get_contents($csv);
+			fclose($csv);
+			$sections++;
+		}
+		return [
+			'zip' => AuditPackService::zip($files),
+			'filename' => 'learncheck-gdpr-export-' . gmdate('Ymd') . '.zip',
+			'sections' => $sections,
+		];
+	}
+
+	/**
+	 * Formula-safe CSV row. Values are always quoted; spreadsheet formula
+	 * prefixes are neutralized before quoting.
+	 */
+	public static function csvRow(array $cells): string
+	{
+		return implode(',', array_map(
+			static fn ($v) => '"' . str_replace('"', '""', CsvFormulaSanitizer::sanitize(self::cellString($v))) . '"',
+			$cells
+		));
+	}
+
+	/**
+	 * Write an export incrementally to a stream. Callers may pass a backing
+	 * php://temp stream with a low memory ceiling; rows are never concatenated
+	 * into one large string here, which keeps >500-row exports bounded.
+	 *
+	 * @param resource $stream
+	 * @param list<string> $columns
+	 * @param iterable<array<string,mixed>|list<mixed>> $rows
+	 * @param array<string,mixed> $metadata
+	 */
+	public static function writeCsvStream($stream, array $columns, iterable $rows, array $metadata = []): void
+	{
+		foreach (['generated_at' => gmdate('Y-m-d\TH:i:s\Z')] + $metadata + [
+			'data_protection_notice' => self::EXPORT_NOTICE,
+		] as $key => $value) {
+			self::writeLine($stream, self::csvRow(['export_meta', $key, self::cellString($value)]));
+		}
+		self::writeLine($stream, '');
+		self::writeLine($stream, self::csvRow($columns));
+		foreach ($rows as $row) {
+			$cells = [];
+			if (array_is_list($row)) {
+				$cells = $row;
+			} else {
+				foreach ($columns as $col) {
+					$cells[] = $row[$col] ?? '';
+				}
+			}
+			self::writeLine($stream, self::csvRow($cells));
+		}
+	}
+
+	/** @param resource $stream */
+	private static function writeLine($stream, string $line): void
+	{
+		fwrite($stream, $line . "\r\n");
+	}
+
+	/**
+	 * Spreadsheet-native export with a metadata sheet. ODS text cells cannot
+	 * become formulas implicitly; the CSV path remains formula-neutralized.
+	 *
+	 * @param list<string> $columns
+	 * @param list<array<string,mixed>|list<mixed>> $rows
+	 * @param array<string,mixed> $metadata
+	 */
+	public function odsDocument(string $sheetName, array $columns, array $rows, array $metadata = []): string
+	{
+		$metaRows = [];
+		foreach (['generated_at' => gmdate('Y-m-d\TH:i:s\Z')] + $metadata + [
+			'data_protection_notice' => self::EXPORT_NOTICE,
+		] as $key => $value) {
+			$metaRows[] = [$key, self::cellString($value)];
+		}
+		$dataRows = [];
+		foreach ($rows as $row) {
+			if (array_is_list($row)) {
+				$dataRows[] = $row;
+				continue;
+			}
+			$cells = [];
+			foreach ($columns as $col) {
+				$cells[] = $row[$col] ?? '';
+			}
+			$dataRows[] = $cells;
+		}
+		return $this->ods->build([
+			['name' => 'Export metadata', 'columns' => ['key', 'value'], 'rows' => $metaRows],
+			['name' => $sheetName, 'columns' => $columns, 'rows' => $dataRows],
+		]);
+	}
+
+	/** R1 PDF transcript: complete own record, paginated, no external service. */
+	public function transcriptPdf(string $uid): string
+	{
+		$t = $this->transcript($uid);
+		$lines = [
+			['LearnCheck learning transcript', 20, true],
+			['Generated: ' . $t['generated_at'] . ' · Scope: own record only', 9, false],
+			[self::EXPORT_NOTICE, 8, false],
+			['', 8, false],
+			['Current streak: ' . $t['streak_days'] . ' day(s)', 11, true],
+		];
+		foreach ($t['courses'] as $c) {
+			$lines[] = [
+				(string)$c['course_title'] . ' — progress ' . $c['progress_pct'] . '%, mastery '
+					. round(((float)$c['mastery']) * 100, 1) . '%, readiness '
+					. ($c['readiness_score'] !== null ? $c['readiness_score'] . '% (' . $c['readiness_band'] . ')' : 'insufficient data'),
+				10,
+				false,
+			];
+		}
+		$lines[] = ['', 8, false];
+		$lines[] = ['Certificates', 14, true];
+		if ($t['certificates'] === []) {
+			$lines[] = ['No certificates issued yet.', 10, false];
+		}
+		foreach ($t['certificates'] as $c) {
+			$lines[] = [
+				($c['course_title'] ?: 'Course') . ' · ' . ($c['cert_id'] ?: 'no cert id') . ' · issued ' . (string)$c['issued_at']
+					. ' · valid until ' . ($c['valid_until'] ?: 'no expiry'),
+				9,
+				false,
+			];
+			if (!empty($c['verify_url'])) {
+				$lines[] = ['Verify: ' . $c['verify_url'], 8, false];
+			}
+		}
+		$lines[] = ['', 8, false];
+		$lines[] = ['Attempt history', 14, true];
+		if ($t['attempts'] === []) {
+			$lines[] = ['No attempts yet.', 10, false];
+		}
+		foreach ($t['attempts'] as $a) {
+			$lines[] = [
+				'#' . $a['id'] . ' · ' . $a['quiz_kind'] . ' · ' . $a['state'] . ' · score '
+					. ($a['score'] !== null ? round((float)$a['score'], 1) . '%' : '—') . ' · '
+					. ($a['submitted_at'] ?: $a['started_at']),
+				9,
+				false,
+			];
+		}
+		return $this->paginatedPdf('LearnCheck learning transcript', $lines);
+	}
+
+	/**
+	 * Minimal paginated PDF 1.4 writer using core fonts. Input lines are
+	 * [text, size, bold]; non-WinAnsi text is transliterated like certificates.
+	 *
+	 * @param list<array{0:string,1:int,2:bool}> $lines
+	 */
+	private function paginatedPdf(string $title, array $lines): string
+	{
+		$w = 595.28;
+		$h = 841.89;
+		$pages = [];
+		$ops = '';
+		$y = $h - 62;
+		foreach ($lines as [$text, $size, $bold]) {
+			if ($y < 58) {
+				$pages[] = $ops;
+				$ops = '';
+				$y = $h - 62;
+			}
+			if ($text !== '') {
+				$font = $bold ? '/F2' : '/F1';
+				$encoded = $this->winAnsi(mb_strimwidth($text, 0, 118, '…'));
+				$ops .= sprintf('0.12 0.16 0.24 rg BT %s %d Tf 1 0 0 1 54 %.2F Tm (%s) Tj ET', $font, $size, $y, $this->pdfEscape($encoded)) . "\n";
+			}
+			$y -= max(12, $size + 6);
+		}
+		$pages[] = $ops;
+
+		$objects = [
+			1 => '<< /Type /Catalog /Pages 2 0 R >>',
+			3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+			4 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+		];
+		$kids = [];
+		$next = 5;
+		foreach ($pages as $pageOps) {
+			$pageId = $next++;
+			$contentId = $next++;
+			$kids[] = $pageId . ' 0 R';
+			$objects[$pageId] = sprintf('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2F %.2F] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents %d 0 R >>', $w, $h, $contentId);
+			$objects[$contentId] = '<< /Length ' . strlen($pageOps) . " >>\nstream\n" . $pageOps . "endstream";
+		}
+		$objects[2] = '<< /Type /Pages /Kids [' . implode(' ', $kids) . '] /Count ' . count($kids) . ' >>';
+		ksort($objects);
+		$pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+		$offsets = [];
+		foreach ($objects as $id => $body) {
+			$offsets[$id] = strlen($pdf);
+			$pdf .= $id . " 0 obj\n" . $body . "\nendobj\n";
+		}
+		$max = max(array_keys($objects));
+		$xref = strlen($pdf);
+		$pdf .= 'xref\n0 ' . ($max + 1) . "\n0000000000 65535 f \n";
+		for ($i = 1; $i <= $max; $i++) {
+			$pdf .= sprintf('%010d 00000 n ', $offsets[$i] ?? 0) . "\n";
+		}
+		$pdf .= "trailer\n<< /Size " . ($max + 1) . " /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF\n";
+		return $pdf;
+	}
+
+	private function winAnsi(string $text): string
+	{
+		$out = @iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', $text);
+		return $out === false ? (preg_replace('/[^\x20-\x7E]/', '?', $text) ?? '') : $out;
+	}
+
+	private function pdfEscape(string $text): string
+	{
+		return str_replace(['\\', '(', ')', "\r", "\n"], ['\\\\', '\\(', '\\)', ' ', ' '], $text);
+	}
+
+	private static function cellString(mixed $value): string
+	{
+		if ($value === null) {
+			return '';
+		}
+		if (is_bool($value)) {
+			return $value ? '1' : '0';
+		}
+		if ($value instanceof \DateTimeInterface) {
+			return $value->format('c');
+		}
+		if (is_array($value)) {
+			return (string)json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		}
+		return (string)$value;
+	}
+
 	// ── tiny query helpers ─────────────────────────────────────────
 
 	private function query(string $sql, array $params = []): array

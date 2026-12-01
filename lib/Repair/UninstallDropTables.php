@@ -46,6 +46,7 @@ final class UninstallDropTables implements IRepairStep
 	 */
 	public const TABLES = [
 		'lrc_aijob',
+		'lrc_aiusage',
 		'lrc_anonattempt',
 		'lrc_anonresp',
 		'lrc_assignee',

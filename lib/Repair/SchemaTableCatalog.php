@@ -22,6 +22,7 @@ final class SchemaTableCatalog
 	/** @var list<string> */
 	public const EXPECTED_TABLES = [
 		'lrc_aijob',
+		'lrc_aiusage',
 		'lrc_anonattempt',
 		'lrc_anonresp',
 		'lrc_assignee',

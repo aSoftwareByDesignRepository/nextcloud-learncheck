@@ -72,6 +72,7 @@ class SettingsService
 
 	public function __construct(
 		private readonly IConfig $config,
+		private readonly AiUsageMapper $aiUsage,
 	) {
 	}
 
@@ -241,19 +242,18 @@ class SettingsService
 		$this->set(self::KEY_AI_ACK_VERSION, self::AI_NOTICE_VERSION);
 	}
 
-	/** AI calls made today (instance budget counter, §8). */
+	/**
+	 * AI submissions reserved today (instance budget counter, §8). This is
+	 * read from the same atomic counter that authorizes submissions — never
+	 * from a best-effort JSON shadow counter.
+	 */
 	public function aiCallsToday(): int
 	{
-		$c = $this->getJson(self::KEY_AI_COUNTERS);
-		return ($c['date'] ?? '') === (new \DateTime())->format('Y-m-d') ? (int)($c['count'] ?? 0) : 0;
-	}
-
-	public function recordAiCall(): void
-	{
-		$today = (new \DateTime())->format('Y-m-d');
-		$c = $this->getJson(self::KEY_AI_COUNTERS);
-		$count = ($c['date'] ?? '') === $today ? (int)($c['count'] ?? 0) : 0;
-		$this->setJson(self::KEY_AI_COUNTERS, ['date' => $today, 'count' => $count + 1]);
+		return $this->aiUsage->used(
+			AiUsageMapper::SCOPE_INSTANCE,
+			AiUsageMapper::INSTANCE_OWNER,
+			(new \DateTime())->format('Y-m-d'),
+		);
 	}
 
 	public function isAiFeatureEnabled(string $feature): bool
