@@ -1,0 +1,129 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\LearnCheck\Tests\Unit\Service;
+
+use OCA\LearnCheck\Db\Completion;
+use OCA\LearnCheck\Db\CompletionMapper;
+use OCA\LearnCheck\Db\Course;
+use OCA\LearnCheck\Db\Module;
+use OCA\LearnCheck\Db\Modprog;
+use OCA\LearnCheck\Db\QuestionMapper;
+use OCA\LearnCheck\Service\CompletionService;
+use OCA\LearnCheck\Service\CourseService;
+use OCA\LearnCheck\Service\ModuleService;
+use OCA\LearnCheck\Service\TokenService;
+use OCP\IConfig;
+use OCP\IUser;
+use OCP\IUserManager;
+use OCP\Security\ISecureRandom;
+use Test\TestCase;
+
+final class CompletionServiceTest extends TestCase
+{
+	private function course(): Course
+	{
+		$course = new Course();
+		$course->setId(7);
+		$course->setTitle('Safety');
+		$course->setOwnerUid('owner');
+		$course->setCertTrack(1);
+		$course->setCertValidityMonths(null);
+		return $course;
+	}
+
+	private function service(CompletionMapper $completions, ModuleService $modules, CourseService $courses, IConfig $config, IUserManager $users): CompletionService
+	{
+		$random = $this->createMock(ISecureRandom::class);
+		$random->method('generate')->willReturnCallback(static fn (int $len): string => random_bytes($len));
+		$questionMapper = $this->createMock(QuestionMapper::class);
+		$questionMapper->method('findByPool')->willReturn([]);
+		return new CompletionService($completions, $modules, $courses, new TokenService($random), $config, $questionMapper, $users);
+	}
+
+	public function testCompletionChainLinksRowsAndSurvivesIdentityErasure(): void
+	{
+		$course = $this->course();
+		$completions = $this->createMock(CompletionMapper::class);
+		$modules = $this->createMock(ModuleService::class);
+		$courses = $this->createMock(CourseService::class);
+		$config = $this->createMock(IConfig::class);
+		$users = $this->createMock(IUserManager::class);
+
+		$courses->method('get')->willReturn($course);
+		$ackModule = new Module();
+		$ackModule->setId(11);
+		$ackModule->setCourseId(7);
+		$ackModule->setKind('ack');
+		$ackModule->setRequired(1);
+		$ackModule->setPayloadJson(json_encode(['statement' => 'I have taken note of the training content']));
+		$ackProgress = new Modprog();
+		$ackProgress->setModuleId(11);
+		$ackProgress->setStatus('done');
+		$ackProgress->setCompletedAt(new \DateTime('2026-01-02T03:04:05+00:00'));
+		$modules->method('listFor')->willReturn([$ackModule]);
+		$modules->method('progressMap')->willReturn([11 => $ackProgress]);
+		$config->method('getAppValue')->willReturnCallback(function (string $app, string $key, string $default = '') {
+			static $pair = null;
+			if ($pair === null) {
+				$kp = sodium_crypto_sign_keypair();
+				$pair = [
+					'cert_sign_secret' => base64_encode(sodium_crypto_sign_secretkey($kp)),
+					'cert_sign_public' => base64_encode(sodium_crypto_sign_publickey($kp)),
+				];
+			}
+			return $pair[$key] ?? $default;
+		});
+		$config->method('getSystemValue')->willReturn('instance-secret');
+		$user = $this->createMock(IUser::class);
+		$user->method('getDisplayName')->willReturn('Alice Example');
+		$users->method('get')->willReturn($user);
+
+		$inserted = [];
+		$completions->method('insertChained')->willReturnCallback(function (Completion $c, callable $prepare) use (&$inserted) {
+			$prepare($c, $inserted === [] ? null : $inserted[array_key_last($inserted)]);
+			$c->setId(count($inserted) + 1);
+			$inserted[] = $c;
+			return $c;
+		});
+		$completions->method('findForUserCourse')->willReturn(null);
+
+		$s = $this->service($completions, $modules, $courses, $config, $users);
+		$first = $s->evaluate('alice', 7);
+		$second = $s->evaluate('bob', 7);
+
+		$this->assertNotNull($first);
+		$this->assertNotNull($second);
+		$this->assertSame('GENESIS', $first->getPrevHash());
+		$this->assertSame($first->getEntryHash(), $second->getPrevHash());
+		$this->assertTrue($s->chainValid($first));
+		$this->assertTrue($s->signatureValid($first));
+		$this->assertSame('Alice Example', $first->getHolderName());
+		$this->assertSame('2026-01-02T03:04:05+00:00', $first->getAcknowledgedAt()->format('c'));
+		$this->assertSame(substr(hash('sha256', 'I have taken note of the training content'), 0, 16), $first->getAckTextVersion());
+
+		// Erasure blanks mutable identity columns. Cryptographic proof fields
+		// deliberately exclude them, so the certificate remains verifiable
+		// without retaining personal data.
+		$first->setUserId('');
+		$first->setHolderName('');
+		$this->assertTrue($s->chainValid($first));
+		$this->assertTrue($s->signatureValid($first));
+	}
+	public function testCertTrackFailsClosedWithoutRequiredAcknowledgement(): void
+	{
+		$course = $this->course();
+		$completions = $this->createMock(CompletionMapper::class);
+		$modules = $this->createMock(ModuleService::class);
+		$courses = $this->createMock(CourseService::class);
+		$config = $this->createMock(IConfig::class);
+		$users = $this->createMock(IUserManager::class);
+		$courses->method('get')->willReturn($course);
+		$modules->method('listFor')->willReturn([]);
+		$modules->method('progressMap')->willReturn([]);
+		$completions->expects($this->never())->method('insertChained');
+		$this->assertNull($this->service($completions, $modules, $courses, $config, $users)->evaluate('alice', 7));
+	}
+
+}

@@ -1,0 +1,4 @@
+{
+ "lrc-assignment-create": "semantic marker on styled .lrc-card (assignments.php create-form card)",
+ "lrc-question": "semantic marker on styled .lrc-card (session.php + public-share.php question host; children __stem/__form styled in app.css)"
+}

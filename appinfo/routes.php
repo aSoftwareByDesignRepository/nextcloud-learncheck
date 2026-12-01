@@ -1,0 +1,160 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+	'routes' => [
+		// ── Pages (web UI) ────────────────────────────────────────────
+		['name' => 'page#index', 'url' => '/', 'verb' => 'GET'],
+		['name' => 'page#dashboard', 'url' => '/dashboard', 'verb' => 'GET'],
+		['name' => 'page#library', 'url' => '/library', 'verb' => 'GET'],
+		['name' => 'page#course', 'url' => '/course/{courseId}', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'page#author', 'url' => '/author', 'verb' => 'GET'],
+		['name' => 'page#authorCourse', 'url' => '/author/course/{courseId}', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'page#authorQuestion', 'url' => '/author/question/{questionId}', 'verb' => 'GET', 'requirements' => ['questionId' => '\d+']],
+		['name' => 'page#learn', 'url' => '/learn/{courseId}', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'page#session', 'url' => '/session/{attemptId}', 'verb' => 'GET', 'requirements' => ['attemptId' => '\d+']],
+		['name' => 'page#flashcards', 'url' => '/flashcards/{courseId}', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'page#reviewQueue', 'url' => '/review', 'verb' => 'GET'],
+		['name' => 'page#assignments', 'url' => '/assignments', 'verb' => 'GET'],
+		['name' => 'page#certificates', 'url' => '/certificates', 'verb' => 'GET'],
+		['name' => 'page#preferences', 'url' => '/preferences', 'verb' => 'GET'],
+		['name' => 'page#reports', 'url' => '/reports', 'verb' => 'GET'],
+		['name' => 'page#settings', 'url' => '/settings/{section}', 'verb' => 'GET', 'defaults' => ['section' => 'general']],
+		['name' => 'page#license', 'url' => '/license', 'verb' => 'GET'],
+		['name' => 'page#denied', 'url' => '/denied', 'verb' => 'GET'],
+
+		// ── Public (no login) ─────────────────────────────────────────
+		['name' => 'publicShare#page', 'url' => '/s/{token}', 'verb' => 'GET'],
+		['name' => 'publicShare#questions', 'url' => '/s/{token}/questions', 'verb' => 'GET'],
+		['name' => 'publicShare#answer', 'url' => '/s/{token}/answer', 'verb' => 'POST'],
+		['name' => 'verify#page', 'url' => '/verify/{certId}', 'verb' => 'GET'],
+		['name' => 'verify#check', 'url' => '/api/v1/verify/{certId}', 'verb' => 'GET'],
+
+		// ── Course API ────────────────────────────────────────────────
+		['name' => 'courseApi#listCourses', 'url' => '/api/v1/courses', 'verb' => 'GET'],
+		['name' => 'courseApi#createCourse', 'url' => '/api/v1/courses', 'verb' => 'POST'],
+		['name' => 'courseApi#getCourse', 'url' => '/api/v1/courses/{courseId}', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'courseApi#updateCourse', 'url' => '/api/v1/courses/{courseId}', 'verb' => 'PUT', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'courseApi#deleteCourse', 'url' => '/api/v1/courses/{courseId}', 'verb' => 'DELETE', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'courseApi#listShares', 'url' => '/api/v1/courses/{courseId}/shares', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'courseApi#addShare', 'url' => '/api/v1/courses/{courseId}/shares', 'verb' => 'POST', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'courseApi#removeShare', 'url' => '/api/v1/courses/{courseId}/shares/{shareId}', 'verb' => 'DELETE', 'requirements' => ['courseId' => '\d+', 'shareId' => '\d+']],
+
+		// ── Pools + questions ─────────────────────────────────────────
+		['name' => 'courseApi#listPools', 'url' => '/api/v1/courses/{courseId}/pools', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'courseApi#createPool', 'url' => '/api/v1/courses/{courseId}/pools', 'verb' => 'POST', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'courseApi#listQuestions', 'url' => '/api/v1/pools/{poolId}/questions', 'verb' => 'GET', 'requirements' => ['poolId' => '\d+']],
+		['name' => 'courseApi#createQuestion', 'url' => '/api/v1/pools/{poolId}/questions', 'verb' => 'POST', 'requirements' => ['poolId' => '\d+']],
+		['name' => 'courseApi#importQuestions', 'url' => '/api/v1/pools/{poolId}/questions/import', 'verb' => 'POST', 'requirements' => ['poolId' => '\d+']],
+		['name' => 'integrationApi#status', 'url' => '/api/v1/integrations', 'verb' => 'GET'],
+		['name' => 'integrationApi#listExtgates', 'url' => '/api/v1/extgates', 'verb' => 'GET'],
+		['name' => 'integrationApi#createExtgate', 'url' => '/api/v1/extgates', 'verb' => 'POST'],
+		['name' => 'integrationApi#deleteExtgate', 'url' => '/api/v1/extgates/{extgateId}', 'verb' => 'DELETE', 'requirements' => ['extgateId' => '\d+']],
+		['name' => 'mediaApi#index', 'url' => '/api/v1/media', 'verb' => 'GET'],
+		['name' => 'mediaApi#create', 'url' => '/api/v1/media', 'verb' => 'POST'],
+		['name' => 'mediaApi#update', 'url' => '/api/v1/media/{mediaId}', 'verb' => 'PATCH', 'requirements' => ['mediaId' => '\d+']],
+		['name' => 'mediaApi#delete', 'url' => '/api/v1/media/{mediaId}', 'verb' => 'DELETE', 'requirements' => ['mediaId' => '\d+']],
+		['name' => 'courseApi#updateQuestion', 'url' => '/api/v1/questions/{questionId}', 'verb' => 'PUT', 'requirements' => ['questionId' => '\d+']],
+		['name' => 'courseApi#deleteQuestion', 'url' => '/api/v1/questions/{questionId}', 'verb' => 'DELETE', 'requirements' => ['questionId' => '\d+']],
+
+		// ── Modules ───────────────────────────────────────────────────
+		['name' => 'courseApi#listModules', 'url' => '/api/v1/courses/{courseId}/modules', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'courseApi#createModule', 'url' => '/api/v1/courses/{courseId}/modules', 'verb' => 'POST', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'courseApi#updateModule', 'url' => '/api/v1/modules/{moduleId}', 'verb' => 'PUT', 'requirements' => ['moduleId' => '\d+']],
+		['name' => 'courseApi#deleteModule', 'url' => '/api/v1/modules/{moduleId}', 'verb' => 'DELETE', 'requirements' => ['moduleId' => '\d+']],
+		['name' => 'courseApi#reorderModules', 'url' => '/api/v1/courses/{courseId}/modules/order', 'verb' => 'PUT', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'courseApi#moduleBody', 'url' => '/api/v1/modules/{moduleId}/body', 'verb' => 'GET', 'requirements' => ['moduleId' => '\d+']],
+		['name' => 'courseApi#recordDwell', 'url' => '/api/v1/modules/{moduleId}/dwell', 'verb' => 'POST', 'requirements' => ['moduleId' => '\d+']],
+
+		// ── Learn API ─────────────────────────────────────────────────
+		['name' => 'learnApi#startAttempt', 'url' => '/api/v1/modules/{moduleId}/attempts', 'verb' => 'POST', 'requirements' => ['moduleId' => '\d+']],
+		['name' => 'learnApi#getAttempt', 'url' => '/api/v1/attempts/{attemptId}', 'verb' => 'GET', 'requirements' => ['attemptId' => '\d+']],
+		['name' => 'learnApi#respond', 'url' => '/api/v1/attempts/{attemptId}/responses', 'verb' => 'POST', 'requirements' => ['attemptId' => '\d+']],
+		['name' => 'learnApi#submit', 'url' => '/api/v1/attempts/{attemptId}/submit', 'verb' => 'POST', 'requirements' => ['attemptId' => '\d+']],
+		['name' => 'learnApi#cardQueue', 'url' => '/api/v1/courses/{courseId}/cardqueue', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'learnApi#reviewCard', 'url' => '/api/v1/questions/{questionId}/review', 'verb' => 'POST', 'requirements' => ['questionId' => '\d+']],
+		['name' => 'learnApi#readiness', 'url' => '/api/v1/courses/{courseId}/readiness', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'learnApi#acknowledge', 'url' => '/api/v1/modules/{moduleId}/ack', 'verb' => 'POST', 'requirements' => ['moduleId' => '\d+']],
+		['name' => 'learnApi#completion', 'url' => '/api/v1/courses/{courseId}/completion', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'learnApi#myStats', 'url' => '/api/v1/me/stats', 'verb' => 'GET'],
+
+		// ── Certificates ──────────────────────────────────────────────
+		['name' => 'certificateApi#wallet', 'url' => '/api/v1/me/certificates', 'verb' => 'GET'],
+		['name' => 'certificateApi#pdf', 'url' => '/api/v1/certificates/{certId}/pdf', 'verb' => 'GET', 'requirements' => ['certId' => 'LRC-[0-9A-F]{16}']],
+
+		// ── v1.1 learning science + preferences ───────────────────────
+		['name' => 'learningApi#summary', 'url' => '/api/v1/courses/{courseId}/learning/summary', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'learningApi#weakSpots', 'url' => '/api/v1/courses/{courseId}/weak-spots', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'learningApi#calibration', 'url' => '/api/v1/courses/{courseId}/calibration', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'learningApi#getStudyPlan', 'url' => '/api/v1/courses/{courseId}/study-plan', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'learningApi#saveStudyPlan', 'url' => '/api/v1/courses/{courseId}/study-plan', 'verb' => 'PUT', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'learningApi#deleteStudyPlan', 'url' => '/api/v1/courses/{courseId}/study-plan', 'verb' => 'DELETE', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'learningApi#dailyChallenge', 'url' => '/api/v1/courses/{courseId}/daily-challenge', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'learningApi#submitDailyChallenge', 'url' => '/api/v1/courses/{courseId}/daily-challenge/submit', 'verb' => 'POST', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'learningApi#getPreferences', 'url' => '/api/v1/me/preferences', 'verb' => 'GET'],
+		['name' => 'learningApi#savePreferences', 'url' => '/api/v1/me/preferences', 'verb' => 'PUT'],
+
+		// ── Reporting (R1–R7, §10.9c) ─────────────────────────────────
+		['name' => 'reportApi#transcript', 'url' => '/api/v1/me/transcript', 'verb' => 'GET'],
+		['name' => 'reportApi#transcriptCsv', 'url' => '/api/v1/me/transcript.csv', 'verb' => 'GET'],
+		['name' => 'reportApi#gdprExport', 'url' => '/api/v1/me/export', 'verb' => 'GET'],
+		['name' => 'reportApi#poolHealth', 'url' => '/api/v1/pools/{poolId}/health', 'verb' => 'GET', 'requirements' => ['poolId' => '\d+']],
+		['name' => 'reportApi#cohort', 'url' => '/api/v1/courses/{courseId}/cohort', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'reportApi#snapshot', 'url' => '/api/v1/assignments/{assignmentId}/snapshot', 'verb' => 'GET', 'requirements' => ['assignmentId' => '\d+']],
+		['name' => 'reportApi#usage', 'url' => '/api/v1/admin/usage', 'verb' => 'GET'],
+
+		// ── Gamification ──────────────────────────────────────────────
+		['name' => 'gamificationApi#profile', 'url' => '/api/v1/me/gamification', 'verb' => 'GET'],
+		['name' => 'gamificationApi#setOptIn', 'url' => '/api/v1/courses/{courseId}/leaderboard-optin', 'verb' => 'PUT', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'gamificationApi#board', 'url' => '/api/v1/courses/{courseId}/leaderboard', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+
+		// ── Assignments / obligations ─────────────────────────────────
+		['name' => 'assignmentApi#create', 'url' => '/api/v1/assignments', 'verb' => 'POST'],
+		['name' => 'assignmentApi#archive', 'url' => '/api/v1/assignments/{assignmentId}/archive', 'verb' => 'POST', 'requirements' => ['assignmentId' => '\d+']],
+		['name' => 'assignmentApi#listForCourse', 'url' => '/api/v1/courses/{courseId}/assignments', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'assignmentApi#matrix', 'url' => '/api/v1/assignments/{assignmentId}/matrix', 'verb' => 'GET', 'requirements' => ['assignmentId' => '\d+']],
+		['name' => 'assignmentApi#matrixCsv', 'url' => '/api/v1/assignments/{assignmentId}/matrix.csv', 'verb' => 'GET', 'requirements' => ['assignmentId' => '\d+']],
+		['name' => 'assignmentApi#decline', 'url' => '/api/v1/obligations/{obligationId}/decline', 'verb' => 'POST', 'requirements' => ['obligationId' => '\d+']],
+		['name' => 'assignmentApi#waive', 'url' => '/api/v1/obligations/{obligationId}/waive', 'verb' => 'POST', 'requirements' => ['obligationId' => '\d+']],
+
+		// ── Proof exports (NH-13 audit pack, NH-14 quiz print) ────────
+		['name' => 'exportApi#auditPack', 'url' => '/api/v1/assignments/{assignmentId}/audit-pack.zip', 'verb' => 'GET', 'requirements' => ['assignmentId' => '\d+']],
+		['name' => 'exportApi#quizPrintPdf', 'url' => '/api/v1/pools/{poolId}/print.pdf', 'verb' => 'GET', 'requirements' => ['poolId' => '\d+']],
+
+		// ── Review queue + flags ──────────────────────────────────────
+		['name' => 'reviewApi#pending', 'url' => '/api/v1/courses/{courseId}/reviews', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'reviewApi#resolve', 'url' => '/api/v1/reviews/{reviewId}', 'verb' => 'POST', 'requirements' => ['reviewId' => '\d+']],
+		['name' => 'reviewApi#flag', 'url' => '/api/v1/questions/{questionId}/flag', 'verb' => 'POST', 'requirements' => ['questionId' => '\d+']],
+		['name' => 'reviewApi#flags', 'url' => '/api/v1/courses/{courseId}/flags', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'reviewApi#resolveFlag', 'url' => '/api/v1/flags/{flagId}/resolve', 'verb' => 'POST', 'requirements' => ['flagId' => '\d+']],
+
+		// ── Share links ───────────────────────────────────────────────
+		['name' => 'shareApi#create', 'url' => '/api/v1/pools/{poolId}/shares', 'verb' => 'POST', 'requirements' => ['poolId' => '\d+']],
+		['name' => 'shareApi#list', 'url' => '/api/v1/pools/{poolId}/shares', 'verb' => 'GET', 'requirements' => ['poolId' => '\d+']],
+		['name' => 'shareApi#revoke', 'url' => '/api/v1/shares/{shareId}/revoke', 'verb' => 'POST', 'requirements' => ['shareId' => '\d+']],
+
+		// ── Settings / license ────────────────────────────────────────
+		['name' => 'settingsApi#get', 'url' => '/api/v1/settings', 'verb' => 'GET'],
+		['name' => 'settingsApi#saveAccess', 'url' => '/api/v1/settings/access', 'verb' => 'POST'],
+		['name' => 'settingsApi#saveToggles', 'url' => '/api/v1/settings/toggles', 'verb' => 'POST'],
+		['name' => 'settingsApi#applyLicense', 'url' => '/api/v1/settings/license', 'verb' => 'POST'],
+		['name' => 'settingsApi#removeLicense', 'url' => '/api/v1/settings/license', 'verb' => 'DELETE'],
+		['name' => 'settingsApi#searchUsers', 'url' => '/api/v1/settings/users/search', 'verb' => 'GET'],
+		['name' => 'settingsApi#searchGroups', 'url' => '/api/v1/settings/groups/search', 'verb' => 'GET'],
+
+		// ── AI assist ─────────────────────────────────────────────────
+		['name' => 'aiApi#status', 'url' => '/api/v1/ai/status', 'verb' => 'GET'],
+		['name' => 'aiApi#jobStatus', 'url' => '/api/v1/ai/jobs/{jobId}', 'verb' => 'GET', 'requirements' => ['jobId' => '\d+']],
+		['name' => 'aiApi#draft', 'url' => '/api/v1/ai/draft', 'verb' => 'POST'],
+		['name' => 'aiApi#improve', 'url' => '/api/v1/ai/improve', 'verb' => 'POST'],
+		['name' => 'aiApi#reviewAssist', 'url' => '/api/v1/ai/review', 'verb' => 'POST'],
+		['name' => 'aiApi#summary', 'url' => '/api/v1/ai/courses/{courseId}/summary', 'verb' => 'POST', 'requirements' => ['courseId' => '\d+']],
+
+		// ── Companion (app-password auth via middleware) ──────────────
+		['name' => 'companionApi#bootstrap', 'url' => '/companion/api/v1/bootstrap', 'verb' => 'GET'],
+		['name' => 'companionApi#pack', 'url' => '/companion/api/v1/courses/{courseId}/pack', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'companionApi#sync', 'url' => '/companion/api/v1/sync', 'verb' => 'POST'],
+		['name' => 'companionApi#stats', 'url' => '/companion/api/v1/stats', 'verb' => 'GET'],
+	],
+];

@@ -1,0 +1,1003 @@
+/* LearnCheck app surfaces — tokens live in css/common/tokens.css
+ * (spacing/type scale, NC theme colors, tint + control vars).
+ * Mobile-first; ≥768px / ≥1024px widen. WCAG 2.1 AA: 44px touch targets,
+ * visible focus, forced-colors + reduced-motion variants at the bottom.
+ */
+
+/*
+ * The HTML `hidden` attribute alone loses to component display rules
+ * (DESIGN-SYSTEM §3: NC `section { display:block }` and flex utilities win).
+ * One scoped guard keeps every toggle honest.
+ */
+#app-content.lrc-app [hidden],
+.lrc-dialog [hidden] {
+	display: none !important;
+}
+
+/* ── Layout primitives ─────────────────────────────────────── */
+
+/* Uniform section rhythm: surface children space via the parent's gap,
+   not each child's own incidental margin (prevents 0px/24px mixes). */
+#app-content.lrc-app .lrc-surface {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-5);
+}
+
+#app-content.lrc-app .lrc-surface.lrc-surface > * {
+	margin-block: 0;
+}
+
+#app-content.lrc-app .lrc-card-grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: var(--lrc-space-4);
+	margin-block: var(--lrc-space-4);
+}
+
+@media (min-width: 769px) {
+	#app-content.lrc-app .lrc-card-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+#app-content.lrc-app .lrc-panel {
+	background: var(--lrc-bg-card);
+	border: 1px solid var(--lrc-border);
+	border-radius: var(--lrc-radius-lg);
+	padding: var(--lrc-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-3);
+	min-width: 0; /* grid overflow guard */
+}
+
+#app-content.lrc-app .lrc-panel--wide {
+	grid-column: 1 / -1;
+}
+
+#app-content.lrc-app .lrc-panel__title {
+	display: flex;
+	align-items: center;
+	gap: var(--lrc-space-2);
+	margin: 0;
+	font-size: var(--lrc-fs-lg);
+	line-height: var(--lrc-line-tight);
+}
+
+#app-content.lrc-app .lrc-panel__title svg {
+	width: var(--lrc-icon-md);
+	height: var(--lrc-icon-md);
+	stroke-width: var(--lrc-icon-stroke);
+	color: var(--lrc-muted);
+	flex-shrink: 0;
+}
+
+/* ── Stat strip ────────────────────────────────────────────── */
+
+#app-content.lrc-app .lrc-stat-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--lrc-space-3);
+	margin-block: var(--lrc-space-4);
+}
+
+@media (min-width: 769px) {
+	#app-content.lrc-app .lrc-stat-row {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+#app-content.lrc-app a.lrc-stat {
+	text-decoration: none;
+	color: inherit;
+}
+#app-content.lrc-app a.lrc-stat:hover,
+#app-content.lrc-app a.lrc-stat:focus-visible {
+	border-color: var(--color-primary, var(--color-primary-element));
+}
+
+#app-content.lrc-app .lrc-stat {
+	background: var(--lrc-bg-card);
+	border: 1px solid var(--lrc-border);
+	border-left: 4px solid var(--lrc-border-strong);
+	border-radius: var(--lrc-radius-md);
+	padding: var(--lrc-space-3) var(--lrc-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-1);
+}
+
+#app-content.lrc-app .lrc-stat--warn { border-left-color: var(--color-warning, #eca700); }
+#app-content.lrc-app .lrc-stat--danger { border-left-color: var(--color-error, #e9322d); }
+
+#app-content.lrc-app .lrc-stat__value {
+	font-size: var(--lrc-fs-2xl);
+	font-weight: 700;
+	line-height: var(--lrc-line-tight);
+	font-variant-numeric: var(--lrc-tab-num);
+}
+
+#app-content.lrc-app .lrc-stat__label {
+	font-size: var(--lrc-fs-sm);
+	color: var(--lrc-muted);
+}
+
+/* ── Badges (variants beyond the shared --neutral) ─────────── */
+
+#app-content.lrc-app .lrc-badge--success {
+	background: var(--lrc-tint-success);
+	color: var(--color-success-text, var(--color-success));
+}
+
+#app-content.lrc-app .lrc-badge--warn {
+	background: var(--lrc-tint-warning);
+	color: var(--color-warning-text, var(--color-warning, #8a6d00));
+}
+
+#app-content.lrc-app .lrc-badge--danger {
+	background: var(--lrc-tint-danger);
+	color: var(--color-error-text, var(--color-error));
+}
+
+/* ── Buttons (variants beyond shared primary/secondary/danger/ghost/sm) ── */
+
+#app-content.lrc-app .lrc-btn--warn {
+	background: var(--lrc-tint-warning);
+	color: var(--color-warning-text, var(--color-warning, #8a6d00));
+	border: 1px solid var(--lrc-border-strong);
+}
+
+#app-content.lrc-app .lrc-btn--small {
+	min-height: 36px;
+	padding: var(--lrc-space-1) var(--lrc-space-3);
+	font-size: var(--lrc-fs-sm);
+}
+
+#app-content.lrc-app .lrc-list-cards {
+	list-style: none;
+	margin: var(--lrc-space-3) 0 0;
+	padding: 0;
+	border-top: 1px solid var(--lrc-border);
+}
+
+#app-content.lrc-app .lrc-list-cards > li {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-2) var(--lrc-space-4);
+	padding: var(--lrc-space-3) var(--lrc-space-1);
+	border-bottom: 1px solid var(--lrc-border);
+}
+
+#app-content.lrc-app .lrc-list-cards > li > :first-child {
+	flex: 1 1 16rem;
+	min-width: 0;
+}
+
+#app-content.lrc-app .lrc-btn-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-3);
+}
+
+/* ── Form primitives ───────────────────────────────────────── */
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-fieldset {
+	border: 1px solid var(--lrc-border);
+	border-radius: var(--lrc-radius-md);
+	padding: var(--lrc-space-4);
+	margin: 0 0 var(--lrc-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-4);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-fieldset legend {
+	font-weight: 600;
+	/* NC core centres legends on #body-public — pin ours to the start edge */
+	text-align: start;
+	padding: 0 var(--lrc-space-2);
+}
+
+/* Stacked forms: the form owns the field rhythm. Without this, sibling
+   .lrc-field blocks have 0px between them while label→input inside each
+   field is larger — labels visually attach to the previous control. */
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-3);
+}
+/* Column stretch would balloon lone submit buttons to full width — keep
+   actions content-sized; .lrc-form-actions rows handle grouped buttons. */
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-form > .lrc-btn {
+	align-self: flex-start;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-1);
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-field-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-3);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-field-row > .lrc-field {
+	flex: 1 1 180px;
+	min-width: 0;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-label {
+	font-weight: 600;
+	font-size: var(--lrc-fs-sm);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-input,
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-select,
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-textarea {
+	width: 100%;
+	min-height: var(--lrc-touch);
+	padding: var(--lrc-space-2) var(--lrc-space-3);
+	border: 1px solid var(--lrc-form-border);
+	border-radius: var(--lrc-radius-sm);
+	background-color: var(--lrc-bg-card);
+	color: var(--lrc-text);
+	font-size: var(--lrc-fs-md);
+	font-family: inherit;
+	box-sizing: border-box;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-textarea {
+	min-height: 5.5rem;
+	resize: vertical;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-input:focus-visible,
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-select:focus-visible,
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-textarea:focus-visible {
+	outline: var(--lrc-focus);
+	outline-offset: var(--lrc-focus-offset);
+	border-color: var(--lrc-primary);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-input[aria-invalid="true"],
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-select[aria-invalid="true"],
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-textarea[aria-invalid="true"] {
+	border-color: var(--color-error);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-input--amount { max-width: 11rem; font-variant-numeric: var(--lrc-tab-num); }
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-input--currency { max-width: 5.5rem; text-transform: uppercase; }
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-field__hint {
+	margin: 0;
+	font-size: var(--lrc-fs-sm);
+	color: var(--lrc-muted);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-form-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-3);
+	margin-block-start: var(--lrc-space-4);
+}
+
+/* Checkbox chips (lead-day pickers) — large touch targets, no color-only cue */
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-check-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-2);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-check {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--lrc-space-2);
+	min-height: var(--lrc-touch);
+	padding: var(--lrc-space-1) var(--lrc-space-3);
+	border: 1px solid var(--lrc-control-border);
+	border-radius: var(--lrc-radius-pill);
+	cursor: pointer;
+	background: var(--lrc-bg-card);
+	font-size: var(--lrc-fs-md);
+	user-select: none;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-check input {
+	width: 1.125rem;
+	height: 1.125rem;
+	accent-color: var(--lrc-primary);
+	margin: 0;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-check:has(input:checked) {
+	background: var(--lrc-tint-info);
+	border-color: var(--lrc-primary);
+	font-weight: 600;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-check:focus-within {
+	outline: var(--lrc-focus);
+	outline-offset: var(--lrc-focus-offset);
+}
+
+/* Inline add-forms (cost rows, pickers) */
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-inline-form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-2);
+	align-items: center;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-inline-form .lrc-input { flex: 1 1 140px; width: auto; }
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-inline-form .lrc-select { width: auto; }
+
+/* ── Toolbar (search + filters above lists) ────────────────── */
+
+#app-content.lrc-app .lrc-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var(--lrc-space-3);
+	margin-block: var(--lrc-space-4);
+}
+
+#app-content.lrc-app .lrc-toolbar__search { flex: 1 1 220px; }
+#app-content.lrc-app .lrc-toolbar__actions {
+	display: flex;
+	gap: var(--lrc-space-2);
+	margin-inline-start: auto;
+}
+#app-content.lrc-app .lrc-toolbar__archived { align-self: center; }
+
+/* ── Tables ────────────────────────────────────────────────── */
+
+#app-content.lrc-app .lrc-table-wrap {
+	overflow-x: auto;
+	border: 1px solid var(--lrc-border);
+	border-radius: var(--lrc-radius-md);
+	background: var(--lrc-bg-card);
+}
+
+#app-content.lrc-app .lrc-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--lrc-fs-md);
+}
+
+#app-content.lrc-app .lrc-table th {
+	text-align: start;
+	font-weight: 600;
+	font-size: var(--lrc-fs-sm);
+	color: var(--lrc-muted);
+	padding: var(--lrc-space-3) var(--lrc-space-4);
+	border-bottom: 1px solid var(--lrc-border-strong);
+	white-space: nowrap;
+}
+
+#app-content.lrc-app .lrc-table td {
+	padding: var(--lrc-space-3) var(--lrc-space-4);
+	border-bottom: 1px solid var(--lrc-border);
+	vertical-align: middle;
+}
+
+#app-content.lrc-app .lrc-table tbody tr:last-child td { border-bottom: none; }
+#app-content.lrc-app .lrc-table tbody tr:hover { background: var(--lrc-bg-soft); }
+#app-content.lrc-app .lrc-table--compact td,
+#app-content.lrc-app .lrc-table--compact th {
+	padding: var(--lrc-space-2) var(--lrc-space-3);
+}
+
+#app-content.lrc-app .lrc-table__actions {
+	text-align: end;
+	white-space: nowrap;
+}
+
+#app-content.lrc-app .lrc-table__actions .lrc-btn { margin-inline-start: var(--lrc-space-1); }
+#app-content.lrc-app .lrc-num { font-variant-numeric: var(--lrc-tab-num); text-align: end; }
+
+/* ── Deadline list (dashboard panels) ──────────────────────── */
+
+#app-content.lrc-app .lrc-deadline-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+#app-content.lrc-app .lrc-deadline-list__item + .lrc-deadline-list__item {
+	border-top: 1px solid var(--lrc-border);
+}
+
+#app-content.lrc-app .lrc-deadline-list__link,
+#app-content.lrc-app .lrc-deadline-list__item {
+	display: flex;
+	align-items: center;
+	gap: var(--lrc-space-3);
+	padding: var(--lrc-space-3) var(--lrc-space-2);
+	min-height: var(--lrc-touch);
+	border-radius: var(--lrc-radius-sm);
+}
+
+#app-content.lrc-app .lrc-deadline-list__link {
+	/* The link is a flex item inside display:flex __item — without flex+min-width:0
+	   it cannot shrink below min-content width and overflows narrow viewports. */
+	flex: 1 1 0;
+	min-width: 0;
+	text-decoration: none;
+	color: var(--lrc-text);
+}
+
+#app-content.lrc-app .lrc-deadline-list__link:hover {
+	background: var(--lrc-bg-soft);
+}
+
+#app-content.lrc-app .lrc-deadline-list__link:focus-visible {
+	outline: var(--lrc-focus);
+	outline-offset: var(--lrc-focus-offset);
+}
+
+#app-content.lrc-app .lrc-deadline-list__title {
+	font-weight: 600;
+	flex-shrink: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#app-content.lrc-app .lrc-deadline-list__meta {
+	font-size: var(--lrc-fs-sm);
+	color: var(--lrc-muted);
+	/* Long meta text must ellipsize — without min-width:0 the flex item
+	   can't shrink below content width and shoves the status badge
+	   (flex-shrink:0, margin-inline-start:auto) fully off the card. */
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#app-content.lrc-app .lrc-deadline-list__link .lrc-badge,
+#app-content.lrc-app .lrc-deadline-list__item > .lrc-badge {
+	margin-inline-start: auto;
+	flex-shrink: 0;
+}
+
+/* ── Contract hero (detail header) ─────────────────────────── */
+
+#app-content.lrc-app .lrc-hero {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-4);
+	align-items: flex-start;
+	justify-content: space-between;
+	background: var(--lrc-bg-card);
+	border: 1px solid var(--lrc-border);
+	border-radius: var(--lrc-radius-lg);
+	padding: var(--lrc-space-5);
+}
+
+#app-content.lrc-app .lrc-hero__main { min-width: 0; flex: 1 1 240px; }
+
+#app-content.lrc-app .lrc-hero__title {
+	margin: 0 0 var(--lrc-space-1);
+	font-size: var(--lrc-fs-xl);
+	line-height: var(--lrc-line-tight);
+	/* Headings keep normal word breaks — anywhere tears mid-word on
+	   full lines (family defect nw-vis-mobile-h1-midword-break). */
+	overflow-wrap: break-word;
+	hyphens: auto;
+}
+
+#app-content.lrc-app .lrc-hero__meta {
+	margin: 0 0 var(--lrc-space-2);
+	color: var(--lrc-muted);
+}
+
+#app-content.lrc-app .lrc-hero__badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-2);
+}
+
+#app-content.lrc-app .lrc-hero__deadline {
+	flex: 0 1 auto;
+	min-width: 200px;
+	background: var(--lrc-bg-soft);
+	border: 1px solid var(--lrc-border);
+	border-radius: var(--lrc-radius-md);
+	padding: var(--lrc-space-3) var(--lrc-space-4);
+}
+
+#app-content.lrc-app .lrc-hero__cancel-by {
+	margin: 0;
+	font-size: var(--lrc-fs-lg);
+	font-weight: 700;
+	display: flex;
+	align-items: center;
+	gap: var(--lrc-space-2);
+}
+
+#app-content.lrc-app .lrc-hero__deadline-note {
+	margin: var(--lrc-space-1) 0 0;
+	font-size: var(--lrc-fs-sm);
+	color: var(--lrc-muted);
+}
+
+#app-content.lrc-app .lrc-detail-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-2);
+	margin-block: var(--lrc-space-3);
+}
+
+/* ── Definition list (detail facts) ────────────────────────── */
+
+#app-content.lrc-app .lrc-dl {
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+#app-content.lrc-app .lrc-dl__row {
+	display: flex;
+	gap: var(--lrc-space-3);
+	padding: var(--lrc-space-2) 0;
+	border-bottom: 1px solid var(--lrc-border);
+}
+
+#app-content.lrc-app .lrc-dl__row:last-child { border-bottom: none; }
+
+#app-content.lrc-app .lrc-dl__row dt {
+	flex: 0 0 9rem;
+	font-weight: 600;
+	color: var(--lrc-muted);
+	font-size: var(--lrc-fs-sm);
+	align-self: center;
+	/* NC core pins dl dt at 130px + nowrap + end-align (apps.css); the pin
+	   clips real labels. Logical-start text + wrap; flex-basis owns the box. */
+	width: auto;
+	max-width: 100%;
+	padding: 0;
+	text-align: start;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+#app-content.lrc-app .lrc-dl__row dd {
+	margin: 0;
+	flex: 1;
+	overflow-wrap: anywhere;
+}
+
+#app-content.lrc-app .lrc-cost-rollup {
+	margin: 0;
+	font-size: var(--lrc-fs-lg);
+	font-weight: 700;
+	font-variant-numeric: var(--lrc-tab-num);
+}
+
+/* ── Document + event lists ────────────────────────────────── */
+
+#app-content.lrc-app .lrc-doc-list,
+#app-content.lrc-app .lrc-event-list {
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+#app-content.lrc-app .lrc-doc-list { list-style: none; }
+#app-content.lrc-app .lrc-event-list { padding-inline-start: var(--lrc-space-5); }
+
+#app-content.lrc-app .lrc-doc-list__item {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--lrc-space-2);
+	padding: var(--lrc-space-2) 0;
+	border-bottom: 1px solid var(--lrc-border);
+}
+
+#app-content.lrc-app .lrc-doc-list__item:last-child { border-bottom: none; }
+#app-content.lrc-app .lrc-doc-list__name {
+	font-weight: 600;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	flex: 1 1 160px;
+}
+
+#app-content.lrc-app .lrc-event-list__item {
+	padding: var(--lrc-space-1) 0;
+	display: flex;
+	gap: var(--lrc-space-3);
+	align-items: baseline;
+}
+
+#app-content.lrc-app .lrc-event-list__type { font-weight: 600; }
+
+/* ── Pickers (combobox + chips) ────────────────────────────── */
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-picker {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-2);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-picker__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-2);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-picker__chips:empty { display: none; }
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--lrc-space-1);
+	padding: var(--lrc-space-1) var(--lrc-space-2) var(--lrc-space-1) var(--lrc-space-3);
+	border: 1px solid var(--lrc-border-strong);
+	border-radius: var(--lrc-radius-pill);
+	background: var(--lrc-bg-soft);
+	font-size: var(--lrc-fs-sm);
+	max-width: 100%;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-chip__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-chip__remove {
+	min-width: var(--lrc-touch);
+	min-height: var(--lrc-touch);
+	margin: calc(-1 * var(--lrc-space-1)) calc(-1 * var(--lrc-space-1)) calc(-1 * var(--lrc-space-1)) 0;
+	border: none;
+	background: transparent;
+	color: var(--lrc-muted);
+	font-size: var(--lrc-fs-lg);
+	line-height: 1;
+	cursor: pointer;
+	border-radius: var(--lrc-radius-pill);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-chip__remove:hover { color: var(--lrc-danger-ink); }
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-chip__remove:focus-visible {
+	outline: var(--lrc-focus);
+	outline-offset: var(--lrc-focus-offset);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-picker__results {
+	position: absolute;
+	inset-inline: 0;
+	top: 100%;
+	z-index: 20;
+	margin: var(--lrc-space-1) 0 0;
+	padding: var(--lrc-space-1);
+	list-style: none;
+	background: var(--lrc-bg-card);
+	border: 1px solid var(--lrc-border-strong);
+	border-radius: var(--lrc-radius-md);
+	box-shadow: var(--lrc-shadow-md);
+	max-height: 16rem;
+	overflow-y: auto;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-picker__result {
+	padding: var(--lrc-space-2) var(--lrc-space-3);
+	min-height: var(--lrc-touch);
+	display: flex;
+	align-items: center;
+	border-radius: var(--lrc-radius-sm);
+	cursor: pointer;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-picker__result:hover,
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-picker__result:focus {
+	background: var(--lrc-tint-info);
+	outline: none;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-picker__empty {
+	padding: var(--lrc-space-2) var(--lrc-space-3);
+	min-height: var(--lrc-touch);
+	display: flex;
+	align-items: center;
+	border-radius: var(--lrc-radius-sm);
+	color: var(--lrc-muted);
+	font-style: italic;
+	cursor: default;
+}
+
+/* ── Callouts (reuses tint tokens; border + icon, not color-only) ── */
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-callout {
+	border: 1px solid var(--lrc-border);
+	border-inline-start: 4px solid var(--lrc-primary);
+	border-radius: var(--lrc-radius-md);
+	padding: var(--lrc-space-4);
+	margin-block: var(--lrc-space-4);
+	background: var(--lrc-tint-info);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-callout--warning {
+	border-inline-start-color: var(--color-warning, #eca700);
+	background: var(--lrc-tint-warning);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-callout__title {
+	margin: 0 0 var(--lrc-space-2);
+	font-size: var(--lrc-fs-lg);
+}
+
+/* ── Misc text / state helpers ─────────────────────────────── */
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-empty {
+	padding: var(--lrc-space-5);
+	text-align: center;
+	color: var(--lrc-muted);
+	background: var(--lrc-bg-soft);
+	border: 1px dashed var(--lrc-border-strong);
+	border-radius: var(--lrc-radius-md);
+	margin: 0;
+}
+/* One frame per surface: inside a panel or card the dashed box becomes
+   box-in-a-box. Strip the chrome there; standalone list empties keep it. */
+#app-content.lrc-app .lrc-panel .lrc-empty,
+#app-content.lrc-app .lrc-card .lrc-empty {
+	background: none;
+	border: none;
+	padding: var(--lrc-space-3) var(--lrc-space-2);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-loading {
+	padding: var(--lrc-space-5);
+	color: var(--lrc-muted);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-muted { color: var(--lrc-muted); }
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-text--danger { color: var(--lrc-danger-ink); }
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-link {
+	color: var(--lrc-primary);
+	text-decoration: none;
+	font-weight: 600;
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-link:hover { text-decoration: underline; }
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-link:focus-visible {
+	outline: var(--lrc-focus);
+	outline-offset: var(--lrc-focus-offset);
+	border-radius: var(--lrc-radius-sm);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-copy-row {
+	display: flex;
+	gap: var(--lrc-space-2);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-copy-row .lrc-input { flex: 1; }
+
+#app-content.lrc-app .lrc-steps {
+	margin: 0;
+	padding-inline-start: var(--lrc-space-5);
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-2);
+}
+
+:is(#app-content.lrc-app, .lrc-dialog) .lrc-import-result { margin-block-start: var(--lrc-space-4); }
+
+/* ── Native dialog (party modal) ───────────────────────────── */
+
+dialog.lrc-dialog {
+	border: 1px solid var(--lrc-border-strong);
+	border-radius: var(--lrc-radius-lg);
+	padding: var(--lrc-space-5);
+	width: min(34rem, calc(100vw - 2 * var(--lrc-space-4)));
+	max-height: 85dvh;
+	overflow-y: auto;
+	background: var(--lrc-bg-card);
+	color: var(--lrc-text);
+}
+
+dialog.lrc-dialog::backdrop {
+	background: var(--lrc-scrim);
+}
+
+dialog.lrc-dialog form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-3);
+}
+
+.lrc-dialog__title {
+	margin: 0 0 var(--lrc-space-2);
+	font-size: var(--lrc-fs-xl);
+}
+
+/* ── Responsive: tables scroll; hero + toolbar stack on phones ── */
+
+@media (max-width: 768.98px) {
+	/* ≤768px (Nextcloud mobile boundary): row-action buttons get the same
+	   44px touch floor as primary controls — 36px is a desktop-pointer
+	   compromise, unusable on touchscreens. */
+	.lrc-btn--small { min-height: var(--lrc-touch, 44px); min-width: var(--lrc-touch, 44px); }
+	/* Filter chips are buttons too — same 44px floor on touch. */
+	.lrc-chip--filter { min-height: var(--lrc-touch, 44px); }
+
+	#app-content.lrc-app .lrc-hero { flex-direction: column; }
+	#app-content.lrc-app .lrc-hero__deadline { width: 100%; }
+	#app-content.lrc-app .lrc-dl__row { flex-direction: column; gap: 0; }
+	#app-content.lrc-app .lrc-dl__row dt { flex-basis: auto; }
+	:is(#app-content.lrc-app, .lrc-dialog) .lrc-inline-form { flex-direction: column; align-items: stretch; }
+	:is(#app-content.lrc-app, .lrc-dialog) .lrc-inline-form .lrc-input,
+	:is(#app-content.lrc-app, .lrc-dialog) .lrc-inline-form .lrc-select { width: 100%; max-width: 100%; }
+}
+
+/* ── Forced colors + reduced motion ────────────────────────── */
+
+@media (forced-colors: active) {
+	#app-content.lrc-app .lrc-panel,
+	#app-content.lrc-app .lrc-stat,
+	#app-content.lrc-app .lrc-hero,
+	:is(#app-content.lrc-app, .lrc-dialog) .lrc-check,
+	:is(#app-content.lrc-app, .lrc-dialog) .lrc-chip,
+	:is(#app-content.lrc-app, .lrc-dialog) .lrc-callout,
+	:is(#app-content.lrc-app, .lrc-dialog) .lrc-picker__results {
+		border: 1px solid ButtonBorder;
+	}
+	:is(#app-content.lrc-app, .lrc-dialog) .lrc-check:has(input:checked) {
+		outline: 2px solid Highlight;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#app-content.lrc-app .lrc-deadline-list__link,
+	:is(#app-content.lrc-app, .lrc-dialog) .lrc-picker__result,
+	:is(#app-content.lrc-app, .lrc-dialog) .lrc-chip__remove {
+		transition: none;
+	}
+}
+
+/* ── Shell additions: dialog internals + filter summary ────── */
+
+.lrc-dialog__form {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	min-width: 0;
+}
+
+.lrc-dialog__head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--lrc-space-3);
+	padding-block-end: var(--lrc-space-3);
+	border-bottom: 1px solid var(--lrc-border);
+}
+
+.lrc-dialog__close {
+	/* 44px touch target, icon-only */
+	min-width: var(--lrc-touch, 44px);
+	min-height: var(--lrc-touch, 44px);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: var(--lrc-fs-xl);
+	line-height: 1;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: var(--lrc-radius-sm);
+	color: var(--lrc-muted);
+	cursor: pointer;
+}
+
+.lrc-dialog__close:hover {
+	background: var(--lrc-bg-soft);
+	color: var(--lrc-text);
+}
+
+.lrc-dialog__close:focus-visible {
+	outline: 3px solid var(--color-primary-element);
+	outline-offset: -2px;
+}
+
+/* Overlay armor (overlay_toast_button_armor_gap): the close is a <button> on
+ * a body-mounted overlay — core repaints width/margin/padding/border on
+ * button:not(.button-vue,[class^=vs__]) (0,1,1) and margin on
+ * :not(.app-navigation-entry-button) (0,2,1). Pin the repainted properties
+ * !important on overlay-scoped selectors. */
+dialog.lrc-dialog button.lrc-dialog__close,
+.lrc-dialog button.lrc-dialog__close,
+[role="dialog"] button.lrc-dialog__close,
+[role="alertdialog"] button.lrc-dialog__close {
+	width: auto !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	background: transparent !important;
+	border: 1px solid transparent !important;
+	border-radius: var(--lrc-radius-sm);
+	min-width: var(--lrc-touch);
+	min-height: var(--lrc-touch);
+}
+
+.lrc-dialog__body {
+	padding-block: var(--lrc-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-4);
+	overflow-y: auto;
+	min-height: 0;
+}
+
+.lrc-dialog__text {
+	margin: 0;
+	color: var(--lrc-text);
+	line-height: var(--lrc-line-base, 1.45);
+}
+
+.lrc-dialog__actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--lrc-space-3);
+	padding-block-start: var(--lrc-space-4);
+	border-top: 1px solid var(--lrc-border);
+}
+
+dialog.lrc-dialog--wide {
+	width: min(52rem, calc(100vw - 2 * var(--lrc-space-4)));
+}
+
+/* Active-filter summary under a lrc-filter-panel (§3.6b) */
+#app-content.lrc-app .lrc-filter-summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--lrc-space-2);
+	padding: var(--lrc-space-3) var(--lrc-space-5);
+	border-top: 1px dashed var(--lrc-border);
+}
+
+#app-content.lrc-app .lrc-filter-summary__label {
+	font-size: var(--lrc-fs-sm);
+	font-weight: 600;
+	color: var(--lrc-muted);
+}
+
+#app-content.lrc-app .lrc-chip--filter {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--lrc-space-1);
+	min-height: 32px;
+	padding: 0 var(--lrc-space-3);
+	border: 1px solid var(--lrc-form-border, var(--color-border-maxcontrast));
+	border-radius: 999px;
+	background: var(--lrc-bg-soft);
+	color: var(--lrc-text);
+	font-size: var(--lrc-fs-sm);
+	cursor: pointer;
+}
+
+#app-content.lrc-app .lrc-chip--filter:hover { background: var(--lrc-bg-hover, var(--color-background-hover)); }
+
+@media (max-width: 768.98px) {
+	.lrc-dialog__actions { flex-direction: column-reverse; align-items: stretch; }
+	.lrc-dialog__actions .lrc-btn { width: 100%; }
+}

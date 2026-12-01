@@ -1,0 +1,314 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\LearnCheck\Controller;
+
+use OCA\LearnCheck\AppInfo\Application;
+use OCA\LearnCheck\Service\AccessControlService;
+use OCA\LearnCheck\Service\LicenseService;
+use OCA\LearnCheck\Support\AssetRegistrar;
+use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\RedirectResponse;
+use OCP\AppFramework\Http\TemplateResponse;
+use OCP\AppFramework\Services\IInitialState;
+use OCP\IRequest;
+use OCP\IURLGenerator;
+use OCP\IUserSession;
+use OCP\IL10N;
+use OCP\IConfig;
+
+/**
+ * Page chrome: every app page funnels through page() so navigation,
+ * assets, and client hints never diverge. Nav items are role-gated —
+ * authoring/assignments/reports only surface for their roles.
+ */
+class PageController extends Controller
+{
+	public function __construct(
+		IRequest $request,
+		private readonly IURLGenerator $urlGenerator,
+		private readonly IUserSession $userSession,
+		private readonly AccessControlService $access,
+		private readonly IInitialState $initialState,
+		private readonly IL10N $l,
+		private readonly \OCA\LearnCheck\Service\DemoSeedService $demoSeed,
+		private readonly \OCA\LearnCheck\Service\SettingsService $settings,
+		private readonly LicenseService $licenseService,
+		private readonly IConfig $config,
+	) {
+		parent::__construct(Application::APP_ID, $request);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function index(): RedirectResponse
+	{
+		return new RedirectResponse($this->urlGenerator->linkToRoute('learncheck.page.dashboard'));
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function dashboard(): TemplateResponse
+	{
+		// US-111: first paint self-teaches — the demo seed runs once, on
+		// the first request that can own or trigger it.
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		if ($uid !== '') {
+			$this->demoSeed->seedIfNeeded($uid);
+		}
+		return $this->page('dashboard', $this->l->t('Start'), 'dashboard', 'home');
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function library(): TemplateResponse
+	{
+		return $this->page('library', $this->l->t('My courses'), 'library', 'library');
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function course(int $courseId): TemplateResponse
+	{
+		return $this->page('course', $this->l->t('Course'), 'course', 'library', '', ['courseId' => $courseId]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function author(): TemplateResponse
+	{
+		return $this->page('author', $this->l->t('Authoring'), 'author', 'authoring');
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function authorCourse(int $courseId): TemplateResponse
+	{
+		return $this->page('author', $this->l->t('Edit course'), 'author-course', 'authoring', '', ['courseId' => $courseId]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function authorQuestion(int $questionId): TemplateResponse
+	{
+		return $this->page('author', $this->l->t('Edit question'), 'author-question', 'authoring', '', ['questionId' => $questionId]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function learn(int $courseId): TemplateResponse
+	{
+		return $this->page('learn', $this->l->t('Learn'), 'learn', 'play', '', ['courseId' => $courseId]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function session(int $attemptId): TemplateResponse
+	{
+		return $this->page('session', $this->l->t('Session'), 'session', 'play', '', ['attemptId' => $attemptId]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function flashcards(int $courseId): TemplateResponse
+	{
+		return $this->page('flashcards', $this->l->t('Flashcards'), 'flashcards', 'cards', '', ['courseId' => $courseId]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function reviewQueue(): TemplateResponse
+	{
+		return $this->page('review', $this->l->t('Review queue'), 'review', 'review');
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function assignments(): TemplateResponse
+	{
+		return $this->page('assignments', $this->l->t('Assignments'), 'assignments', 'assignments');
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function preferences(): TemplateResponse
+	{
+		return $this->page('preferences', $this->l->t('Preferences'), 'preferences', 'settings');
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function certificates(): TemplateResponse
+	{
+		return $this->page('certificates', $this->l->t('Certificates'), 'certificates', 'graduation-cap');
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function reports(): TemplateResponse
+	{
+		return $this->page('reports', $this->l->t('Reports'), 'reports', 'reports');
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function settings(string $section = 'general'): TemplateResponse
+	{
+		$sections = ['general', 'access', 'gamification', 'ai', 'privacy', 'integrations'];
+		if (!in_array($section, $sections, true)) {
+			$section = 'general';
+		}
+		return $this->page('settings', $this->l->t('Settings'), 'settings-' . $section, 'settings', '', ['section' => $section]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function license(): TemplateResponse|RedirectResponse
+	{
+		// License state (customer id, instance id, seat meter) is admin-only —
+		// the nav hides the entry but the URL must not be an oracle either.
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		if ($uid === '' || !$this->access->isAppAdmin($uid)) {
+			return new RedirectResponse($this->urlGenerator->linkToRoute('learncheck.page.denied'));
+		}
+		$state = $this->licenseService->state();
+		$meter = $this->licenseService->seatMeter();
+		try {
+			$requesttoken = (string)\OCP\Util::callRegister();
+		} catch (\Throwable) {
+			$requesttoken = '';
+		}
+		return $this->page('license', $this->l->t('License'), 'license-page', 'license', '', [], [
+			'licenseState' => $state,
+			'seatMeter' => $meter,
+			'instanceId' => (string)$this->config->getSystemValue('instanceid', ''),
+			'requesttoken' => $requesttoken,
+			'apiLicenseUrl' => $this->urlGenerator->linkToRoute('learncheck.settingsApi.applyLicense'),
+			'apiClearLicenseUrl' => $this->urlGenerator->linkToRoute('learncheck.settingsApi.removeLicense'),
+		]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function denied(): TemplateResponse
+	{
+		return $this->page('denied', $this->l->t('No access'), 'denied', 'denied');
+	}
+
+	/**
+	 * Shared page builder — nav groups, boot state, assets.
+	 */
+	private function page(string $pageId, string $title, string $template, string $icon, string $help = '', array $boot = [], array $templateParams = []): TemplateResponse
+	{
+		AssetRegistrar::register($pageId === 'denied' ? '' : $pageId);
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		$role = $uid !== '' ? $this->access->roleOf($uid) : 'none';
+
+		$learnItems = [
+			['id' => 'dashboard', 'label' => $this->l->t('Start'), 'hint' => $this->l->t('At a glance'), 'href' => $this->urlGenerator->linkToRoute('learncheck.page.dashboard'), 'icon' => 'home', 'active' => $pageId === 'dashboard'],
+			['id' => 'library', 'label' => $this->l->t('My courses'), 'hint' => $this->l->t('Learn'), 'href' => $this->urlGenerator->linkToRoute('learncheck.page.library'), 'icon' => 'library', 'active' => in_array($pageId, ['library', 'course', 'learn', 'session', 'flashcards'], true)],
+		];
+		$learnItems[] = ['id' => 'preferences', 'label' => $this->l->t('Preferences'), 'hint' => $this->l->t('Your learning setup'), 'href' => $this->urlGenerator->linkToRoute('learncheck.page.preferences'), 'icon' => 'settings', 'active' => $pageId === 'preferences'];
+		$learnItems[] = ['id' => 'certificates', 'label' => $this->l->t('Certificates'), 'hint' => $this->l->t('Your wallet'), 'href' => $this->urlGenerator->linkToRoute('learncheck.page.certificates'), 'icon' => 'graduation-cap', 'active' => $pageId === 'certificates'];
+		$navGroups = [['label' => $this->l->t('Learn'), 'items' => $learnItems]];
+
+		$authorItems = [];
+		if (in_array($role, ['author', 'admin'], true)) {
+			$authorItems[] = ['id' => 'author', 'label' => $this->l->t('Authoring'), 'hint' => $this->l->t('Create content'), 'href' => $this->urlGenerator->linkToRoute('learncheck.page.author'), 'icon' => 'authoring', 'active' => $pageId === 'author'];
+			$authorItems[] = ['id' => 'review', 'label' => $this->l->t('Review queue'), 'hint' => $this->l->t('Pending answers'), 'href' => $this->urlGenerator->linkToRoute('learncheck.page.reviewQueue'), 'icon' => 'review', 'active' => $pageId === 'review'];
+		}
+		if ($authorItems !== []) {
+			$navGroups[] = ['label' => $this->l->t('Author'), 'items' => $authorItems];
+		}
+
+		$mgrItems = [];
+		if (in_array($role, ['manager', 'admin'], true)) {
+			$mgrItems[] = ['id' => 'assignments', 'label' => $this->l->t('Assignments'), 'hint' => $this->l->t('Compliance'), 'href' => $this->urlGenerator->linkToRoute('learncheck.page.assignments'), 'icon' => 'assignments', 'active' => $pageId === 'assignments'];
+			$mgrItems[] = ['id' => 'reports', 'label' => $this->l->t('Reports'), 'hint' => $this->l->t('Insights'), 'href' => $this->urlGenerator->linkToRoute('learncheck.page.reports'), 'icon' => 'reports', 'active' => $pageId === 'reports'];
+		}
+		if ($mgrItems !== []) {
+			$navGroups[] = ['label' => $this->l->t('Manage'), 'items' => $mgrItems];
+		}
+
+		$this->initialState->provideInitialState('boot', [
+			'apiBase' => '/api/v1',
+			'role' => $role,
+			'page' => $pageId,
+			'params' => $boot,
+			'gamification' => [
+				'gamification_enabled' => $this->settings->isGamificationEnabled(),
+				'streaks_enabled' => $this->settings->areStreaksEnabled(),
+				'xp_badges_enabled' => $this->settings->areXpBadgesEnabled(),
+				'leaderboards_enabled' => $this->settings->areLeaderboardsEnabled(),
+			],
+		]);
+
+		$settingsNav = [];
+		if ($role === 'admin') {
+			foreach (['general', 'access', 'gamification', 'ai', 'privacy', 'integrations'] as $s) {
+				$settingsNav[] = [
+					'id' => 'settings-' . $s,
+					'label' => $this->l->t(ucfirst($s)),
+					'href' => $this->urlGenerator->linkToRoute('learncheck.page.settings', ['section' => $s]),
+					'active' => $pageId === 'settings' && ($boot['section'] ?? 'general') === $s,
+				];
+			}
+			$settingsNav[] = [
+				'id' => 'license',
+				'label' => $this->l->t('License'),
+				'href' => $this->urlGenerator->linkToRoute('learncheck.page.license'),
+				'active' => $pageId === 'license',
+			];
+		}
+
+		return new TemplateResponse(Application::APP_ID, 'main', array_merge([
+			'pageId' => $pageId,
+			'pageTemplate' => $template,
+			'pageTitle' => $title,
+			'pageHelp' => $help,
+			'pageIcon' => $icon,
+			'roleLabel' => $this->roleLabel($role),
+			'brandIcon' => 'shield',
+			'brandTitle' => $this->l->t('LearnCheck'),
+			'brandSubtitle' => $this->l->t('Learn. Check. Grow.'),
+			'navGroups' => $navGroups,
+			'settingsNav' => $settingsNav,
+			'footerPartial' => __DIR__ . '/../../templates/parts/feedback-nav-footer.php',
+			'urls' => ['home' => $this->urlGenerator->linkToRoute('learncheck.page.dashboard')],
+			'clientHints' => $this->clientHints($uid),
+			'boot' => $boot,
+		], $templateParams));
+	}
+
+	/** Real per-user locale/timezone hints — never hardcoded en-US/UTC. */
+	private function clientHints(string $uid): array
+	{
+		$locale = trim($uid !== '' ? (string)$this->config->getUserValue($uid, 'core', 'locale', '') : '');
+		$timezone = trim($uid !== '' ? (string)$this->config->getUserValue($uid, 'core', 'timezone', '') : '');
+		if ($locale === '') {
+			$locale = trim((string)$this->config->getSystemValue('default_locale', 'en'));
+		}
+		if ($timezone === '') {
+			$timezone = trim((string)$this->config->getSystemValue('default_timezone', 'UTC'));
+		}
+		$locale = str_replace('_', '-', $locale !== '' ? $locale : 'en');
+		return [
+			'locale' => $locale,
+			'htmlLang' => $locale,
+			'timezone' => $timezone !== '' ? $timezone : 'UTC',
+		];
+	}
+
+	private function roleLabel(string $role): string
+	{
+		return match ($role) {
+			'admin' => $this->l->t('Admin'),
+			'manager' => $this->l->t('Manager'),
+			'author' => $this->l->t('Author'),
+			default => $this->l->t('Learner'),
+		};
+	}
+}

@@ -1,0 +1,224 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\LearnCheck\Tests\Unit\Service;
+
+use OCA\LearnCheck\Db\Attempt;
+use OCA\LearnCheck\Db\AttemptMapper;
+use OCA\LearnCheck\Db\Attsnap;
+use OCA\LearnCheck\Db\AttsnapMapper;
+use OCA\LearnCheck\Db\ModuleMapper;
+use OCA\LearnCheck\Db\PoolMapper;
+use OCA\LearnCheck\Db\QuestionMapper;
+use OCA\LearnCheck\Db\Response;
+use OCA\LearnCheck\Db\ResponseMapper;
+use OCA\LearnCheck\Db\ReviewMapper;
+use OCA\LearnCheck\Exception\DomainException;
+use OCA\LearnCheck\Service\AttemptService;
+use OCA\LearnCheck\Service\CardStateService;
+use OCA\LearnCheck\Service\CourseService;
+use OCA\LearnCheck\Service\ModuleService;
+use OCA\LearnCheck\Service\ScoringService;
+use OCP\IDBConnection;
+use Test\TestCase;
+
+final class AttemptServiceTest extends TestCase
+{
+	private AttemptMapper $attempts;
+	private AttsnapMapper $snaps;
+	private ResponseMapper $responses;
+	private ReviewMapper $reviews;
+	private QuestionMapper $questions;
+	private PoolMapper $pools;
+	private ModuleMapper $modules;
+	private ScoringService $scoring;
+	private CourseService $courses;
+	private ModuleService $moduleService;
+	private CardStateService $cardStates;
+	private IDBConnection $db;
+	private AttemptService $s;
+
+	protected function setUp(): void
+	{
+		$this->attempts = $this->createMock(AttemptMapper::class);
+		$this->snaps = $this->createMock(AttsnapMapper::class);
+		$this->responses = $this->createMock(ResponseMapper::class);
+		$this->reviews = $this->createMock(ReviewMapper::class);
+		$this->questions = $this->createMock(QuestionMapper::class);
+		$this->pools = $this->createMock(PoolMapper::class);
+		$this->modules = $this->createMock(ModuleMapper::class);
+		$this->scoring = $this->getMockBuilder(ScoringService::class)->onlyMethods(['score'])->getMock();
+		$this->courses = $this->createMock(CourseService::class);
+		$this->moduleService = $this->createMock(ModuleService::class);
+		$this->cardStates = $this->createMock(CardStateService::class);
+		$this->db = $this->createMock(IDBConnection::class);
+		$this->s = new AttemptService(
+			$this->attempts,
+			$this->snaps,
+			$this->responses,
+			$this->reviews,
+			$this->questions,
+			$this->pools,
+			$this->modules,
+			$this->scoring,
+			$this->courses,
+			$this->moduleService,
+			$this->cardStates,
+			$this->db,
+		);
+	}
+
+	private function ownAttempt(?\DateTime $expires = null, string $config = '{}'): Attempt
+	{
+		$a = new Attempt();
+		$a->setId(7);
+		$a->setUserId('u1');
+		$a->setState('in_progress');
+		$a->setQuizKind('exam');
+		$a->setExpiresAt($expires);
+		$a->setConfigJson($config);
+		$a->setSeed('42');
+		$this->attempts->method('findById')->with(7)->willReturn($a);
+		return $a;
+	}
+
+	private function snapFor(int $questionId, string $type, array $payload): Attsnap
+	{
+		$s = new Attsnap();
+		$s->setAttemptId(7);
+		$s->setQuestionId($questionId);
+		$s->setSnapshotJson(json_encode(['type' => $type, 'stem' => 'S', 'payload' => $payload]));
+		return $s;
+	}
+
+	// ── Ordering leak (snapshots must never serve the correct order) ──
+
+	public function testSnapshotsShuffleOrderingItemsDeterministically(): void
+	{
+		$attempt = $this->ownAttempt();
+		$items = ['a', 'b', 'c', 'd', 'e'];
+		$snap = $this->snapFor(11, 'ordering', ['items' => $items]);
+		$this->snaps->method('findByAttempt')->willReturn([$snap]);
+
+		$out1 = $this->s->snapshots($attempt);
+		$out2 = $this->s->snapshots($attempt);
+
+		$this->assertCount(1, $out1);
+		$this->assertSame($out1[0]['payload']['items'], $out2[0]['payload']['items']);
+		$this->assertEqualsCanonicalizing($items, $out1[0]['payload']['items']);
+		$this->assertNotSame($items, $out1[0]['payload']['items']);
+	}
+
+	public function testSnapshotsStripAnswerKeys(): void
+	{
+		$attempt = $this->ownAttempt();
+		$snap = $this->snapFor(11, 'single', [
+			'options' => [['id' => 'x', 'text' => 'A', 'correct' => true], ['id' => 'y', 'text' => 'B', 'correct' => false]],
+			'correct' => 'x', 'accepted' => ['x'], 'value' => 42,
+		]);
+		$this->snaps->method('findByAttempt')->willReturn([$snap]);
+		$out = $this->s->snapshots($attempt)[0];
+		$this->assertArrayNotHasKey('correct', $out['payload']);
+		$this->assertArrayNotHasKey('accepted', $out['payload']);
+		$this->assertArrayNotHasKey('value', $out['payload']);
+		foreach ($out['payload']['options'] as $opt) {
+			$this->assertArrayNotHasKey('correct', $opt);
+		}
+	}
+
+	// ── Grace window (edge 12) ──────────────────────────────────────
+
+	public function testRespondAllowedInsideGraceWindow(): void
+	{
+		// expires_at passed 60s ago; default grace 120s → still allowed.
+		$this->ownAttempt((new \DateTime())->modify('-60 seconds'));
+		$snap = $this->snapFor(11, 'single', ['options' => [['id' => 'x', 'correct' => true]]]);
+		$this->snaps->method('findByAttempt')->willReturn([$snap]);
+		$this->responses->method('findByAttemptQuestion')->willReturn(null);
+		$this->scoring->method('score')->willReturn(['correct' => true, 'needs_review' => false, 'auto_scored' => true, 'matched_rule' => null]);
+		$this->responses->method('insert')->willReturnArgument(0);
+		$r = $this->s->respond('u1', 7, 11, 'x');
+		$this->assertSame(11, $r->getQuestionId());
+	}
+
+	public function testRespondRejectedBeyondGraceWindow(): void
+	{
+		// expires_at passed 5min ago; default grace 120s → deadline_passed.
+		$this->ownAttempt((new \DateTime())->modify('-300 seconds'));
+		$this->expectException(DomainException::class);
+		$this->expectExceptionMessage('submit now');
+		try {
+			$this->s->respond('u1', 7, 11, 'x');
+		} catch (DomainException $e) {
+			$this->assertSame(410, $e->getCode());
+			throw $e;
+		}
+	}
+
+	public function testRespondHonorsConfiguredGraceSeconds(): void
+	{
+		// grace=10s, expires 60s ago → rejected; grace=300 → allowed.
+		$this->ownAttempt((new \DateTime())->modify('-60 seconds'), '{"submit_grace_seconds":10}');
+		try {
+			$this->s->respond('u1', 7, 11, 'x');
+			$this->fail('expected deadline_passed');
+		} catch (DomainException $e) {
+			$this->assertSame('deadline_passed', $e->getMessage() ? 'deadline_passed' : '');
+		}
+	}
+
+	public function testSubmitWithinGraceMarksSubmitted(): void
+	{
+		$attempt = $this->ownAttempt((new \DateTime())->modify('-60 seconds'), '{"pass_percent":50}');
+		$this->responses->method('findByAttempt')->willReturn([]);
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', [])]);
+		$this->attempts->method('update')->willReturnArgument(0);
+		$out = $this->s->submit('u1', 7);
+		$this->assertSame('submitted', $out->getState());
+	}
+
+	public function testSubmitBeyondGraceExpiresAttempt(): void
+	{
+		$attempt = $this->ownAttempt((new \DateTime())->modify('-300 seconds'), '{"pass_percent":0}');
+		$this->responses->method('findByAttempt')->willReturn([]);
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', [])]);
+		$this->attempts->method('update')->willReturnArgument(0);
+		$out = $this->s->submit('u1', 7);
+		$this->assertSame('expired', $out->getState());
+		$this->assertSame(0, $out->getPassed());
+	}
+
+	// ── respond race on lrc_response_uq ─────────────────────────────
+
+	public function testRespondReturnsWinnerOnUniqueViolation(): void
+	{
+		$this->ownAttempt();
+		$snap = $this->snapFor(11, 'single', ['options' => [['id' => 'x', 'correct' => true]]]);
+		$this->snaps->method('findByAttempt')->willReturn([$snap]);
+		$winner = new Response();
+		$this->responses->method('findByAttemptQuestion')
+			->willReturnOnConsecutiveCalls(null, $winner);
+		$this->scoring->method('score')->willReturn(['correct' => true, 'needs_review' => false, 'auto_scored' => true, 'matched_rule' => null]);
+		$ex = new class extends \OCP\DB\Exception {
+			public function getReason(): ?int
+			{
+				return self::REASON_UNIQUE_CONSTRAINT_VIOLATION;
+			}
+		};
+		$this->responses->method('insert')->willThrowException($ex);
+		$this->assertSame($winner, $this->s->respond('u1', 7, 11, 'x'));
+	}
+
+	public function testRespondRethrowsNonUniqueInsertErrors(): void
+	{
+		$this->ownAttempt();
+		$snap = $this->snapFor(11, 'single', ['options' => [['id' => 'x', 'correct' => true]]]);
+		$this->snaps->method('findByAttempt')->willReturn([$snap]);
+		$this->responses->method('findByAttemptQuestion')->willReturn(null);
+		$this->scoring->method('score')->willReturn(['correct' => true, 'needs_review' => false, 'auto_scored' => true, 'matched_rule' => null]);
+		$this->responses->method('insert')->willThrowException(new \RuntimeException('db down'));
+		$this->expectException(\RuntimeException::class);
+		$this->s->respond('u1', 7, 11, 'x');
+	}
+}

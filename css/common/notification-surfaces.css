@@ -1,0 +1,654 @@
+/* Adapted from arbeitszeitcheck notification-surfaces.css (lrc- prefix). */
+/**
+ * Notifications: callouts, alerts, toasts, inline-notice — theme-safe (WCAG 2.1 AA).
+ * Uses NC --color-*-text / *-rgb for contrast on light, dark, and custom themes.
+ * Icon wells: semantic fill + contrasting glyph (not low-contrast outline-only).
+ */
+
+/* Base callout geometry (modifiers set tint + accent border) */
+#app-content.lrc-app .lrc-callout:not(.lrc-semantic-panel),
+.lrc-nc-admin-settings .lrc-callout,
+.modal-backdrop .lrc-callout:not(.lrc-semantic-panel) {
+	display: block;
+	padding: var(--lrc-space-4);
+	margin: var(--lrc-space-4) 0;
+	border-radius: var(--lrc-radius-md);
+	border: 1px solid var(--lrc-border-strong);
+	border-left-width: 5px;
+	border-left-color: var(--color-primary-element);
+	background: var(--lrc-tint-info);
+	color: var(--color-main-text);
+	min-width: 0;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+/* ── Panel accents (visible border + tint on light, dark, custom NC themes) ── */
+#app-content.lrc-app .lrc-callout--info:not(.lrc-semantic-panel),
+.lrc-nc-admin-settings .lrc-callout--info,
+.modal-backdrop .lrc-callout--info:not(.lrc-semantic-panel),
+#app-content.lrc-app .inline-notice--info,
+.modal-backdrop .inline-notice--info,
+.toast--info {
+	border-color: var(--color-primary-element);
+	border-left-width: 5px;
+	border-left-color: var(--color-primary-element);
+	background: var(--lrc-tint-info);
+}
+
+#app-content.lrc-app .lrc-callout--warning:not(.lrc-semantic-panel),
+.lrc-nc-admin-settings .lrc-callout--warning,
+.modal-backdrop .lrc-callout--warning:not(.lrc-semantic-panel),
+#app-content.lrc-app .inline-notice--warning,
+.modal-backdrop .inline-notice--warning,
+.toast--warning,
+#app-content.lrc-app .alert--warning,
+.modal-backdrop .alert--warning {
+	border-color: var(--color-warning-text, var(--color-warning));
+	border-left-width: 5px;
+	border-left-color: var(--color-warning-text, var(--color-warning));
+	background: var(--lrc-tint-warning);
+}
+
+#app-content.lrc-app .lrc-callout--success:not(.lrc-semantic-panel),
+.lrc-nc-admin-settings .lrc-callout--success,
+.modal-backdrop .lrc-callout--success:not(.lrc-semantic-panel),
+.toast--success,
+#app-content.lrc-app .alert--success,
+.modal-backdrop .alert--success {
+	border-color: var(--color-success-text, var(--color-success));
+	border-left-width: 5px;
+	border-left-color: var(--color-success-text, var(--color-success));
+	background: var(--lrc-tint-success);
+}
+
+#app-content.lrc-app .lrc-callout--danger:not(.lrc-semantic-panel),
+#app-content.lrc-app .lrc-callout--error:not(.lrc-semantic-panel),
+.lrc-nc-admin-settings .lrc-callout--danger,
+.lrc-nc-admin-settings .lrc-callout--error,
+.modal-backdrop .lrc-callout--danger:not(.lrc-semantic-panel),
+.modal-backdrop .lrc-callout--error:not(.lrc-semantic-panel),
+.toast--error,
+#app-content.lrc-app .alert--error,
+.modal-backdrop .alert--error {
+	border-color: var(--color-error-text, var(--color-error));
+	border-left-width: 5px;
+	border-left-color: var(--color-error-text, var(--color-error));
+	background: var(--lrc-tint-danger);
+}
+
+#app-content.lrc-app .lrc-callout--neutral:not(.lrc-semantic-panel),
+.modal-backdrop .lrc-callout--neutral:not(.lrc-semantic-panel) {
+	border-color: var(--lrc-border-strong);
+	border-left-width: 2px;
+	background: color-mix(in srgb, var(--color-main-text) 5%, var(--color-main-background));
+}
+
+/* Secondary text inside a tinted callout: --color-text-maxcontrast is only
+ * calibrated against --color-main-background and falls below WCAG AA 4.5:1
+ * on the tint fills (axe-measured 3.7–4.19 on info/warning). Pull the muted
+ * ink toward main-text so the hierarchy survives on every tint. */
+#app-content.lrc-app .lrc-callout .lrc-muted,
+.lrc-nc-admin-settings .lrc-callout .lrc-muted,
+.modal-backdrop .lrc-callout .lrc-muted {
+	color: var(--lrc-muted-on-tint, color-mix(in srgb, var(--color-text-maxcontrast) 55%, var(--color-main-text)));
+}
+
+/* Semantic panel panel tints: common/semantic-surfaces.css */
+
+/* ── Icon wells: pale tint + semantic stroke (same model as .lrc-page-header__icon) ── */
+.lrc-notif-icon-well,
+#app-content.lrc-app .lrc-callout__icon,
+.modal-backdrop .lrc-callout__icon,
+#app-content.lrc-app .alert-icon,
+.modal-backdrop .alert-icon,
+.toast-icon,
+#app-content.lrc-app .inline-notice__icon,
+.modal-backdrop .inline-notice__icon,
+.lrc-status-icon-well {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--lrc-icon-well, 2.25rem);
+	height: var(--lrc-icon-well, 2.25rem);
+	min-width: var(--lrc-icon-well, 2.25rem);
+	min-height: var(--lrc-icon-well, 2.25rem);
+	border-radius: var(--lrc-radius-sm, 6px);
+	border: 2px solid var(--lrc-border-strong, var(--color-border));
+	background: var(--color-main-background);
+	color: var(--color-main-text);
+	box-shadow: none;
+}
+
+.lrc-notif-icon-well .lrc-icon,
+.lrc-notif-icon-well .lrc-callout__icon-svg,
+.lrc-notif-icon-well svg,
+#app-content.lrc-app .lrc-callout__icon .lrc-icon,
+#app-content.lrc-app .lrc-callout__icon .lrc-callout__icon-svg,
+#app-content.lrc-app .lrc-callout__icon-svg,
+.modal-backdrop .lrc-callout__icon .lrc-icon,
+.modal-backdrop .lrc-callout__icon .lrc-callout__icon-svg,
+.modal-backdrop .lrc-callout__icon-svg,
+.alert-icon .lrc-icon,
+.alert-icon svg,
+.toast-icon .lrc-icon,
+.toast-icon svg,
+.toast-icon .toast__icon-svg,
+#app-content.lrc-app .inline-notice__icon .lrc-icon,
+#app-content.lrc-app .inline-notice__icon .inline-notice__glyph,
+#app-content.lrc-app .inline-notice__icon svg,
+.modal-backdrop .inline-notice__icon svg {
+	width: var(--lrc-icon-lg, 1.375rem);
+	height: var(--lrc-icon-lg, 1.375rem);
+	min-width: var(--lrc-icon-lg, 1.375rem);
+	min-height: var(--lrc-icon-lg, 1.375rem);
+	color: inherit;
+	stroke: currentColor;
+	fill: none;
+	opacity: 1;
+}
+
+/* Filled accent dots in IconCatalog (info / alert) */
+.lrc-notif-icon-well svg circle[fill='currentColor'],
+.lrc-notif-icon-well svg [fill='currentColor'],
+#app-content.lrc-app .lrc-callout__icon svg circle[fill='currentColor'],
+#app-content.lrc-app .lrc-callout__icon svg [fill='currentColor'],
+.toast-icon svg circle[fill='currentColor'],
+.toast-icon svg [fill='currentColor'] {
+	fill: currentColor;
+	stroke: none;
+}
+
+/* Variant wells — modifier class + legacy parent selectors */
+.lrc-notif-icon-well--info,
+.lrc-callout.lrc-callout--info > .lrc-callout__icon,
+.lrc-callout.lrc-callout--info > .lrc-notif-icon-well,
+#app-content.lrc-app .lrc-semantic-panel--info .lrc-callout__icon,
+.lrc-nc-admin-settings .lrc-callout--info .lrc-callout__icon,
+.modal-backdrop .lrc-callout--info .lrc-callout__icon,
+#app-content.lrc-app .alert--info .alert-icon,
+.modal-backdrop .alert--info .alert-icon,
+#app-content.lrc-app .inline-notice--info .inline-notice__icon,
+.modal-backdrop .inline-notice--info .inline-notice__icon,
+.toast--info .toast-icon {
+	background: var(--lrc-tint-info);
+	border-color: var(--lrc-notif-fg-info);
+	color: var(--lrc-accent-ink, var(--lrc-notif-fg-info));
+}
+
+.lrc-notif-icon-well--warning,
+.lrc-callout.lrc-callout--warning > .lrc-callout__icon,
+.lrc-callout.lrc-callout--warning > .lrc-notif-icon-well,
+#app-content.lrc-app .lrc-semantic-panel--warning .lrc-callout__icon,
+.lrc-nc-admin-settings .lrc-callout--warning .lrc-callout__icon,
+.modal-backdrop .lrc-callout--warning .lrc-callout__icon,
+#app-content.lrc-app .alert--warning .alert-icon,
+.modal-backdrop .alert--warning .alert-icon,
+#app-content.lrc-app .inline-notice--warning .inline-notice__icon,
+.modal-backdrop .inline-notice--warning .inline-notice__icon,
+.toast--warning .toast-icon {
+	background: var(--lrc-tint-warning);
+	border-color: var(--lrc-notif-fg-warning);
+	color: var(--lrc-notif-fg-warning);
+}
+
+.lrc-notif-icon-well--success,
+.lrc-callout.lrc-callout--success > .lrc-callout__icon,
+.lrc-callout.lrc-callout--success > .lrc-notif-icon-well,
+#app-content.lrc-app .lrc-semantic-panel--success .lrc-callout__icon,
+.modal-backdrop .lrc-callout--success .lrc-callout__icon,
+#app-content.lrc-app .alert--success .alert-icon,
+.modal-backdrop .alert--success .alert-icon,
+.toast--success .toast-icon {
+	background: var(--lrc-tint-success);
+	border-color: var(--lrc-notif-fg-success);
+	color: var(--lrc-notif-fg-success);
+}
+
+.lrc-notif-icon-well--danger,
+.lrc-notif-icon-well--error,
+.lrc-callout.lrc-callout--danger > .lrc-callout__icon,
+.lrc-callout.lrc-callout--danger > .lrc-notif-icon-well,
+.lrc-callout.lrc-callout--error > .lrc-callout__icon,
+.lrc-callout.lrc-callout--error > .lrc-notif-icon-well,
+.lrc-nc-admin-settings .lrc-callout--danger .lrc-callout__icon,
+.lrc-nc-admin-settings .lrc-callout--error .lrc-callout__icon,
+.modal-backdrop .lrc-callout--danger .lrc-callout__icon,
+.modal-backdrop .lrc-callout--error .lrc-callout__icon,
+#app-content.lrc-app .alert--error .alert-icon,
+.modal-backdrop .alert--error .alert-icon,
+.toast--error .toast-icon {
+	background: var(--lrc-tint-danger);
+	border-color: var(--lrc-notif-fg-danger);
+	color: var(--lrc-notif-fg-danger);
+}
+
+.lrc-notif-icon-well--neutral,
+.lrc-callout.lrc-callout--neutral > .lrc-callout__icon,
+.lrc-callout.lrc-callout--neutral > .lrc-notif-icon-well,
+.modal-backdrop .lrc-callout--neutral .lrc-callout__icon {
+	background: color-mix(in srgb, var(--color-main-text) 8%, var(--color-main-background));
+	border-color: var(--color-border-maxcontrast, var(--color-border));
+	color: var(--color-main-text);
+}
+
+#app-content.lrc-app .lrc-semantic-panel--success.lrc-callout.auto-break-panel--disabled .lrc-callout__icon {
+	background: color-mix(in srgb, var(--color-main-text) 10%, var(--color-main-background));
+	border-color: var(--color-border);
+	color: var(--color-main-text);
+}
+
+/* Body copy: main text only (AA); hints stay maxcontrast */
+#app-content.lrc-app .lrc-callout__title,
+.modal-backdrop .lrc-callout__title,
+#app-content.lrc-app .lrc-callout__text,
+.modal-backdrop .lrc-callout__text,
+#app-content.lrc-app .alert-message,
+.modal-backdrop .alert-message,
+.toast-title,
+.toast-message,
+#app-content.lrc-app .inline-notice__title,
+.modal-backdrop .inline-notice__title,
+#app-content.lrc-app .inline-notice__text,
+.modal-backdrop .inline-notice__text {
+	color: var(--color-main-text);
+}
+
+#app-content.lrc-app .lrc-callout__hint,
+.modal-backdrop .lrc-callout__hint {
+	color: var(--color-text-maxcontrast, var(--color-main-text));
+}
+
+/* Mobile-first: stack callout icon + body; ≥721px keeps horizontal row */
+#app-content.lrc-app .lrc-callout,
+.modal-backdrop .lrc-callout,
+#app-content.lrc-app .alert,
+.modal-backdrop .alert,
+#app-content.lrc-app .inline-notice,
+.modal-backdrop .inline-notice,
+.toast {
+	flex-wrap: wrap;
+}
+
+#app-content.lrc-app .lrc-callout__icon,
+.modal-backdrop .lrc-callout__icon,
+.toast-icon,
+#app-content.lrc-app .alert-icon,
+.modal-backdrop .alert-icon,
+#app-content.lrc-app .inline-notice__icon,
+.modal-backdrop .inline-notice__icon {
+	margin-bottom: var(--lrc-space-1, 0.25rem);
+}
+
+@media (min-width: 721px) {
+	#app-content.lrc-app .lrc-callout__icon,
+	.modal-backdrop .lrc-callout__icon,
+	.toast-icon,
+	#app-content.lrc-app .alert-icon,
+	.modal-backdrop .alert-icon,
+	#app-content.lrc-app .inline-notice__icon,
+	.modal-backdrop .inline-notice__icon {
+		margin-bottom: 0;
+	}
+}
+
+@media (prefers-contrast: more) {
+	#app-content.lrc-app .lrc-callout:not(.lrc-semantic-panel),
+	.modal-backdrop .lrc-callout:not(.lrc-semantic-panel),
+	.toast,
+	#app-content.lrc-app .alert,
+	.modal-backdrop .alert {
+		border-width: 3px;
+	}
+
+	#app-content.lrc-app .lrc-callout__icon,
+	.modal-backdrop .lrc-callout__icon,
+	.toast-icon,
+	#app-content.lrc-app .alert-icon,
+	.modal-backdrop .alert-icon {
+		border-width: 3px;
+	}
+
+	.lrc-notif-icon-well .lrc-icon,
+	.lrc-notif-icon-well svg,
+	#app-content.lrc-app .lrc-callout__icon .lrc-icon,
+	#app-content.lrc-app .lrc-callout__icon svg {
+		stroke-width: 3;
+	}
+}
+
+/* ── Legacy inline-notice (backward compat) ───────────────── */
+#app-content.lrc-app .inline-notice-section,
+.modal-backdrop .inline-notice-section {
+	padding: 0;
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	margin-bottom: var(--lrc-space-4, 1rem);
+}
+
+#app-content.lrc-app .inline-notice,
+.modal-backdrop .inline-notice {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: var(--lrc-space-3, 0.75rem) var(--lrc-space-4, 1rem);
+	padding: var(--lrc-space-4, 1rem) var(--lrc-space-5, 1.25rem);
+	border: 2px solid var(--lrc-border-strong, var(--color-border));
+	border-radius: var(--lrc-radius-md, 8px);
+	background: var(--color-main-background, var(--lrc-bg));
+	box-shadow: var(--lrc-shadow-sm);
+	color: var(--color-main-text, var(--lrc-text));
+}
+
+#app-content.lrc-app .inline-notice__content,
+.modal-backdrop .inline-notice__content {
+	flex: 1 1 12rem;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-2, 0.5rem);
+}
+
+#app-content.lrc-app .inline-notice__title,
+.modal-backdrop .inline-notice__title {
+	margin: 0;
+	font-size: var(--lrc-fs-lg, 1.125rem);
+	font-weight: 600;
+	line-height: var(--lrc-line-tight, 1.25);
+	color: var(--color-main-text, var(--lrc-text));
+}
+
+#app-content.lrc-app .inline-notice__text,
+.modal-backdrop .inline-notice__text {
+	margin: 0;
+	font-size: var(--lrc-fs-md, 1rem);
+	line-height: var(--lrc-line-base, 1.45);
+	max-width: 65ch;
+	color: var(--color-main-text, var(--lrc-text));
+}
+
+#app-content.lrc-app .inline-notice__actions,
+.modal-backdrop .inline-notice__actions {
+	flex-shrink: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-2, 0.5rem);
+	margin: 0;
+}
+
+#app-content.lrc-app .inline-notice__actions .lrc-btn,
+#app-content.lrc-app .inline-notice__actions .btn,
+.modal-backdrop .inline-notice__actions .lrc-btn,
+.modal-backdrop .inline-notice__actions .btn {
+	min-height: 44px;
+	white-space: nowrap;
+}
+
+@media (max-width: 42rem) {
+	#app-content.lrc-app .inline-notice,
+	.modal-backdrop .inline-notice {
+		flex-direction: column;
+	}
+
+	#app-content.lrc-app .inline-notice__actions,
+	.modal-backdrop .inline-notice__actions {
+		width: 100%;
+	}
+
+	#app-content.lrc-app .inline-notice__actions .lrc-btn,
+	#app-content.lrc-app .inline-notice__actions .btn,
+	.modal-backdrop .inline-notice__actions .lrc-btn,
+	.modal-backdrop .inline-notice__actions .btn {
+		flex: 1 1 auto;
+		justify-content: center;
+	}
+}
+
+/* ── Toast container (MC parity: bottom-right) ───────────────── */
+.toast-container {
+	position: fixed;
+	bottom: calc(var(--lrc-space-5, 1.5rem) + env(safe-area-inset-bottom, 0px));
+	right: calc(var(--lrc-space-5, 1.5rem) + env(safe-area-inset-right, 0px));
+	top: auto;
+	z-index: var(--z-toast, 10000);
+	display: flex;
+	flex-direction: column-reverse;
+	gap: var(--lrc-space-2, 0.5rem);
+	max-width: min(24rem, calc(100vw - 2rem));
+}
+
+/* ── Toast card (left accent, MC weight) ───────────────────── */
+.toast {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	gap: var(--lrc-space-3, 0.75rem);
+	padding: var(--lrc-space-3, 0.75rem) var(--lrc-space-4, 1rem);
+	border: 1px solid var(--lrc-border, var(--color-border));
+	border-left-width: 4px;
+	border-radius: var(--lrc-radius-md, 12px);
+	background: var(--lrc-bg-card, var(--color-main-background));
+	box-shadow: var(--lrc-shadow-md, 0 8px 24px color-mix(in srgb, var(--color-main-text) 12%, transparent));
+	color: var(--color-main-text, var(--lrc-text));
+	font-weight: 600;
+	max-width: 100%;
+	opacity: 0;
+	transform: translateY(0.75rem);
+	transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.toast--show {
+	opacity: 1;
+	transform: translateY(0);
+}
+
+@keyframes toast-slide-in {
+	from {
+		transform: translateY(0.75rem);
+		opacity: 0;
+	}
+
+	to {
+		transform: translateY(0);
+		opacity: 1;
+	}
+}
+
+.toast--removing {
+	animation: toast-slide-out 0.3s ease-in forwards;
+}
+
+@keyframes toast-slide-out {
+	from {
+		transform: translateY(0);
+		opacity: 1;
+	}
+
+	to {
+		transform: translateY(0.75rem);
+		opacity: 0;
+	}
+}
+
+.toast-content {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-1, 0.25rem);
+}
+
+.toast-title {
+	margin: 0;
+	font-size: var(--lrc-fs-md, 1rem);
+	font-weight: 600;
+	line-height: var(--lrc-line-tight, 1.25);
+	color: var(--color-main-text, var(--lrc-text));
+}
+
+.toast-message {
+	margin: 0;
+	font-size: var(--lrc-fs-md, 1rem);
+	line-height: var(--lrc-line-base, 1.45);
+	color: var(--color-main-text, var(--lrc-text));
+	max-width: 65ch;
+}
+
+.toast-close {
+	background: none;
+	border: none;
+	font-size: var(--lrc-fs-lg, 1.25rem);
+	line-height: 1;
+	color: var(--color-main-text, var(--lrc-text));
+	cursor: pointer;
+	padding: var(--lrc-space-1, 0.25rem);
+	border-radius: var(--lrc-radius-sm, 6px);
+	opacity: 0.85;
+	flex-shrink: 0;
+	min-width: 44px;
+	min-height: 44px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.toast-close:hover,
+.toast-close:focus-visible {
+	opacity: 1;
+	outline: 2px solid var(--color-primary-element);
+	outline-offset: 2px;
+}
+
+@media (max-width: 42rem) {
+	.toast-container {
+		left: calc(var(--lrc-space-4, 1rem) + env(safe-area-inset-left, 0px));
+		right: calc(var(--lrc-space-4, 1rem) + env(safe-area-inset-right, 0px));
+		bottom: calc(var(--lrc-space-4, 1rem) + env(safe-area-inset-bottom, 0px));
+		max-width: none;
+	}
+}
+
+@media (forced-colors: active) {
+	#app-content.lrc-app .lrc-callout,
+	.modal-backdrop .lrc-callout,
+	#app-content.lrc-app .alert,
+	.modal-backdrop .alert,
+	.toast,
+	#app-content.lrc-app .inline-notice,
+	.modal-backdrop .inline-notice {
+		border: 2px solid CanvasText;
+		background: Canvas;
+		color: CanvasText;
+	}
+
+	#app-content.lrc-app .lrc-callout__icon,
+	.modal-backdrop .lrc-callout__icon,
+	.toast-icon,
+	#app-content.lrc-app .alert-icon,
+	.modal-backdrop .alert-icon,
+	#app-content.lrc-app .inline-notice__icon,
+	.modal-backdrop .inline-notice__icon {
+		border: 2px solid CanvasText;
+		background: Canvas;
+		color: CanvasText;
+		box-shadow: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.toast,
+	.toast--removing {
+		animation: none !important;
+		transition: none !important;
+	}
+}
+
+/* App-owned toast stack — pairs with js/common/toasts.js (lrcToast kernel).
+   Dedup by kind+text, timer reset, error toasts carry a report-mailto. */
+.lrc-toasts {
+	position: fixed;
+	bottom: calc(var(--lrc-space-4, 16px) + env(safe-area-inset-bottom, 0px));
+	inset-inline-start: calc(var(--lrc-space-4, 16px) + env(safe-area-inset-left, 0px));
+	inset-inline-end: calc(var(--lrc-space-4, 16px) + env(safe-area-inset-right, 0px));
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-2, 8px);
+	z-index: 1200;
+	max-width: min(400px, calc(100vw - 2 * var(--lrc-space-4, 16px)));
+}
+
+@media (min-width: 769px) {
+	.lrc-toasts {
+		inset-inline-start: auto;
+		inset-inline-end: calc(var(--lrc-space-4, 16px) + env(safe-area-inset-right, 0px));
+		max-width: min(400px, 90vw);
+	}
+}
+
+.lrc-toast {
+	background: var(--color-main-background);
+	color: var(--color-main-text);
+	border: 1px solid var(--lrc-border-strong, var(--color-border-maxcontrast));
+	border-left: 4px solid var(--color-primary-element);
+	padding: var(--lrc-space-3, 12px) var(--lrc-space-4, 16px);
+	border-radius: var(--lrc-radius-md, 12px);
+	box-shadow: var(--lrc-shadow-md, 0 4px 12px rgba(0, 0, 0, 0.15));
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-2, 8px);
+	align-items: center;
+}
+
+.lrc-toast__text {
+	color: inherit;
+	/* basis:auto so an over-wide message wraps onto its own line at narrow
+	   viewports instead of crushing beside the nowrap feedback link +
+	   44px close button (lck-vis-toast-text-link-overlap-narrow). */
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.lrc-toast--success { border-left-color: var(--color-success-text, var(--color-success)); }
+.lrc-toast--error { border-left-color: var(--color-error-text, var(--color-error)); }
+
+.lrc-toast__feedback {
+	color: var(--lrc-accent-ink, var(--color-text-link, var(--color-primary-element)));
+	text-decoration: underline;
+	white-space: nowrap;
+}
+
+.lrc-toast__close {
+	margin-left: auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+	padding: var(--lrc-space-2, 8px);
+	min-height: 44px;
+	min-width: 44px;
+	box-sizing: border-box;
+	color: inherit;
+	border-radius: var(--lrc-radius-md, 12px);
+}
+
+.lrc-toast__close:hover {
+	background: var(--color-background-hover);
+}
+
+.lrc-toast__close:focus-visible {
+	outline: 2px solid var(--color-main-text);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.lrc-toast {
+		animation: none !important;
+		transition: none !important;
+	}
+}

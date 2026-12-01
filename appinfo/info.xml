@@ -1,0 +1,126 @@
+<?xml version="1.0"?>
+<!--
+  - SPDX-FileCopyrightText: 2026 Alexander Mäule <info@software-by-design.de>
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+	<id>learncheck</id>
+	<name>LearnCheck</name>
+	<summary>Provable training for teams and schools: question pools, flashcards, timed exams, assignments and certificates on your Nextcloud</summary>
+	<summary lang="de">Nachweisbare Unterweisung für Teams und Schulen: Fragenpools, Karteikarten, Prüfungen, Zuweisungen und Zertifikate in Ihrer Nextcloud</summary>
+	<description><![CDATA[# LearnCheck: provable training where your data lives
+
+Run learning and mandatory training inside your own Nextcloud: authors build courses with question pools (six question types, media from Nextcloud Files), learners practice with flashcards and spaced repetition, and managers assign training with due dates, recurrence and a compliance matrix an auditor can read.
+
+**Free web app** (AGPL-3.0-or-later). The official phone companion is a licensed add-on (org per-seat and education site licenses).
+
+## Why teams install it
+
+- **Real training paths**: courses with ordered modules — lessons, quiz checkpoints and exam gates — including sequential unlocking and minimum dwell time for compliance lessons
+- **Certificates that verify**: passed exams issue signed certificates with QR code, public verify link, validity periods and digital acknowledgement of the training content
+- **Assignments with teeth**: target users, groups, circles or teams, set availability windows and annual recurrence, get reminded before due dates and an escalation trail after them
+- **Compliance matrix + reports**: who is done, in progress or overdue — exportable, plus pool health for authors and a personal learning transcript for every learner
+- **Learning that sticks**: flashcards with spaced repetition, practice quizzes with explanations, a readiness score and weak-spot sessions
+- **Fun as a switch**: streaks, XP, badges and opt-in pseudonym leaderboards — every gamification element can be switched off per instance, course or user
+- **AI assists authors, never learners**: optional question drafting and review assist through your instance's own AI provider — off by default, role- and license-gated, drafts only
+- **Privacy by construction**: public practice links store zero identity, analytics carry a cohort floor, German and English interface included
+
+## Clear limits
+
+- Not an LMS: no SCORM/xAPI, no grading book, no live multiplayer.
+- Exams require connectivity; anonymous practice is practice-only.
+- Audit entries, attempts, responses and completion records are append-only.
+- Declared databases: MySQL/MariaDB and PostgreSQL.
+
+## Feedback welcome
+
+Something rough, something missing? Open a GitHub Issue (https://github.com/aSoftwareByDesignRepository/nextcloud-learncheck/issues) or write to info@software-by-design.de. Reports from real classrooms and compliance officers shape what gets built next.
+
+## Requirements
+
+- Nextcloud 32–35
+- PHP 8.2–8.5
+- MySQL/MariaDB or PostgreSQL]]></description>
+	<description lang="de"><![CDATA[# LearnCheck: nachweisbare Unterweisung dort, wo Ihre Daten liegen
+
+Lernen und Pflichtschulungen laufen in Ihrer eigenen Nextcloud: Autorinnen und Autoren bauen Kurse mit Fragenpools (sechs Fragetypen, Medien aus Nextcloud-Dateien), Lernende üben mit Karteikarten und Spaced Repetition, und Manager weisen Schulungen mit Fristen, Wiederholung und einer Compliance-Matrix zu, die ein Auditor lesen kann.
+
+**Kostenlose Web-App** (AGPL-3.0-or-later). Der offizielle Smartphone-Begleiter ist ein lizenzierter Zusatz (Org-Platzlizenzen und Bildungs-Flatlizenzen).
+
+## Warum Teams es einsetzen
+
+- **Echte Schulungspfade**: Kurse mit geordneten Modulen — Lektionen, Quiz-Stationen und Prüfungstore — inklusive sequenzieller Freischaltung und Mindestverweildauer für Pflichtlektionen
+- **Zertifikate, die sich prüfen lassen**: bestandene Prüfungen stellen signierte Zertifikate mit QR-Code, öffentlichem Verifizierungslink, Gültigkeitsdauer und digitaler Kenntnisnahme aus
+- **Zuweisungen mit Nachdruck**: Personen, Gruppen, Kreise oder Teams anvisieren, Verfügbarkeitsfenster und jährliche Wiederholung setzen, Erinnerungen vor Frist und Eskalation danach
+- **Compliance-Matrix + Berichte**: wer fertig, in Arbeit oder überfällig ist — exportierbar, dazu Pool-Gesundheit für Autoren und ein persönliches Lerntranskript für jeden Lernenden
+- **Lernen, das hängen bleibt**: Karteikarten mit Spaced Repetition, Übungsquiz mit Erklärungen, Bereitschaftswert und Schwachstellen-Training
+- **Spaß als Schalter**: Serien, XP, Abzeichen und pseudonyme Ranglisten mit Opt-in — jedes Gamification-Element lässt sich pro Instanz, Kurs oder Person abschalten
+- **KI hilft Autoren, nie Lernenden**: optionale Fragenerstellung und Prüfungsassistenz über den eigenen KI-Anbieter der Instanz — standardmäßig aus, rollen- und lizenzgebunden, nur Entwürfe
+- **Privatsphäre by Design**: öffentliche Übungslinks speichern keine Identität, Auswertungen haben eine Kohortenuntergrenze, Oberfläche auf Deutsch und Englisch
+
+## Klare Grenzen
+
+- Kein LMS: kein SCORM/xAPI, kein Notenbuch, kein Live-Multiplayer.
+- Prüfungen brauchen Verbindung; anonymes Üben ist reines Üben.
+- Auditeinträge, Versuche, Antworten und Abschlussnachweise sind nur anhängbar.
+- Deklarierte Datenbanken: MySQL/MariaDB und PostgreSQL.
+
+## Feedback willkommen
+
+Etwas holprig, etwas fehlt? Öffnen Sie ein GitHub Issue (https://github.com/aSoftwareByDesignRepository/nextcloud-learncheck/issues) oder schreiben Sie an info@software-by-design.de. Berichte aus echten Klassenzimmern und von Compliance-Verantwortlichen prägen, was als Nächstes gebaut wird.
+
+## Anforderungen
+
+- Nextcloud 32–35
+- PHP 8.2–8.5
+- MySQL/MariaDB oder PostgreSQL]]></description>
+	<version>1.0.0</version>
+	<licence>agpl</licence>
+	<author mail="info@software-by-design.de" homepage="https://software-by-design.de">Alexander Mäule</author>
+	<namespace>LearnCheck</namespace>
+	<category>organization</category>
+	<category>education</category>
+	<bugs>https://github.com/aSoftwareByDesignRepository/nextcloud-learncheck/issues</bugs>
+	<repository type="git">https://github.com/aSoftwareByDesignRepository/nextcloud-learncheck.git</repository>
+	<dependencies>
+		<php min-version="8.2" max-version="8.5"/>
+		<!-- Must live under <dependencies>: MigrationService only reads these for migration naming checks -->
+		<database>mysql</database>
+		<database>pgsql</database>
+		<nextcloud min-version="32" max-version="35"/>
+	</dependencies>
+	<background-jobs>
+		<job>OCA\LearnCheck\BackgroundJob\ObligationJob</job>
+		<job>OCA\LearnCheck\BackgroundJob\ReminderJob</job>
+		<job>OCA\LearnCheck\BackgroundJob\RetentionPurgeJob</job>
+		<job>OCA\LearnCheck\BackgroundJob\IdempotencyPurgeJob</job>
+	</background-jobs>
+	<repair-steps>
+		<pre-migration>
+			<step>OCA\LearnCheck\Repair\BackupBeforeUpdate</step>
+		</pre-migration>
+		<post-migration>
+			<step>OCA\LearnCheck\Repair\EnsureLearnCheckSchema</step>
+		</post-migration>
+		<install>
+			<step>OCA\LearnCheck\Repair\EnsureLearnCheckSchema</step>
+		</install>
+		<uninstall>
+			<step>OCA\LearnCheck\Repair\UninstallDropTables</step>
+		</uninstall>
+	</repair-steps>
+	<commands>
+		<command>OCA\LearnCheck\Command\UpgradeBackupCommand</command>
+		<command>OCA\LearnCheck\Command\ImportKjugoCommand</command>
+		<command>OCA\LearnCheck\Command\SeedDemoCommand</command>
+	</commands>
+	<settings>
+		<admin>OCA\LearnCheck\Settings\AdminSettings</admin>
+		<admin-section>OCA\LearnCheck\Settings\AdminSection</admin-section>
+	</settings>
+	<activity>
+		<providers>
+			<provider>OCA\LearnCheck\Activity\CompletionProvider</provider>
+		</providers>
+	</activity>
+</info>

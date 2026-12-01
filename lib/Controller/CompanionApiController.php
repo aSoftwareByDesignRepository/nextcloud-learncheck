@@ -1,0 +1,287 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\LearnCheck\Controller;
+
+use OCA\LearnCheck\AppInfo\Application;
+use OCA\LearnCheck\Service\AccessControlService;
+use OCA\LearnCheck\Service\AttemptService;
+use OCA\LearnCheck\Service\CardStateService;
+use OCA\LearnCheck\Service\CourseService;
+use OCA\LearnCheck\Service\GamificationService;
+use OCA\LearnCheck\Service\LicenseService;
+use OCA\LearnCheck\Service\ModuleService;
+use OCA\LearnCheck\Service\ObligationService;
+use OCA\LearnCheck\Service\QuestionService;
+use OCA\LearnCheck\Service\SettingsService;
+use OCA\LearnCheck\Exception\CompanionUnauthorizedException;
+use OCA\LearnCheck\Exception\LicenseException;
+use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\JSONResponse;
+use OCP\IRequest;
+use OCP\IUserSession;
+
+/**
+ * Companion app surface (/companion/api/v1/*): Basic app-password auth via
+ * ClientLicenseMiddleware (non-ambient), role report on bootstrap, pack
+ * download + offline review sync. Exams are NEVER served offline (NN-05).
+ * Zero AI surface (NN-11) — no AI routes exist here at all.
+ */
+class CompanionApiController extends Controller
+{
+	public function __construct(
+		IRequest $request,
+		private readonly IUserSession $userSession,
+		private readonly AccessControlService $access,
+		private readonly CourseService $courses,
+		private readonly QuestionService $questions,
+		private readonly CardStateService $cards,
+		private readonly AttemptService $attempts,
+		private readonly GamificationService $gamification,
+		private readonly ObligationService $obligations,
+		private readonly ModuleService $modules,
+		private readonly LicenseService $license,
+		private readonly SettingsService $settings,
+	) {
+		parent::__construct(Application::APP_ID, $request);
+	}
+
+	/**
+	 * Bootstrap: role + capabilities snapshot the client gates its UI on.
+	 * Exempt from the seat gate (per middleware) so a locked-out seat can
+	 * still learn its state — never blocks sign-in diagnosis.
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function bootstrap(): JSONResponse
+	{
+		$uid = $this->uid();
+		return new JSONResponse([
+			'role' => $this->access->roleOf($uid),
+			'license' => $this->license->state(),
+			'toggles' => $this->settings->allToggles(),
+			'capabilities' => [
+				'exams_offline' => false,
+				'leaderboards_offline' => false,
+				'confidence' => true,
+				'fsrs' => true,
+				'daily_challenge' => true,
+				'study_plans' => true,
+				'pack_max_questions' => $this->settings->getPackMaxQuestions(),
+			],
+		]);
+	}
+
+	/**
+	 * Practice pack: course + modules + due/new questions with learner-safe
+	 * payloads. Offline sync gated on the instance toggle.
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function pack(int $courseId): JSONResponse
+	{
+		if (!$this->settings->isOfflineSyncAllowed()) {
+			throw new LicenseException('offline_disabled', 'Offline sync disabled on this instance', 403);
+		}
+		$uid = $this->uid();
+		$course = $this->courses->requireVisible($uid, $courseId);
+		$limit = $this->settings->getPackMaxQuestions();
+		$outQuestions = [];
+		// Exam-module pools never leave the server (NN-05): collect their
+		// ref_pool_ids and exclude them from the pack.
+		$examPoolIds = [];
+		foreach ($this->modules->listFor($uid, $courseId) as $m) {
+			if ($m->getKind() === 'exam' && $m->getRefPoolId() !== null) {
+				$examPoolIds[(int)$m->getRefPoolId()] = true;
+			}
+		}
+		foreach ($this->questions->poolsForCourse($uid, $courseId) as $pool) {
+			if (isset($examPoolIds[(int)$pool->getId()])) {
+				continue;
+			}
+			foreach ($this->questions->listQuestions($uid, (int)$pool->getId()) as $q) {
+				if (count($outQuestions) >= $limit) {
+					break 2;
+				}
+				if ($q->getActive() !== 1) {
+					continue;
+				}
+				$payload = json_decode($q->getPayload(), true) ?: [];
+				// Offline scoring needs the answers embedded — the pack is
+				// private to the learner's device, so payloads stay full.
+				$outQuestions[] = [
+					'id' => $q->getId(),
+					'type' => $q->getType(),
+					'stem' => $q->getStem(),
+					'payload' => $payload,
+					'explanation' => $q->getExplanation(),
+				];
+			}
+		}
+		$due = [];
+		foreach ($this->cards->dueQueue($uid, $courseId, $limit) as $cs) {
+			$due[] = [
+				'question_id' => $cs->getQuestionId(),
+				'box' => $cs->getBox(),
+				'due_at' => $cs->getDueAt()->format('c'),
+				'engine' => $cs->getEngine(),
+				'stability' => $cs->getStability(),
+				'difficulty' => $cs->getDifficulty(),
+			];
+		}
+		$outModules = [];
+		$versionParts = [(string)$course->getId(), (string)$course->getUpdatedAt()?->format('U')];
+		foreach ($this->modules->listFor($uid, $courseId) as $m) {
+			$payload = json_decode((string)$m->getPayloadJson(), true) ?: [];
+			$versionParts[] = $m->getId() . ':' . $m->getPosition() . ':' . md5((string)$m->getPayloadJson());
+			$outModules[] = [
+				'id' => $m->getId(),
+				'kind' => $m->getKind(),
+				'title' => $m->getTitle(),
+				'position' => $m->getPosition(),
+				'required' => $m->getRequired() === 1,
+				'min_dwell_seconds' => $m->getMinDwellSeconds(),
+				'content_markdown' => $m->getKind() === 'content' ? (string)($payload['body_markdown'] ?? '') : null,
+				'payload' => $m->getKind() === 'exam' ? ['online_only' => true] : $payload,
+				'online_only' => $m->getKind() === 'exam',
+			];
+		}
+		foreach ($outQuestions as $q) {
+			$versionParts[] = 'q' . $q['id'] . ':' . md5(json_encode($q['payload']));
+		}
+		$packVersion = substr(hash('sha256', implode('|', $versionParts)), 0, 32);
+		return new JSONResponse([
+			'pack_version' => $packVersion,
+			'generated_at' => (new \DateTime())->format('c'),
+			'course' => [
+				'id' => $course->getId(),
+				'title' => $course->getTitle(),
+				'description' => $course->getDescription(),
+				'path_mode' => $course->getPathMode(),
+				'adaptive_practice' => $course->getAdaptivePractice() === 1,
+				'interleave' => $course->getInterleave() === 1,
+			],
+			'modules' => $outModules,
+			'questions' => $outQuestions,
+			'due' => $due,
+			'capabilities' => [
+				'exams_offline' => false,
+				'leaderboards_offline' => false,
+				'confidence' => true,
+				'fsrs' => true,
+				'daily_challenge' => true,
+				'study_plans' => true,
+			],
+		]);
+	}
+
+	/**
+	 * Offline review sync: client reports (question_id, correct, client_uuid)
+	 * events; server applies each to cardstate + ledger. client_uuid makes
+	 * every event idempotent — replays are no-ops (edge 38).
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function sync(): JSONResponse
+	{
+		$uid = $this->uid();
+		$events = $this->request->getParam('events', []);
+		if (!is_array($events) || count($events) > 500) {
+			throw new \OCA\LearnCheck\Exception\ValidationException(['events' => 'list of up to 500 events']);
+		}
+		usort($events, function ($a, $b) {
+			$ta = is_array($a) && !empty($a['occurred_at']) ? strtotime((string)$a['occurred_at']) : false;
+			$tb = is_array($b) && !empty($b['occurred_at']) ? strtotime((string)$b['occurred_at']) : false;
+			return ($ta === false ? PHP_INT_MAX : $ta) <=> ($tb === false ? PHP_INT_MAX : $tb);
+		});
+		$applied = 0;
+		$deduped = 0;
+		$skipped = 0;
+		$consumed = [];
+		foreach ($events as $ev) {
+			if (!is_array($ev)) {
+				$skipped++;
+				continue;
+			}
+			$qid = isset($ev['question_id']) ? (int)$ev['question_id'] : 0;
+			$uuid = (string)($ev['client_uuid'] ?? '');
+			$correct = !empty($ev['correct']);
+			$confidence = array_key_exists('confidence', $ev) ? (int)$ev['confidence'] : null;
+			if ($confidence !== null && ($confidence < 0 || $confidence > 2)) {
+				$skipped++;
+				continue;
+			}
+			$occurredAt = null;
+			if (!empty($ev['occurred_at'])) {
+				try {
+					$occurredAt = new \DateTimeImmutable((string)$ev['occurred_at']);
+					if ($occurredAt > (new \DateTimeImmutable())->modify('+10 minutes')) {
+						$skipped++;
+						continue;
+					}
+				} catch (\Throwable) {
+					$skipped++;
+					continue;
+				}
+			}
+			if ($qid < 1 || $uuid === '') {
+				$skipped++;
+				continue;
+			}
+			// Every well-formed event is consumed exactly once — applied,
+			// deduped, or permanently dead (course gone). The client drops
+			// consumed uuids from its outbox; nothing retries silently.
+			$consumed[] = $uuid;
+			try {
+				$this->questions->requireQuestion($uid, $qid);
+			} catch (\Throwable) {
+				$skipped++;
+				continue; // course no longer visible — event dies here, once
+			}
+			// Idempotency: the ledger's client_uuid unique index is the
+			// atomic claim ticket — a replayed event is a full no-op
+			// (cardstate included), even under concurrent syncs (edge 38).
+			if (!$this->gamification->recordReviewClaimed($uid, $qid, $correct, null, $uuid, array_filter(['confidence' => $confidence, 'occurred_at' => $occurredAt?->format('c')], fn ($v) => $v !== null))) {
+				$deduped++;
+				continue;
+			}
+			$this->cards->applyResult($uid, $qid, $correct, $occurredAt);
+			$applied++;
+		}
+		return new JSONResponse([
+			'applied' => $applied,
+			'deduped' => $deduped,
+			'skipped' => $skipped,
+			'consumed' => $consumed,
+		]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function stats(): JSONResponse
+	{
+		$uid = $this->uid();
+		return new JSONResponse([
+			'xp' => $this->gamification->xpFor($uid),
+			'streak' => $this->gamification->streak($uid),
+			'profile' => $this->gamification->profile($uid),
+			'obligations' => array_map(fn ($o) => [
+				'assignment_id' => $o->getAssignmentId(),
+				'status' => $o->getStatus(),
+				'window_due' => $o->getWindowDue()?->format('c'),
+			], $this->obligations->openFor($uid)),
+		]);
+	}
+
+	private function uid(): string
+	{
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			throw new CompanionUnauthorizedException();
+		}
+		return $user->getUID();
+	}
+}

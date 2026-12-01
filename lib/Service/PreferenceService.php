@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\LearnCheck\Service;
+
+use OCA\LearnCheck\Db\Pref;
+use OCA\LearnCheck\Db\PrefMapper;
+use OCA\LearnCheck\Exception\ValidationException;
+
+/**
+ * Per-learner preferences (§10.9f). Keys are allowlisted because these values
+ * steer security/privacy-relevant UX and scheduling behavior; unknown keys are
+ * rejected rather than silently persisted.
+ */
+class PreferenceService
+{
+	public const DEFAULTS = [
+		'editor_mode' => 'guided',
+		'srs_engine' => 'leitner',
+		'daily_goal' => '10',
+		'gamification_off' => '0',
+		'streaks_opt_out' => '0',
+		'xp_opt_out' => '0',
+		'leaderboard_opt_out' => '0',
+		'reminder_time' => '',
+		'accessibility_large_text' => '0',
+		'accessibility_reduced_motion' => '0',
+	];
+
+	public function __construct(private readonly PrefMapper $prefs)
+	{
+	}
+
+	/** @return array<string,string> */
+	public function all(string $uid): array
+	{
+		return array_merge(self::DEFAULTS, $this->prefs->valuesForUser($uid));
+	}
+
+	/** @param array<string,mixed> $values @return array<string,string> */
+	public function update(string $uid, array $values): array
+	{
+		foreach ($values as $key => $value) {
+			if (!array_key_exists((string)$key, self::DEFAULTS)) {
+				throw new ValidationException(['preferences' => 'unknown preference: ' . (string)$key]);
+			}
+			$value = $this->validate((string)$key, $value);
+			$row = $this->prefs->findForUserKey($uid, (string)$key) ?? new Pref();
+			$row->setUserId($uid);
+			$row->setKey((string)$key);
+			$row->setValue($value);
+			$row->setUpdatedAt(new \DateTime());
+			if ($row->getId() === null) {
+				$this->prefs->insert($row);
+			} else {
+				$this->prefs->update($row);
+			}
+		}
+		return $this->all($uid);
+	}
+
+	public function get(string $uid, string $key): string
+	{
+		if (!array_key_exists($key, self::DEFAULTS)) {
+			return '';
+		}
+		return $this->all($uid)[$key];
+	}
+
+	private function validate(string $key, mixed $value): string
+	{
+		$value = trim((string)$value);
+		return match ($key) {
+			'editor_mode' => in_array($value, ['guided', 'expert'], true) ? $value : throw new ValidationException(['editor_mode' => 'guided|expert']),
+			'srs_engine' => in_array($value, ['leitner', 'fsrs'], true) ? $value : throw new ValidationException(['srs_engine' => 'leitner|fsrs']),
+			'daily_goal' => (string)max(1, min(200, (int)$value)),
+			'gamification_off', 'streaks_opt_out', 'xp_opt_out', 'leaderboard_opt_out', 'accessibility_large_text', 'accessibility_reduced_motion' => in_array($value, ['1', 'true', 'yes', 'on'], true) ? '1' : '0',
+			'reminder_time' => $value === '' || preg_match('/^([01]\\d|2[0-3]):[0-5]\\d$/', $value) ? $value : throw new ValidationException(['reminder_time' => 'HH:MM or empty']),
+			default => throw new ValidationException(['preferences' => 'unknown preference']),
+		};
+	}
+}

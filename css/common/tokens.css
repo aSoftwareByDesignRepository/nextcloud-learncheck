@@ -1,0 +1,292 @@
+/* Auto-adapted from arbeitszeitcheck/css/common/tokens.css for the Check-family shell. Do not invent divergent layout rules here. */
+/*
+ * LearnCheck design tokens (--lrc-*).
+ * Colors derive from Nextcloud theme variables; no raw hex in feature CSS.
+ * Spacing/typography on :root; theme colors on body + themed app surfaces
+ * (NC sets --color-* on body [data-theme-*]).
+ */
+:root {
+	--lrc-space-1: 4px;
+	--lrc-space-2: 8px;
+	--lrc-space-3: 12px;
+	--lrc-space-4: 16px;
+	--lrc-space-5: 24px;
+	--lrc-space-6: 32px;
+	--lrc-space-7: 48px;
+	--lrc-space-8: 64px;
+
+	/* Legacy --space-* aliases used by ported AZC layout/dialog sheets */
+	--space-1: var(--lrc-space-1);
+	--space-2: var(--lrc-space-2);
+	--space-3: var(--lrc-space-3);
+	--space-4: var(--lrc-space-4);
+	--space-5: var(--lrc-space-5);
+	--space-6: var(--lrc-space-6);
+	--space-7: var(--lrc-space-7);
+	--space-8: var(--lrc-space-8);
+	--space-10: 80px;
+	--space-12: 96px;
+
+	/* Radii — design-system scale, bound to NC --border-radius-* when present */
+	--lrc-radius-sm: var(--border-radius, 6px);
+	--lrc-radius-md: var(--border-radius-element, var(--border-radius-large, 12px));
+	--lrc-radius-lg: var(--border-radius-large, 16px);
+	--lrc-radius-pill: var(--border-radius-pill, 999px);
+
+	/* Legacy --radius-* used by ported app-layout / dialogs sheets */
+	--radius-base: var(--lrc-radius-sm);
+	--radius-lg: var(--lrc-radius-md);
+	--radius-xl: var(--lrc-radius-lg);
+	--radius-2xl: var(--lrc-radius-lg);
+	--radius-full: var(--lrc-radius-pill);
+
+	/* Floor 0.875rem (14px) — no type below 14px on mobile (responsive directive) */
+	--lrc-fs-xs: 0.875rem;
+	--lrc-fs-sm: 0.875rem;
+	--lrc-fs-md: 1rem;
+	--lrc-fs-lg: 1.125rem;
+	--lrc-fs-xl: 1.5rem;
+	--lrc-fs-2xl: 1.875rem;
+
+	--lrc-line-tight: 1.2;
+	--lrc-line-base: 1.45;
+
+	--lrc-breakpoint-sm: 480px;
+	--lrc-breakpoint-md: 768px;
+	--lrc-breakpoint-lg: 1024px;
+
+	/* Inline SVG catalogue (IconCatalog / AzcCatalog) */
+	--lrc-icon-sm: 1rem;
+	--lrc-icon-md: 1.125rem;
+	--lrc-icon-lg: 1.375rem;
+	--lrc-icon-well: 2.25rem;
+	--lrc-icon-stroke: 2;
+
+	--lrc-tab-num: tabular-nums;
+	/* Touch targets (WCAG 2.5.5 / design-system) */
+	--lrc-touch: 44px;
+	--lrc-touch-lg: 48px;
+
+	/*
+	 * QR / barcode canvas must stay light for scannability in every theme.
+	 * This is the only intentional non-theme surface in LearnCheck feature CSS.
+	 */
+	--lrc-qr-canvas: #ffffff;
+}
+
+/*
+ * Theme-dependent tokens MUST resolve where Nextcloud sets --color-* (body /
+ * [data-theme-*]) and on themed app surfaces. Resolving color-mix only on
+ * :root can fall back to light surfaces while text inherits dark-theme ink.
+ */
+body,
+#content.app-learncheck,
+#app-content.lrc-app,
+.lrc-app,
+.lrc-dialog,
+.lrc-modal,
+.lrc-toast-region,
+.lrc-toasts,
+.lrc-license-modal {
+	/* Fixed overlays (panels, backdrops, mobile nav) sit below NC #header */
+	--lrc-overlay-top: var(--header-height, 50px);
+	--lrc-overlay-height: calc(100dvh - var(--header-height, 50px));
+
+	--lrc-bg-soft: color-mix(in srgb, var(--color-main-background) 96%, var(--color-main-text) 4%);
+	--lrc-bg-card: var(--color-main-background);
+	--lrc-bg-stripe: color-mix(in srgb, var(--color-main-background) 92%, var(--color-main-text) 8%);
+	--lrc-bg-hover: var(--color-background-hover);
+	--lrc-text: var(--color-main-text);
+	--lrc-muted: var(--color-text-maxcontrast);
+	/* Muted ink on tinted surfaces (callouts/badges): main-text keeps it
+	   readable where pure maxcontrast washes out on the tint fill. */
+	--lrc-muted-on-tint: color-mix(in srgb, var(--color-text-maxcontrast) 55%, var(--color-main-text));
+	/* Monospace for codes/refs (claim numbers, payment refs): NC ships no mono
+	   var, so pin a platform-native stack. */
+	--lrc-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', 'Liberation Mono', Menlo, Consolas, monospace;
+	--lrc-border: color-mix(in srgb, var(--color-main-text) 12%, transparent);
+	/* Boundaries of cards/controls/callouts/dialogs need >=3:1 vs the adjacent
+	   surface (WCAG 1.4.11): NC's --color-border-maxcontrast is theme-tuned for
+	   exactly that (dark + high-contrast themes included). The faint 24% mix
+	   measured ~1.3:1 — below the floor in every theme. */
+	--lrc-border-strong: var(--color-border-maxcontrast, color-mix(in srgb, var(--color-main-text) 24%, transparent));
+	/* Interactive controls need >=3:1 (WCAG 1.4.11): maxcontrast is NC's own
+	   input border; --color-border / --lrc-border stay surface-only. */
+	--lrc-form-border: var(--color-border-maxcontrast, var(--lrc-border-strong));
+	/* Filled controls (secondary/ghost/summary buttons): the border sits on a
+	   mid-gray fill, so it must read against BOTH fill and page — maxcontrast
+	   lands ~2.9:1 on the 18%-ink secondary fill. Ink-tuned maxcontrast text
+	   token clears 3:1 against both in every theme. */
+	--lrc-control-border: var(--color-text-maxcontrast, var(--color-border-maxcontrast, var(--lrc-border-strong)));
+
+	/* Primary / focus — track NC accent for custom branding */
+	--lrc-primary: var(--color-primary-element);
+	--lrc-primary-text: var(--color-primary-element-text);
+	/* Accent used as text/icon ink on surfaces: pure --color-primary-element
+	   drops below WCAG AA 4.5:1 on dark themes (~4.3:1); the dark override
+	   below blends it toward main-text. Fills keep --lrc-primary. */
+	--lrc-accent-ink: var(--color-primary-element);
+	--lrc-focus: 3px solid var(--color-primary-element);
+	--lrc-focus-offset: 2px;
+
+	/* Mix with main background — not transparent — so callouts stay visible on all NC themes */
+	--lrc-tint-success: color-mix(in srgb, var(--color-success-text, var(--color-success)) 18%, var(--color-main-background));
+	--lrc-tint-warning: color-mix(in srgb, var(--color-warning-text, var(--color-warning)) 22%, var(--color-main-background));
+	--lrc-tint-danger: color-mix(in srgb, var(--color-error-text, var(--color-error)) 18%, var(--color-main-background));
+	/* Alias used by badges/callouts/toasts — mix into main-bg (never transparent) so dark themes stay visible */
+	--lrc-tint-critical: var(--lrc-tint-danger);
+	--lrc-tint-info: color-mix(in srgb, var(--color-primary-element) 16%, var(--color-main-background));
+
+	/*
+	 * Solid danger CTA fill (design-system §3.3 / WCAG 1.4.3).
+	 * NC 30+ maps --color-error to a pale tint — never put on-fill text on that.
+	 */
+	--lrc-danger-fill: var(--color-element-error, var(--color-error));
+	--lrc-danger-on-fill: var(--color-primary-element-text, var(--color-primary-text));
+	--lrc-danger-ink: var(--color-error-text, var(--color-error));
+
+	/*
+	 * Notification icon wells — pale tint + semantic stroke (see .lrc-page-header__icon).
+	 * NC *-text tokens are tuned per theme for contrast on main-background.
+	 */
+	--lrc-notif-fg-info: var(--color-primary-element);
+	--lrc-notif-fg-warning: var(--color-warning-text, var(--color-warning));
+	--lrc-notif-fg-success: var(--color-success-text, var(--color-success));
+	--lrc-notif-fg-danger: var(--color-error-text, var(--color-error));
+
+	--lrc-shadow-sm: 0 1px 2px color-mix(in srgb, var(--color-main-text) 8%, transparent);
+	--lrc-shadow-md: 0 8px 24px color-mix(in srgb, var(--color-main-text) 12%, transparent);
+	--lrc-shadow-lg: 0 1rem 3rem color-mix(in srgb, var(--color-main-text) 28%, transparent);
+
+	/* Overlay scrims — theme ink, never hardcoded #000 */
+	--lrc-scrim: color-mix(in srgb, var(--color-main-text) 45%, transparent);
+	--lrc-scrim-strong: color-mix(in srgb, var(--color-main-text) 55%, transparent);
+
+	/*
+	 * Legacy --learncheck-* aliases (shell dialogs / app-layout ported from AZC).
+	 * Feature CSS should prefer --lrc-*; every alias maps to NC/--lrc-* so
+	 * undefined custom properties never blank out surfaces in any theme.
+	 */
+	--learncheck-color-modal-background: var(--lrc-bg-card);
+	--learncheck-color-modal-border: var(--lrc-border);
+	--learncheck-color-modal-footer-background: var(--lrc-bg-soft);
+	--learncheck-color-background: var(--color-main-background);
+	--learncheck-color-background-elevated: var(--lrc-bg-card);
+	--learncheck-color-background-secondary: var(--lrc-bg-soft);
+	--learncheck-color-background-tertiary: var(--lrc-bg-soft);
+	--learncheck-color-text: var(--lrc-text);
+	--learncheck-color-text-muted: var(--lrc-muted);
+	--learncheck-color-text-maxcontrast: var(--lrc-muted);
+	--learncheck-color-text-secondary: var(--lrc-muted);
+	--learncheck-color-text-tertiary: var(--lrc-muted);
+	--learncheck-color-primary: var(--color-primary-element);
+	--learncheck-color-primary-element: var(--color-primary-element);
+	--learncheck-color-primary-light: color-mix(in srgb, var(--color-primary-element) 28%, transparent);
+	--learncheck-color-border: var(--lrc-border);
+	--learncheck-color-border-focus: var(--color-primary-element);
+	--learncheck-color-border-warning: var(--color-warning-text, var(--color-warning));
+	--learncheck-color-error: var(--lrc-danger-ink);
+	--learncheck-color-error-light: color-mix(in srgb, var(--lrc-danger-ink) 28%, transparent);
+	--learncheck-color-success-light: color-mix(in srgb, var(--color-success-text, var(--color-success)) 28%, transparent);
+	--learncheck-color-warning-light: color-mix(in srgb, var(--color-warning-text, var(--color-warning)) 28%, transparent);
+	--learncheck-color-form-required: var(--lrc-danger-ink);
+	--learncheck-color-form-label: var(--lrc-text);
+	--learncheck-color-form-background: var(--color-main-background);
+	--learncheck-color-form-border: var(--color-border-maxcontrast, var(--lrc-border-strong));
+	--learncheck-color-form-border-focus: var(--color-primary-element);
+	--learncheck-color-form-border-error: var(--lrc-danger-ink);
+	--learncheck-color-form-border-success: var(--color-success-text, var(--color-success));
+	--learncheck-color-table-border: var(--lrc-border);
+	--learncheck-color-table-header-background: var(--color-background-dark, var(--lrc-bg-stripe));
+	--learncheck-font-family-sans: var(--font-face, inherit);
+	--learncheck-font-size-sm: var(--lrc-fs-sm);
+	--learncheck-font-size-base: var(--lrc-fs-md);
+	--learncheck-font-size-lg: var(--lrc-fs-lg);
+	--learncheck-font-size-xl: var(--lrc-fs-xl);
+	--learncheck-font-size-3xl: var(--lrc-fs-2xl);
+	--learncheck-font-weight-medium: 500;
+	--learncheck-font-weight-semibold: 600;
+	--learncheck-font-weight-bold: 700;
+	--learncheck-letter-spacing-tight: -0.02em;
+	--learncheck-line-height-tight: var(--lrc-line-tight);
+	--learncheck-line-height-normal: var(--lrc-line-base);
+	--learncheck-line-height-relaxed: 1.6;
+}
+
+/* Bright accent fills on dark themes fail AA with white ink — darken fill + use main-text. */
+body[data-theme-dark],
+body[data-theme-dark-highcontrast],
+body[data-theme-dark] #content.app-learncheck,
+body[data-theme-dark-highcontrast] #content.app-learncheck {
+	--lrc-danger-fill: color-mix(
+		in srgb,
+		var(--color-element-error, var(--color-error)) 40%,
+		var(--color-main-background)
+	);
+	--lrc-danger-on-fill: var(--color-main-text);
+	--lrc-accent-ink: color-mix(in srgb, var(--color-primary-element) 70%, var(--color-main-text));
+}
+
+/* NC high-contrast themes: stronger borders / shadows for 3:1 UI chrome */
+body[data-theme-light-highcontrast],
+body[data-theme-dark-highcontrast],
+body[data-theme-light-highcontrast] #content.app-learncheck,
+body[data-theme-dark-highcontrast] #content.app-learncheck {
+	--lrc-border: color-mix(in srgb, var(--color-main-text) 32%, transparent);
+	/* HC themes push --color-border-maxcontrast to near-ink — keep it first so
+	   boundary chrome stays >=3:1 against HC surfaces. */
+	--lrc-border-strong: var(--color-border-maxcontrast, color-mix(in srgb, var(--color-main-text) 48%, transparent));
+	--lrc-shadow-sm: 0 0 0 1px var(--lrc-border-strong);
+	--lrc-shadow-md: 0 0 0 2px var(--lrc-border-strong);
+	--learncheck-color-border: var(--lrc-border);
+	--learncheck-color-modal-border: var(--lrc-border);
+}
+
+@media (prefers-contrast: more) {
+	:root {
+		--lrc-icon-stroke: 2.25;
+	}
+
+	body,
+	#content.app-learncheck,
+	#app-content.lrc-app,
+	.lrc-app,
+	.lrc-dialog,
+	.lrc-modal,
+	.lrc-toast-region,
+	.lrc-toasts,
+	.lrc-license-modal {
+		--lrc-border: color-mix(in srgb, var(--color-main-text) 28%, transparent);
+		--lrc-border-strong: var(--color-border-maxcontrast, color-mix(in srgb, var(--color-main-text) 40%, transparent));
+		--lrc-shadow-sm: 0 0 0 1px var(--lrc-border-strong);
+		--lrc-shadow-md: 0 0 0 1px var(--lrc-border-strong);
+	}
+}
+
+/* Alias for dead-name ref (literal fallback masked it). */
+body {
+	--lrc-bg: var(--lrc-bg-card);
+}
+
+/*
+ * Native checkboxes, radios, and other UA widgets inherit color-scheme.
+ * Without this they follow the operating system, so a light Nextcloud on a
+ * dark Mac paints dark boxes. Explicit light/dark themes win; "system default"
+ * is left alone so it can still follow the OS.
+ * (NC also emits a color-scheme meta for forced themes — this is the
+ * belt-and-suspenders CSS pin for themes/contexts where it does not reach.)
+ */
+body[data-theme-light],
+body[data-theme-light-highcontrast],
+body.theme--light,
+body.theme--light-highcontrast {
+	color-scheme: light;
+}
+
+body[data-theme-dark],
+body[data-theme-dark-highcontrast],
+body.theme--dark,
+body.theme--dark-highcontrast,
+html[data-theme="dark"] {
+	color-scheme: dark;
+}

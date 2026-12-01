@@ -1,0 +1,249 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\LearnCheck\Controller;
+
+use OCA\LearnCheck\Service\AccessControlService;
+use OCA\LearnCheck\Service\AttemptService;
+use OCA\LearnCheck\Service\CardStateService;
+use OCA\LearnCheck\Service\CompletionService;
+use OCA\LearnCheck\Service\GamificationService;
+use OCA\LearnCheck\Service\ModuleService;
+use OCA\LearnCheck\Service\CourseService;
+use OCA\LearnCheck\Service\ObligationService;
+use OCA\LearnCheck\Service\QuestionService;
+use OCA\LearnCheck\Service\ScoringService;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\JSONResponse;
+use OCP\IRequest;
+use OCP\IUserSession;
+
+/**
+ * Learner surface: attempts, card queue, readiness, completion, ack.
+ */
+class LearnApiController extends ApiController
+{
+	public function __construct(
+		IRequest $request,
+		IUserSession $userSession,
+		AccessControlService $access,
+		private readonly AttemptService $attempts,
+		private readonly CardStateService $cards,
+		private readonly CompletionService $completions,
+		private readonly GamificationService $gamification,
+		private readonly ModuleService $modules,
+		private readonly CourseService $courses,
+		private readonly ObligationService $obligations,
+		private readonly QuestionService $questions,
+		private readonly ScoringService $scoring,
+	) {
+		parent::__construct($request, $userSession, $access);
+	}
+
+	#[NoAdminRequired]
+	public function startAttempt(int $moduleId): JSONResponse
+	{
+		$a = $this->attempts->start($this->uid(), $moduleId, $this->strParam('request_id'));
+		return $this->json(['attempt' => $this->attemptOut($a)], 201);
+	}
+
+	#[NoAdminRequired]
+	public function getAttempt(int $attemptId): JSONResponse
+	{
+		$a = $this->attempts->requireVisibleAttempt($this->uid(), $attemptId);
+		return $this->json(['attempt' => $this->attemptOut($a, true)]);
+	}
+
+	#[NoAdminRequired]
+	public function respond(int $attemptId): JSONResponse
+	{
+		$confidence = $this->intParam('confidence');
+		if ($confidence !== null && ($confidence < 0 || $confidence > 2)) {
+			throw new \OCA\LearnCheck\Exception\ValidationException(['confidence' => '0..2 (low, medium, high)']);
+		}
+		$elapsedMs = $this->intParam('elapsed_ms');
+		if ($elapsedMs !== null && ($elapsedMs < 0 || $elapsedMs > 3600000)) {
+			throw new \OCA\LearnCheck\Exception\ValidationException(['elapsed_ms' => '0..3600000']);
+		}
+		$questionId = $this->intParam('question_id') ?? 0;
+		$r = $this->attempts->respond(
+			$this->uid(), $attemptId,
+			$questionId,
+			$this->request->getParam('answer'),
+			($uuid = (string)$this->request->getParam('client_uuid', '')) !== '' ? $uuid : null,
+			$confidence,
+			$elapsedMs
+		);
+		$attempt = $this->attempts->requireVisibleAttempt($this->uid(), $attemptId);
+		$question = $this->questions->requireQuestion($this->uid(), $questionId);
+		$pool = $this->questions->requirePool($this->uid(), (int)$question->getPoolId());
+		$immediate = $attempt->getQuizKind() === 'practice' && $pool->getFeedback() === 'immediate';
+		$out = [
+			'correct' => $immediate && $r->getCorrect() !== null ? $r->getCorrect() === 1 : null,
+			'needs_review' => $r->getNeedsReview() === 1,
+			'feedback_deferred' => !$immediate,
+		];
+		if ($immediate) {
+			$out['explanation'] = $question->getExplanation();
+			$payload = json_decode($question->getPayload(), true) ?: [];
+			$out['mnemonic'] = $payload['mnemonic'] ?? null;
+		}
+		return $this->json($out);
+	}
+
+	#[NoAdminRequired]
+	public function submit(int $attemptId): JSONResponse
+	{
+		$a = $this->attempts->submit($this->uid(), $attemptId);
+		$course = $a->getModuleId() !== null ? $this->courses->get($this->moduleCourseId((int)$a->getModuleId()) ?? 0) : null;
+		$this->gamification->awardAttempt($a, $course);
+		if ($course !== null) {
+			$completion = $this->completions->evaluate($this->uid(), (int)$course->getId());
+			$this->obligations->onCourseCompleted($this->uid(), (int)$course->getId(), $completion?->getId());
+		}
+		return $this->json(['attempt' => $this->attemptOut($a)]);
+	}
+
+	#[NoAdminRequired]
+	public function cardQueue(int $courseId): JSONResponse
+	{
+		$this->courses->requireVisible($this->uid(), $courseId);
+		$queue = [];
+		foreach ($this->cards->dueQueue($this->uid(), $courseId) as $cs) {
+			try {
+				$q = $this->questions->requireQuestion($this->uid(), (int)$cs->getQuestionId());
+			} catch (\Throwable) {
+				continue; // course no longer visible — drop from queue
+			}
+			if ($q->getActive() !== 1) {
+				continue;
+			}
+			$queue[] = [
+				'question_id' => $q->getId(),
+				'type' => $q->getType(),
+				'stem' => $q->getStem(),
+				'payload' => $this->scoring->learnerPayload($q->getType(), json_decode($q->getPayload(), true) ?: [], 'card:' . $this->uid() . ':' . $q->getId()),
+				'box' => $cs->getBox(),
+				'due_at' => $cs->getDueAt()->format('c'),
+			];
+		}
+		return $this->json(['queue' => $queue, 'count' => count($queue)]);
+	}
+
+	#[NoAdminRequired]
+	public function reviewCard(int $questionId): JSONResponse
+	{
+		// Flashcard/self-review path — the learner reports the outcome; the
+		// scheduler advances the card. Honest self-reporting is the Leitner
+		// contract for practice sessions.
+		$correct = $this->boolParam('correct');
+		$uuid = (string)$this->request->getParam('client_uuid', '');
+		if ($uuid !== '' && !preg_match('/^[A-Za-z0-9_-]{8,64}$/', $uuid)) {
+			throw new \OCA\LearnCheck\Exception\DomainException('bad_client_uuid', 'client_uuid must be 8-64 chars', 422);
+		}
+		$q = $this->questions->requireQuestion($this->uid(), $questionId);
+		$pool = $this->questions->requirePool($this->uid(), (int)$q->getPoolId());
+		// client_uuid dedupes the WHOLE operation via the ledger's unique
+		// index — claimed atomically before side effects, so a concurrent
+		// retry can never move the card twice or re-award XP (edge 14).
+		if ($uuid !== '') {
+			if (!$this->gamification->recordReviewClaimed($this->uid(), $questionId, $correct, (int)$pool->getCourseId(), $uuid)) {
+				$cs = $this->cards->findForUserQuestion($this->uid(), $questionId);
+				return $this->json([
+					'box' => $cs?->getBox(),
+					'due_at' => $cs?->getDueAt()?->format('c'),
+					'deduplicated' => true,
+				]);
+			}
+		} else {
+			$this->gamification->recordReview($this->uid(), $questionId, $correct, (int)$pool->getCourseId(), null);
+		}
+		$cs = $this->cards->applyResult($this->uid(), $questionId, $correct);
+		return $this->json(['box' => $cs->getBox(), 'due_at' => $cs->getDueAt()->format('c')]);
+	}
+
+	#[NoAdminRequired]
+	public function readiness(int $courseId): JSONResponse
+	{
+		$this->courses->requireVisible($this->uid(), $courseId);
+		return $this->json(['readiness' => $this->cards->readiness($this->uid(), $courseId)]);
+	}
+
+	#[NoAdminRequired]
+	public function acknowledge(int $moduleId): JSONResponse
+	{
+		$p = $this->completions->acknowledge($this->uid(), $moduleId);
+		$module = $this->modules->requireModule($this->uid(), $moduleId);
+		$this->completions->evaluate($this->uid(), (int)$module->getCourseId());
+		return $this->json(['status' => $p->getStatus()]);
+	}
+
+	#[NoAdminRequired]
+	public function completion(int $courseId): JSONResponse
+	{
+		$this->courses->requireVisible($this->uid(), $courseId);
+		$c = $this->completions->evaluate($this->uid(), $courseId);
+		if ($c !== null) {
+			$this->obligations->onCourseCompleted($this->uid(), $courseId, (int)$c->getId());
+		}
+		return $this->json([
+			'completed' => $c !== null,
+			'cert_id' => $c?->getCertId(),
+			'issued_at' => $c?->getIssuedAt()?->format('c'),
+			'valid_until' => $c?->getValidUntil()?->format('c'),
+		]);
+	}
+
+	#[NoAdminRequired]
+	public function myStats(): JSONResponse
+	{
+		$uid = $this->uid();
+		return $this->json([
+			'xp' => $this->gamification->xpFor($uid),
+			'streak' => $this->gamification->streak($uid),
+			'ledger' => array_map(fn ($e) => [
+				'kind' => $e->getKind(),
+				'points' => $e->getPoints(),
+				'at' => $e->getCreatedAt()->format('c'),
+			], $this->gamification->history($uid, 30)),
+			'obligations' => array_map(fn ($o) => [
+				'assignment_id' => $o->getAssignmentId(),
+				'status' => $o->getStatus(),
+				'window_due' => $o->getWindowDue()?->format('c'),
+			], $this->obligations->openFor($uid)),
+		]);
+	}
+
+	private function attemptOut($a, bool $withQuestions = false): array
+	{
+		$out = [
+			'id' => $a->getId(),
+			'kind' => $a->getQuizKind(),
+			'module_id' => $a->getModuleId(),
+			'pool_id' => $a->getPoolId(),
+			'state' => $a->getState(),
+			'score_percent' => $a->getScore(),
+			'passed' => $a->getPassed() === null ? null : $a->getPassed() === 1,
+			'submitted' => $a->getSubmittedAt() !== null,
+			'deadline_at' => $a->getExpiresAt()?->format('c'),
+		];
+		if ($withQuestions) {
+			$out['questions'] = $a->getSubmittedAt() === null
+				? $this->attempts->snapshots($a)
+				: $this->attempts->reviewSnapshots($a);
+			$out['review_mode'] = $a->getSubmittedAt() !== null;
+		}
+		return $out;
+	}
+
+	private function moduleCourseId(int $moduleId): ?int
+	{
+		try {
+			return (int)$this->modules->requireModule($this->uid(), $moduleId)->getCourseId();
+		} catch (\Throwable) {
+			return null;
+		}
+	}
+
+}

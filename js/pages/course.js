@@ -1,0 +1,219 @@
+(function () {
+	'use strict';
+	if (!window.LRC) return;
+	var el = LRC.el, t = LRC.t;
+	var root = document.querySelector('.lrc-course');
+	if (!root) return;
+	var courseId = root.dataset.courseId;
+
+	function moduleBadge(m) {
+		var map = {
+			done: ['success', t('Done')],
+			in_progress: ['warn', t('In progress')],
+			not_started: ['neutral', t('Not started')]
+		};
+		var status = m.progress && m.progress.status ? m.progress.status : 'not_started';
+		var b = map[status] || map.not_started;
+		return el('span', { class: 'lrc-badge lrc-badge--' + b[0] }, [
+			el('span', { class: 'lrc-badge__dot', 'aria-hidden': 'true' }),
+			document.createTextNode(b[1])
+		]);
+	}
+
+	function kindLabel(kind) {
+		var map = { content: t('Lesson'), quiz: t('Quiz'), exam: t('Exam'), ack: t('Acknowledgement') };
+		return map[kind] || kind;
+	}
+
+	function blockingModule(m, modules, course) {
+		if (!course || course.path_mode !== 'sequential') return null;
+		var blockers = modules.filter(function (candidate) {
+			return candidate.required
+				&& Number(candidate.position) < Number(m.position)
+				&& (!candidate.progress || candidate.progress.status !== 'done');
+		}).sort(function (a, b) { return Number(a.position) - Number(b.position); });
+		return blockers.length ? blockers[0] : null;
+	}
+
+	function lockExplanation(m, modules, course) {
+		var blocker = blockingModule(m, modules, course);
+		if (blocker) return t('Locked — finish “%s” first.', [blocker.title]);
+		return t('Locked — finish the earlier required modules first.');
+	}
+
+	function titleBlock(m) {
+		var children = [el('span', { text: m.title })];
+		if (m.kind === 'ack' && m.payload && m.payload.statement) {
+			children.push(el('p', { class: 'lrc-hint', text: m.payload.statement }));
+		}
+		return el('div', { class: 'lrc-module__title' }, children);
+	}
+
+	function actionFor(m, modules, course) {
+		if (!m.unlocked) {
+			var reason = lockExplanation(m, modules, course);
+			return el('span', { class: 'lrc-badge lrc-badge--neutral', title: reason }, [
+				el('span', { class: 'lrc-badge__dot', 'aria-hidden': 'true' }),
+				document.createTextNode(t('Locked'))
+			]);
+		}
+		if (m.kind === 'content') {
+			return el('button', {
+				class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('Open'),
+				'data-open': m.id, 'aria-label': t('Open lesson') + ': ' + m.title,
+				'aria-expanded': 'false'
+			});
+		}
+		if (m.kind === 'ack') {
+			return el('button', {
+				class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('I acknowledge'),
+				'data-ack': m.id, 'aria-label': t('Acknowledge') + ': ' + m.title
+			});
+		}
+		return el('button', {
+			class: 'lrc-btn lrc-btn--primary', type: 'button',
+			text: m.kind === 'exam' ? t('Start exam') : t('Start quiz'),
+			'data-start': m.id,
+			'aria-label': (m.kind === 'exam' ? t('Start exam') : t('Start quiz')) + ': ' + m.title
+		});
+	}
+
+	function load() {
+		var errorBox = document.getElementById('lrc-course-error');
+		if (errorBox) errorBox.hidden = true;
+		Promise.all([
+			LRC.api('/courses/' + courseId),
+			LRC.api('/courses/' + courseId + '/modules'),
+			LRC.api('/courses/' + courseId + '/readiness')
+		]).then(function (res) {
+			var course = res[0].course || {}, modules = res[1].modules || [], readiness = res[2].readiness || {};
+			var summary = document.getElementById('lrc-course-summary');
+			summary.textContent = '';
+			if (course.description) summary.appendChild(el('p', { text: course.description }));
+			var list = document.getElementById('lrc-module-list');
+			list.textContent = '';
+			if (!modules.length) {
+				list.appendChild(el('li', { class: 'lrc-empty-state' }, [
+					el('h2', { class: 'lrc-empty-state__title', text: t('No modules yet') }),
+					el('p', { class: 'lrc-empty-state__text', text: t('This course does not have learning modules yet.') })
+				]));
+			}
+			modules.forEach(function (m) {
+				var children = [
+					el('span', { class: 'lrc-module__kind', text: kindLabel(m.kind) }),
+					titleBlock(m),
+					moduleBadge(m)
+				];
+				if (!m.unlocked) {
+					children.push(el('span', { class: 'lrc-hint', text: lockExplanation(m, modules, course) }));
+				}
+				children.push(actionFor(m, modules, course));
+				list.appendChild(el('li', { class: 'lrc-module' + (m.unlocked ? '' : ' lrc-module--locked') }, children));
+			});
+			var r = document.getElementById('lrc-course-readiness');
+			r.hidden = false;
+			var seenText = ' (' + (readiness.seen || 0) + '/' + (readiness.total || 0) + ' ' + t('questions seen') + ')';
+			r.textContent = readiness.score === null || readiness.score === undefined
+				? t('Readiness: not enough data yet') + seenText
+				: t('Readiness') + ': ' + readiness.score + '%' + seenText;
+			wireActions(list);
+		}).catch(function (e) {
+			var box = document.getElementById('lrc-course-error');
+			if (box) {
+				box.hidden = false;
+				var msg = box.querySelector('.lrc-empty-state__text');
+				if (msg) msg.textContent = (e && e.message) ? e.message : t('The course could not be loaded.');
+			}
+			LRC.handleError(e);
+		});
+	}
+
+	function wireActions(list) {
+		if (list.dataset.wired === '1') return;
+		list.dataset.wired = '1';
+		list.addEventListener('click', function (e) {
+			var btn = e.target.closest('[data-start],[data-ack],[data-open]');
+			if (!btn) return;
+			if (btn.dataset.open) {
+				openLesson(btn, btn.dataset.open);
+			} else if (btn.dataset.ack) {
+				btn.disabled = true;
+				LRC.api('/modules/' + btn.dataset.ack + '/ack', { method: 'POST', json: {} })
+					.then(function () { location.reload(); })
+					.catch(function (err) { btn.disabled = false; LRC.handleError(err); });
+			} else if (btn.dataset.start) {
+				btn.disabled = true;
+				LRC.api('/modules/' + btn.dataset.start + '/attempts', { method: 'POST', json: { request_id: 'web-' + Date.now() + '-' + btn.dataset.start } })
+					.then(function (r2) { location.href = LRC.appBase() + '/session/' + r2.attempt.id; })
+					.catch(function (err) { btn.disabled = false; LRC.handleError(err); });
+			}
+		});
+	}
+
+	function openLesson(btn, moduleId) {
+		var item = btn.closest('.lrc-module');
+		var existing = item.querySelector('.lrc-lesson');
+		if (existing) {
+			existing.hidden = !existing.hidden;
+			btn.textContent = existing.hidden ? t('Open') : t('Close');
+			btn.setAttribute('aria-expanded', existing.hidden ? 'false' : 'true');
+			return;
+		}
+		btn.disabled = true;
+		btn.textContent = t('Loading…');
+		LRC.api('/modules/' + moduleId + '/body').then(function (r) {
+			var bodyId = 'lrc-lesson-' + moduleId;
+			var body = el('div', { class: 'lrc-lesson', role: 'region', 'aria-label': t('Lesson content'), id: bodyId });
+			// Server-side MarkdownRenderer emits sanitized HTML; never use raw author markdown here.
+			body.appendChild(el('div', { class: 'lrc-lesson__content', html: r.html }));
+			var confirm = el('button', { class: 'lrc-btn lrc-btn--primary lrc-lesson__confirm', type: 'button', text: t('I have read this lesson') });
+			confirm.hidden = (r.min_dwell_seconds || 0) > 0;
+			confirm.addEventListener('click', function () {
+				confirm.disabled = true;
+				LRC.api('/modules/' + moduleId + '/ack', { method: 'POST', json: {} })
+					.then(function () { location.reload(); })
+					.catch(function (e) { confirm.disabled = false; LRC.handleError(e); });
+			});
+			body.appendChild(el('div', { class: 'lrc-lesson__actions' }, [confirm]));
+			if ((r.min_dwell_seconds || 0) > 0) {
+				body.appendChild(el('p', { class: 'lrc-hint', text: t('The confirmation button appears after the required reading time.') }));
+			}
+			item.appendChild(body);
+			btn.disabled = false;
+			btn.textContent = t('Close');
+			btn.setAttribute('aria-expanded', 'true');
+			btn.setAttribute('aria-controls', bodyId);
+			startDwellHeartbeats(moduleId, body, confirm, r.min_dwell_seconds || 0);
+		}).catch(function (e) {
+			btn.disabled = false;
+			btn.textContent = t('Open');
+			btn.setAttribute('aria-expanded', 'false');
+			LRC.handleError(e);
+		});
+	}
+
+	function startDwellHeartbeats(moduleId, body, confirm, minSeconds) {
+		var open = true;
+		var sentDone = false;
+		function beat() {
+			if (!open || body.hidden || document.hidden) return;
+			LRC.api('/modules/' + moduleId + '/dwell', { method: 'POST', json: { seconds: 5 } })
+				.then(function (r) {
+					if (!sentDone && r.progress && (r.progress.dwell_seconds || 0) >= minSeconds) {
+						sentDone = true;
+						open = false;
+						confirm.hidden = false;
+						confirm.focus();
+					}
+				}).catch(function () {});
+		}
+		var iv = setInterval(function () {
+			if (!open) { clearInterval(iv); return; }
+			beat();
+		}, 5000);
+	}
+
+	var retry = document.getElementById('lrc-course-retry');
+	if (retry) retry.addEventListener('click', load);
+	load();
+})();

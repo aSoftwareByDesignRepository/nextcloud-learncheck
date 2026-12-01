@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "appId": "learncheck",
+  "companionDir": "mobile/learncheck",
+  "contracts": [
+    {
+      "id": "assignment-targets",
+      "param": "targets",
+      "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects; empty/misspelled keys are a 422 — the server never defaults to all-users.",
+      "errorCodes": [
+        "validation_failed"
+      ],
+      "server": [
+        {
+          "file": "lib/Service/AssignmentService.php",
+          "needles": [
+            "'targets'",
+            "target_type",
+            "target_id"
+          ]
+        }
+      ],
+      "web": [
+        {
+          "file": "js/pages/assignments.js",
+          "needles": [
+            "targets",
+            "target_type",
+            "target_id"
+          ]
+        }
+      ],
+      "mobile": null,
+      "mobileReason": "companion is learner-only; assignments are created by org roles in the web UI"
+    },
+    {
+      "id": "attempt-request-id",
+      "param": "request_id",
+      "description": "POST /modules/{id}/attempts takes request_id as the idempotency key; replay returns the same attempt.",
+      "errorCodes": [],
+      "server": [
+        {
+          "file": "lib/Service/AttemptService.php",
+          "needles": [
+            "request_id",
+            "requestId"
+          ]
+        }
+      ],
+      "web": [
+        {
+          "file": "js/pages/course.js",
+          "needles": [
+            "request_id"
+          ]
+        }
+      ],
+      "mobile": [
+        {
+          "file": "src/screens/ExamScreen.tsx",
+          "needles": [
+            "newRequestId()",
+            "client.startAttempt(moduleId"
+          ]
+        },
+        {
+          "file": "src/api/client.ts",
+          "needles": [
+            "request_id"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "public-answer-client-uuid",
+      "param": "client_uuid",
+      "description": "POST /s/{token}/answer requires client_uuid (8-64 chars) — dedupe key for anonymous responses.",
+      "errorCodes": [
+        "bad_client_uuid"
+      ],
+      "server": [
+        {
+          "file": "lib/Controller/PublicShareController.php",
+          "needles": [
+            "client_uuid",
+            "bad_client_uuid"
+          ]
+        }
+      ],
+      "web": [
+        {
+          "file": "js/pages/public-share.js",
+          "needles": [
+            "client_uuid"
+          ]
+        }
+      ],
+      "mobile": null,
+      "mobileReason": "public shares are anonymous web links; companion requires an authenticated session"
+    },
+    {
+      "id": "card-review-client-uuid",
+      "param": "client_uuid",
+      "description": "POST /questions/{id}/review accepts client_uuid for dedupe + streak-safe retries.",
+      "errorCodes": [],
+      "server": [
+        {
+          "file": "lib/Controller/LearnApiController.php",
+          "needles": [
+            "client_uuid"
+          ]
+        }
+      ],
+      "web": [
+        {
+          "file": "js/pages/flashcards.js",
+          "needles": [
+            "client_uuid"
+          ]
+        }
+      ],
+      "mobile": [
+        {
+          "file": "src/api/client.ts",
+          "needles": [
+            "client_uuid"
+          ]
+        },
+        {
+          "file": "src/screens/SessionScreen.tsx",
+          "needles": [
+            "client_uuid: newClientUuid()"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ai-master-acknowledgement",
+      "param": "ai_acknowledge",
+      "description": "POST /api/v1/settings/toggles with ai_master_enabled=1 requires ai_acknowledge=1 while no ack is recorded — the settings AI section renders the notice checkbox under the same condition (!ai_ack_recorded).",
+      "errorCodes": [
+        "validation_failed"
+      ],
+      "server": [
+        {
+          "file": "lib/Service/SettingsService.php",
+          "needles": [
+            "ai_acknowledge",
+            "recordAiAck",
+            "isAiAckRecorded"
+          ]
+        }
+      ],
+      "web": [
+        {
+          "file": "js/pages/settings.js",
+          "needles": [
+            "ai_acknowledge",
+            "ai_ack_recorded"
+          ]
+        }
+      ],
+      "mobile": null,
+      "mobileReason": "NN-11: companion has zero AI surface (contract test enforces no /ai/ routes)"
+    },
+    {
+      "id": "ai-draft-source",
+      "param": "source_kind",
+      "description": "POST /api/v1/ai/draft resolves source via source_kind: text (source_text), file (file_path), tck_kb (kb_article_id). Allowlist-built input — learner-PII fields are structurally dropped.",
+      "errorCodes": [
+        "validation_failed",
+        "ai_role_required",
+        "ai_disabled",
+        "ai_provider_unavailable",
+        "license_required"
+      ],
+      "server": [
+        {
+          "file": "lib/Service/AiAssistService.php",
+          "needles": [
+            "source_kind",
+            "source_text",
+            "file_path",
+            "kb_article_id",
+            "tck_kb"
+          ]
+        }
+      ],
+      "web": [
+        {
+          "file": "js/pages/settings.js",
+          "needles": [
+            "ai_master_enabled"
+          ]
+        }
+      ],
+      "mobile": null,
+      "mobileReason": "NN-11: companion has zero AI surface (contract test enforces no /ai/ routes)"
+    },
+    {
+      "id": "license-key-apply",
+      "param": "license_key",
+      "description": "POST /api/v1/settings/license requires the signed LRC2 wire key; invalid keys are rejected before persisting with a stable error code. The shared license-page JS posts licenseKey/key/license_key — the server accepts license_key or licenseKey.",
+      "errorCodes": [
+        "license_invalid"
+      ],
+      "server": [
+        {
+          "file": "lib/Controller/SettingsApiController.php",
+          "needles": [
+            "license_key",
+            "licenseKey",
+            "applyLicense"
+          ]
+        },
+        {
+          "file": "lib/Service/LicenseService.php",
+          "needles": [
+            "license_invalid",
+            "normalizeWireKey"
+          ]
+        }
+      ],
+      "web": [
+        {
+          "file": "js/common/license-page.js",
+          "needles": [
+            "licenseKey",
+            "license_key"
+          ]
+        },
+        {
+          "file": "templates/license-page.php",
+          "needles": [
+            "apiLicenseUrl",
+            "apiClearLicenseUrl"
+          ]
+        }
+      ],
+      "mobile": null,
+      "mobileReason": "license keys are applied by org admins in the web UI; the companion only consumes the licensed state via bootstrap"
+    }
+  ]
+}

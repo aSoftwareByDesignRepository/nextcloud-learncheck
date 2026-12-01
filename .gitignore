@@ -1,0 +1,10 @@
+# Dependencies
+/vendor/
+
+.phpunit.result.cache
+coverage/
+node_modules/
+dist/
+build/
+*.log
+.DS_Store

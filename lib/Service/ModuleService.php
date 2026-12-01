@@ -1,0 +1,299 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\LearnCheck\Service;
+
+use OCA\LearnCheck\Db\Module;
+use OCA\LearnCheck\Db\ModuleMapper;
+use OCA\LearnCheck\Db\Modprog;
+use OCA\LearnCheck\Db\ModprogMapper;
+use OCA\LearnCheck\Exception\DomainException;
+use OCA\LearnCheck\Exception\NotFoundException;
+use OCA\LearnCheck\Exception\ValidationException;
+
+/**
+ * Course modules (§10.1 module/modprog): content pages, quizzes, exams as
+ * ordered units with sequential-path gating (MH-19 ack gate lives in the
+ * exam module payload).
+ */
+class ModuleService
+{
+	public const KINDS = ['content', 'quiz', 'exam', 'ack'];
+
+	public function __construct(
+		private readonly ModuleMapper $modules,
+		private readonly ModprogMapper $progress,
+		private readonly CourseService $courses,
+	) {
+	}
+
+	public function create(string $uid, int $courseId, array $data): Module
+	{
+		$this->courses->requireEditable($uid, $courseId);
+		$kind = (string)($data['kind'] ?? 'content');
+		if (!in_array($kind, self::KINDS, true)) {
+			throw new ValidationException(['kind' => 'content|quiz|exam|ack']);
+		}
+		$title = trim((string)($data['title'] ?? ''));
+		if ($title === '') {
+			throw new ValidationException(['title' => 'title required']);
+		}
+		$module = new Module();
+		$module->setCourseId($courseId);
+		$module->setKind($kind);
+		$module->setTitle($title);
+		$module->setPosition($this->nextPosition($courseId));
+		$module->setRequired(isset($data['required']) ? (int)(bool)$data['required'] : 1);
+		$module->setMinDwellSeconds(isset($data['min_dwell_seconds']) ? max(0, (int)$data['min_dwell_seconds']) : 0);
+		$payload = (array)($data['payload'] ?? []);
+		$this->validatePayload($kind, $payload);
+		$module->setPayloadJson(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+		if (isset($payload['pool_id'])) {
+			$module->setRefPoolId((int)$payload['pool_id']);
+		}
+		$module->setSourceRef(isset($data['source_ref']) ? (string)$data['source_ref'] : null);
+		$module->setCreatedAt(new \DateTime());
+		return $this->modules->insert($module);
+	}
+
+	public function update(string $uid, int $moduleId, array $data): Module
+	{
+		$module = $this->requireModule($uid, $moduleId, true);
+		if (array_key_exists('title', $data)) {
+			$title = trim((string)$data['title']);
+			if ($title === '') {
+				throw new ValidationException(['title' => 'title required']);
+			}
+			$module->setTitle($title);
+		}
+		foreach (['required', 'min_dwell_seconds'] as $key) {
+			if (array_key_exists($key, $data)) {
+				$setter = 'set' . str_replace(' ', '', ucwords(str_replace('_', ' ', $key)));
+				$module->$setter(max(0, (int)$data[$key]));
+			}
+		}
+		if (array_key_exists('payload', $data)) {
+			$payload = (array)$data['payload'];
+			$this->validatePayload($module->getKind(), $payload);
+			$module->setPayloadJson(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+		}
+		return $this->modules->update($module);
+	}
+
+	public function delete(string $uid, int $moduleId): void
+	{
+		$module = $this->requireModule($uid, $moduleId, true);
+		$courseId = (int)$module->getCourseId();
+		$this->modules->delete($module);
+		// Recompute positions so no gap remains (edge: mid-list delete).
+		$this->resequence($courseId);
+	}
+
+	/**
+	 * Reorder: positions array is the module id list in new order.
+	 * Partial lists are rejected — ambiguity is a data-corruption risk.
+	 * @param list<int> $orderedIds
+	 */
+	public function reorder(string $uid, int $courseId, array $orderedIds): void
+	{
+		$this->courses->requireEditable($uid, $courseId);
+		$existing = array_map(fn ($m) => (int)$m->getId(), $this->modules->findByCourse($courseId));
+		sort($existing);
+		$given = array_map('intval', $orderedIds);
+		$sorted = $given;
+		sort($sorted);
+		if ($sorted !== $existing) {
+			throw new ValidationException(['order' => 'must contain every module id exactly once']);
+		}
+		$pos = 0;
+		foreach ($given as $id) {
+			$module = $this->modules->findById($id);
+			if ($module !== null) {
+				$module->setPosition($pos++);
+				$this->modules->update($module);
+			}
+		}
+	}
+
+	/** @return list<Module> */
+	public function listFor(string $uid, int $courseId, bool $edit = false): array
+	{
+		if ($edit) {
+			$this->courses->requireEditable($uid, $courseId);
+		} else {
+			$this->courses->requireVisible($uid, $courseId);
+		}
+		return $this->modules->findByCourse($courseId);
+	}
+
+	public function requireModule(string $uid, int $moduleId, bool $edit = false): Module
+	{
+		$module = $this->modules->findById($moduleId);
+		if ($module === null) {
+			throw new NotFoundException();
+		}
+		if ($edit) {
+			$this->courses->requireEditable($uid, (int)$module->getCourseId());
+		} else {
+			$this->courses->requireVisible($uid, (int)$module->getCourseId());
+		}
+		return $module;
+	}
+
+	/** Internal, permission-free module list for cryptographic content proofs.
+	 * Never expose through a controller; authorization belongs to the caller. */
+	public function listForCourseInternal(int $courseId): array
+	{
+		return $this->modules->findByCourse($courseId);
+	}
+
+	/**
+	 * Sequential-path gate (§10.5): module N is unlocked iff every earlier
+	 * required module is completed. Free path: always unlocked.
+	 */
+	public function isUnlocked(string $uid, Module $module): bool
+	{
+		$course = $this->courses->get((int)$module->getCourseId());
+		if ($course === null || $course->getPathMode() !== 'sequential') {
+			return true;
+		}
+		$earlier = $this->modules->findRequiredBefore((int)$module->getCourseId(), (int)$module->getPosition());
+		foreach ($earlier as $prev) {
+			$prog = $this->progress->findForUserModule($uid, (int)$prev->getId());
+			if ($prog === null || $prog->getStatus() !== 'done') {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Record dwell seconds on a content module — capped per call to defeat
+	 * counter inflation, accumulated server-side (§10.5 MH-19).
+	 */
+	public function recordDwell(string $uid, int $moduleId, int $seconds): Modprog
+	{
+		$module = $this->requireModule($uid, $moduleId);
+		if ($module->getKind() !== 'content') {
+			throw new ValidationException(['module' => 'dwell is only valid for content modules']);
+		}
+		if (!$this->isUnlocked($uid, $module)) {
+			throw new \OCA\LearnCheck\Exception\DomainException('module_locked', 'Complete earlier modules first', 403);
+		}
+		if ($seconds < 0 || $seconds > 15) {
+			throw new ValidationException(['seconds' => '0..15 per heartbeat']);
+		}
+		$prog = $this->progress->findForUserModule($uid, $moduleId)
+			?? $this->newProgress($uid, $moduleId);
+		// Heartbeats are server-capped so a forged client cannot inflate dwell.
+		// Total dwell is capped at min(2h, 4×required dwell); zero-required
+		// lessons still cap at 2h. Completion itself requires the explicit
+		// learner confirmation in CompletionService::acknowledge().
+		$threshold = max(0, (int)$module->getMinDwellSeconds());
+		$cap = $threshold > 0 ? min(7200, $threshold * 4) : 7200;
+		$prog->setDwellSeconds(min($cap, $prog->getDwellSeconds() + $seconds));
+		if ($prog->getStatus() === 'locked' || $prog->getStatus() === 'open') {
+			$prog->setStatus('in_progress');
+		}
+		$prog->setUpdatedAt(new \DateTime());
+		return $this->progress->save($prog);
+	}
+
+	/**
+	 * Mark a non-content module done after its backing artifact passes
+	 * (quiz attempt pass / exam pass / ack). Called by AttemptService and
+	 * the ack handler — single write path keeps status consistent.
+	 */
+	public function markDone(string $uid, int $moduleId): Modprog
+	{
+		$prog = $this->progress->findForUserModule($uid, $moduleId)
+			?? $this->newProgress($uid, $moduleId);
+		if ($prog->getStatus() !== 'done') {
+			$prog->setStatus('done');
+			$prog->setCompletedAt(new \DateTime());
+			$prog = $this->progress->save($prog);
+		}
+		return $prog;
+	}
+
+	/** @return array<int,Modprog> modprog by module id */
+	public function progressMap(string $uid, int $courseId): array
+	{
+		$out = [];
+		foreach ($this->progress->findForUserCourse($uid, $courseId) as $p) {
+			$out[(int)$p->getModuleId()] = $p;
+		}
+		return $out;
+	}
+
+	private function newProgress(string $uid, int $moduleId): Modprog
+	{
+		$p = new Modprog();
+		$p->setUserId($uid);
+		$p->setModuleId($moduleId);
+		$p->setStatus('locked');
+		$p->setDwellSeconds(0);
+		return $p;
+	}
+
+	private function nextPosition(int $courseId): int
+	{
+		$max = -1;
+		foreach ($this->modules->findByCourse($courseId) as $m) {
+			$max = max($max, (int)$m->getPosition());
+		}
+		return $max + 1;
+	}
+
+	private function resequence(int $courseId): void
+	{
+		$pos = 0;
+		foreach ($this->modules->findByCourse($courseId) as $m) {
+			if ((int)$m->getPosition() !== $pos) {
+				$m->setPosition($pos);
+				$this->modules->update($m);
+			}
+			$pos++;
+		}
+	}
+
+	private function validatePayload(string $kind, array $payload): void
+	{
+		switch ($kind) {
+			case 'content':
+				// body_html is sanitized at render, not storage (edge:
+				// authors may embed raw markup; output escapes it).
+				break;
+			case 'quiz':
+				// pool binding via ref_pool_id column; payload.pool_id is
+				// accepted on create and mirrored onto the column.
+				if (empty($payload['pool_id'])) {
+					throw new ValidationException(['payload.pool_id' => 'quiz module needs a pool']);
+				}
+				if (isset($payload['question_count']) && (int)$payload['question_count'] < 1) {
+					throw new ValidationException(['payload.question_count' => '>= 1']);
+				}
+				if (isset($payload['pass_percent']) && ($payload['pass_percent'] < 0 || $payload['pass_percent'] > 100)) {
+					throw new ValidationException(['payload.pass_percent' => '0..100']);
+				}
+				break;
+			case 'exam':
+				if (empty($payload['pool_id'])) {
+					throw new ValidationException(['payload.pool_id' => 'exam module needs a pool']);
+				}
+				if (!isset($payload['pass_percent']) || $payload['pass_percent'] < 0 || $payload['pass_percent'] > 100) {
+					throw new ValidationException(['payload.pass_percent' => '0..100 required']);
+				}
+				if (!isset($payload['duration_minutes']) || (int)$payload['duration_minutes'] < 1) {
+					throw new ValidationException(['payload.duration_minutes' => '>= 1']);
+				}
+				break;
+			case 'ack':
+				if (trim((string)($payload['statement'] ?? '')) === '') {
+					throw new ValidationException(['payload.statement' => 'acknowledgement text required']);
+				}
+				break;
+		}
+	}
+}
