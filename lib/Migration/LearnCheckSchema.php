@@ -25,7 +25,7 @@ final class LearnCheckSchema
 		'lrc_review', 'lrc_qflag', 'lrc_cardstate', 'lrc_assignment', 'lrc_assignee',
 		'lrc_obligation', 'lrc_completion', 'lrc_ledger', 'lrc_leaderoptin',
 		'lrc_pubshare', 'lrc_anonattempt', 'lrc_anonresp', 'lrc_import',
-		'lrc_aijob', 'lrc_extgate', 'lrc_studyplan', 'lrc_daily', 'lrc_pref',
+		'lrc_aijob', 'lrc_aiusage', 'lrc_extgate', 'lrc_studyplan', 'lrc_daily', 'lrc_pref',
 		'lrc_seat',
 	];
 
@@ -641,6 +641,23 @@ final class LearnCheckSchema
 			$t->setPrimaryKey(['id'], 'lrc_aijob_pk');
 			$t->addIndex(['requester_uid', 'status'], 'lrc_aijob_req');
 			$t->addIndex(['status'], 'lrc_aijob_status');
+			$changed = true;
+		}
+
+		// ── lrc_aiusage (atomic AI cap/budget counters) ─────────────
+		if (!$schema->hasTable('lrc_aiusage')) {
+			$t = $schema->createTable('lrc_aiusage');
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('scope', Types::STRING, ['notnull' => true, 'length' => 16]);
+			$t->addColumn('owner_uid', Types::STRING, ['notnull' => true, 'length' => 64, 'default' => '']);
+			$t->addColumn('day', Types::STRING, ['notnull' => true, 'length' => 10]);
+			$t->addColumn('used_count', Types::INTEGER, ['notnull' => true, 'default' => 0, 'unsigned' => true]);
+			$t->addColumn('updated_at', Types::DATETIME, ['notnull' => true]);
+			$t->setPrimaryKey(['id'], 'lrc_aiusage_pk');
+			// The unique bucket is the race primitive: row creation is
+			// idempotent, conditional increment is one atomic UPDATE.
+			$t->addUniqueIndex(['scope', 'owner_uid', 'day'], 'lrc_aiusage_uq');
+			$t->addIndex(['day'], 'lrc_aiusage_day');
 			$changed = true;
 		}
 
