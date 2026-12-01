@@ -325,59 +325,261 @@ class ReportingService
 	}
 
 	/**
-	 * R7 — cohort report for a course: every obligated/assigned user with
-	 * progress %, last activity, best exam score. Manager or author+.
+	 * Course-scoped cohort view (legacy read model): aggregate-only. Named
+	 * learner rows are assignment-scoped and live in assignmentReport(); at
+	 * course level the n≥10 privacy floor is normative (NN-06/§10.9c).
 	 */
 	public function cohort(string $uid, int $courseId): array
 	{
 		$course = $this->courses->requireVisible($uid, $courseId);
-		// Cohort rows are named personal progress data. Generic author role
-		// alone is never sufficient: only instance managers or principals who
-		// can edit this specific course may read them (§2 privacy wall).
-		if (!$this->access->isManager($uid)) {
-			$this->courses->requireEditable($uid, $courseId);
-		}
+		$this->access->assertAuthor($uid);
 		$users = $this->query(
 			'SELECT DISTINCT o.user_id FROM `*PREFIX*lrc_obligation` o'
 			. ' JOIN `*PREFIX*lrc_assignment` a ON a.id = o.assignment_id'
 			. ' WHERE a.course_id = ? AND o.status != \'removed\'',
 			[$courseId]
 		);
-		$moduleCount = (int)$this->scalar(
-			'SELECT COUNT(*) FROM `*PREFIX*lrc_module` WHERE course_id = ?',
+		$learnerCount = count($users);
+		$result = [
+			'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
+			'scope' => 'course:' . $courseId,
+			'data_protection_notice' => self::EXPORT_NOTICE,
+			'privacy_floor' => self::PRIVACY_FLOOR,
+			'course_id' => $courseId,
+			'title' => $course->getTitle(),
+			'learner_count' => $learnerCount,
+			'suppressed' => $learnerCount < self::PRIVACY_FLOOR,
+			'status_counts' => [],
+			'progress_bands' => ['0-24' => 0, '25-49' => 0, '50-74' => 0, '75-99' => 0, '100' => 0],
+			'score_bands' => ['0-59' => 0, '60-84' => 0, '85-100' => 0, 'no_score' => 0],
+		];
+		if ($learnerCount < self::PRIVACY_FLOOR) {
+			return $result;
+		}
+
+		foreach ($this->query(
+			'SELECT o.status, COUNT(*) AS n FROM `*PREFIX*lrc_obligation` o'
+			. ' JOIN `*PREFIX*lrc_assignment` a ON a.id = o.assignment_id'
+			. ' WHERE a.course_id = ? AND o.status != \'removed\' GROUP BY o.status',
+			[$courseId]
+		) as $r) {
+			$result['status_counts'][(string)$r['status']] = (int)$r['n'];
+		}
+
+		$moduleCount = (int)$this->scalar('SELECT COUNT(*) FROM `*PREFIX*lrc_module` WHERE course_id = ?', [$courseId]);
+		$progressRows = $this->query(
+			'SELECT o.user_id, COUNT(DISTINCT CASE WHEN mp.status = \'done\' THEN m.id ELSE NULL END) AS done'
+			. ' FROM `*PREFIX*lrc_obligation` o'
+			. ' JOIN `*PREFIX*lrc_assignment` a ON a.id = o.assignment_id'
+			. ' LEFT JOIN `*PREFIX*lrc_module` m ON m.course_id = a.course_id'
+			. ' LEFT JOIN `*PREFIX*lrc_modprog` mp ON mp.module_id = m.id AND mp.user_id = o.user_id'
+			. ' WHERE a.course_id = ? AND o.status != \'removed\' GROUP BY o.user_id',
 			[$courseId]
 		);
-		$out = [];
-		foreach ($users as $u) {
-			$target = (string)$u['user_id'];
-			$done = (int)$this->scalar(
-				'SELECT COUNT(*) FROM `*PREFIX*lrc_modprog` mp'
-				. ' JOIN `*PREFIX*lrc_module` m ON m.id = mp.module_id'
-				. ' WHERE m.course_id = ? AND mp.user_id = ? AND mp.status = \'done\'',
-				[$courseId, $target]
-			);
-			$best = $this->scalar(
-				'SELECT MAX(score) FROM `*PREFIX*lrc_attempt` a'
-				. ' JOIN `*PREFIX*lrc_module` m ON m.id = a.module_id'
-				. ' WHERE m.course_id = ? AND a.user_id = ? AND a.state = \'submitted\'',
-				[$courseId, $target]
-			);
-			$last = $this->scalar(
-				'SELECT MAX(submitted_at) FROM `*PREFIX*lrc_attempt` a'
-				. ' JOIN `*PREFIX*lrc_module` m ON m.id = a.module_id'
-				. ' WHERE m.course_id = ? AND a.user_id = ?',
-				[$courseId, $target]
-			);
-			$out[] = [
-				'user_id' => $target,
-				'progress_pct' => $moduleCount > 0 ? round($done * 100 / $moduleCount, 1) : 0.0,
-				'modules_done' => $done,
-				'modules_total' => $moduleCount,
-				'best_score' => $best !== null ? (float)$best : null,
-				'last_activity' => $last,
+		foreach ($progressRows as $r) {
+			$pct = $moduleCount > 0 ? ((int)$r['done']) * 100 / $moduleCount : 0.0;
+			$band = $pct >= 100 ? '100' : ($pct >= 75 ? '75-99' : ($pct >= 50 ? '50-74' : ($pct >= 25 ? '25-49' : '0-24')));
+			$result['progress_bands'][$band]++;
+		}
+
+		$scoreRows = $this->query(
+			'SELECT o.user_id, MAX(at.score) AS best_score'
+			. ' FROM `*PREFIX*lrc_obligation` o'
+			. ' JOIN `*PREFIX*lrc_assignment` a ON a.id = o.assignment_id'
+			. ' LEFT JOIN `*PREFIX*lrc_module` am ON am.course_id = a.course_id'
+			. ' LEFT JOIN `*PREFIX*lrc_attempt` at ON at.module_id = am.id AND at.user_id = o.user_id AND at.state = \'submitted\''
+			. ' WHERE a.course_id = ? AND o.status != \'removed\' GROUP BY o.user_id',
+			[$courseId]
+		);
+		foreach ($scoreRows as $r) {
+			if ($r['best_score'] === null) {
+				$result['score_bands']['no_score']++;
+				continue;
+			}
+			$score = (float)$r['best_score'];
+			$band = $score >= 85 ? '85-100' : ($score >= 60 ? '60-84' : '0-59');
+			$result['score_bands'][$band]++;
+		}
+		return $result;
+	}
+
+	/**
+	 * R3 — assignment-scoped cohort report. This is the only reporting path
+	 * that returns named learner rows, and AssignmentAuthorizationService is
+	 * the hard boundary (creator manager, app admin, or targeted-group subadmin).
+	 */
+	public function assignmentReport(string $uid, int $assignmentId): array
+	{
+		$assignment = $this->assignmentAuth->requireManageable($uid, $assignmentId);
+		$courseId = (int)$assignment->getCourseId();
+		$rows = $this->query(
+			'SELECT o.id AS obligation_id, o.user_id, o.status, o.window_start, o.window_due,'
+			. ' o.completed_at, o.cycle, c.id AS completion_id, c.score, c.cert_id, c.issued_at, c.valid_until'
+			. ' FROM `*PREFIX*lrc_obligation` o'
+			. ' LEFT JOIN `*PREFIX*lrc_completion` c ON c.id = o.completion_id'
+			. ' WHERE o.assignment_id = ? AND o.status != \'removed\''
+			. ' ORDER BY o.user_id, o.cycle, o.id',
+			[$assignmentId]
+		);
+		$statusCounts = [];
+		$scoreBands = ['0-59' => 0, '60-84' => 0, '85-100' => 0, 'no_score' => 0];
+		foreach ($rows as $r) {
+			$statusCounts[(string)$r['status']] = ($statusCounts[(string)$r['status']] ?? 0) + 1;
+			if ($r['score'] === null) {
+				$scoreBands['no_score']++;
+			} else {
+				$score = (float)$r['score'];
+				$scoreBands[$score >= 85 ? '85-100' : ($score >= 60 ? '60-84' : '0-59')]++;
+			}
+		}
+
+		$missed = [];
+		foreach ($this->query(
+			'SELECT q.id AS question_id, q.stem, COUNT(r.id) AS n, SUM(r.correct = 1) AS correct_n'
+			. ' FROM `*PREFIX*lrc_response` r'
+			. ' JOIN `*PREFIX*lrc_attempt` at ON at.id = r.attempt_id'
+			. ' JOIN `*PREFIX*lrc_module` m ON m.id = at.module_id'
+			. ' JOIN `*PREFIX*lrc_question` q ON q.id = r.question_id'
+			. ' WHERE m.course_id = ? AND at.user_id IN'
+			. ' (SELECT user_id FROM `*PREFIX*lrc_obligation` WHERE assignment_id = ? AND status != \'removed\')'
+			. ' GROUP BY q.id, q.stem',
+			[$courseId, $assignmentId]
+		) as $r) {
+			$n = (int)$r['n'];
+			if ($n < self::PRIVACY_FLOOR) {
+				continue;
+			}
+			$missed[] = [
+				'question_id' => (int)$r['question_id'],
+				'stem' => mb_strimwidth((string)$r['stem'], 0, 120, '…'),
+				'n' => $n,
+				'pct_correct' => round(((int)$r['correct_n']) * 100 / $n, 1),
 			];
 		}
-		return ['course_id' => $courseId, 'title' => $course->getTitle(), 'learners' => $out];
+		usort($missed, static fn (array $a, array $b): int => $a['pct_correct'] <=> $b['pct_correct']);
+		return [
+			'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
+			'scope' => 'assignment:' . $assignmentId,
+			'data_protection_notice' => self::EXPORT_NOTICE,
+			'privacy_floor' => self::PRIVACY_FLOOR,
+			'assignment' => [
+				'id' => $assignmentId,
+				'course_id' => $courseId,
+				'title' => $assignment->getTitle(),
+				'mandatory' => $assignment->getMandatory() === 1,
+				'due_at' => $assignment->getDueAt()?->format('Y-m-d'),
+			],
+			'rows' => $rows,
+			'status_counts' => $statusCounts,
+			'score_bands' => $scoreBands,
+			'most_missed' => array_slice($missed, 0, 10),
+		];
+	}
+
+	/**
+	 * R4 — compliance dashboard: per-assignment RAG counts, overdue-by-team,
+	 * and the next-30-days due curve over exactly the assignments the viewer
+	 * may manage.
+	 */
+	public function complianceDashboard(string $uid): array
+	{
+		$this->access->assertManager($uid);
+		$assignmentRows = $this->query(
+			'SELECT a.id, a.course_id, a.creator_uid, a.title AS assignment_title, a.due_at, a.active, c.title AS course_title'
+			. ' FROM `*PREFIX*lrc_assignment` a LEFT JOIN `*PREFIX*lrc_course` c ON c.id = a.course_id'
+			. ' ORDER BY a.id DESC'
+		);
+		$assignments = [];
+		$ids = [];
+		foreach ($assignmentRows as $a) {
+			$entity = new Assignment();
+			$entity->setId((int)$a['id']);
+			$entity->setCreatorUid((string)$a['creator_uid']);
+			if (!$this->assignmentAuth->canManage($uid, $entity)) {
+				continue;
+			}
+			$id = (int)$a['id'];
+			$ids[] = $id;
+			$counts = [];
+			foreach ($this->query(
+				'SELECT status, COUNT(*) AS n FROM `*PREFIX*lrc_obligation` WHERE assignment_id = ? AND status != \'removed\' GROUP BY status',
+				[$id]
+			) as $r) {
+				$counts[(string)$r['status']] = (int)$r['n'];
+			}
+			$red = ($counts['overdue'] ?? 0) + ($counts['expired_renewal'] ?? 0);
+			$green = ($counts['completed'] ?? 0) + ($counts['done'] ?? 0) + ($counts['waived'] ?? 0);
+			$total = array_sum($counts);
+			$assignments[] = [
+				'assignment_id' => $id,
+				'course_id' => (int)$a['course_id'],
+				'title' => $a['assignment_title'] ?: $a['course_title'],
+				'course_title' => $a['course_title'],
+				'active' => (int)$a['active'] === 1,
+				'due_at' => $a['due_at'],
+				'status_counts' => $counts,
+				'rag' => [
+					'red' => $red,
+					'amber' => max(0, $total - $red - $green),
+					'green' => $green,
+				],
+				'overdue_by_team' => $this->query(
+					'SELECT ae.target_id AS team, COUNT(o.id) AS overdue'
+					. ' FROM `*PREFIX*lrc_assignee` ae'
+					. ' JOIN `*PREFIX*lrc_obligation` o ON o.assignment_id = ae.assignment_id'
+					. ' WHERE ae.assignment_id = ? AND ae.target_type = \'group\' AND o.status = \'overdue\''
+					. ' GROUP BY ae.target_id ORDER BY overdue DESC',
+					[$id]
+				),
+			];
+		}
+
+		$dueCurve = [];
+		if ($ids !== []) {
+			$in = implode(',', array_fill(0, count($ids), '?'));
+			$start = new \DateTimeImmutable('today');
+			$end = $start->modify('+31 days');
+			$dueCurve = $this->query(
+				'SELECT DATE(window_due) AS day, COUNT(*) AS n FROM `*PREFIX*lrc_obligation`'
+				. " WHERE assignment_id IN ({$in}) AND window_due >= ? AND window_due < ? AND status NOT IN ('completed','done','waived','removed')"
+				. ' GROUP BY DATE(window_due) ORDER BY day',
+				array_merge($ids, [$start->format('Y-m-d H:i:s'), $end->format('Y-m-d H:i:s')])
+			);
+		}
+		return [
+			'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
+			'scope' => 'manager:' . $uid,
+			'data_protection_notice' => self::EXPORT_NOTICE,
+			'assignments' => $assignments,
+			'due_curve' => $dueCurve,
+		];
+	}
+
+	/**
+	 * R6 — certificate registry for managers/admins. This is the product's
+	 * explicit audit registry exception to course-level aggregation.
+	 */
+	public function certificateRegistry(string $uid): array
+	{
+		$this->access->assertManager($uid);
+		$rows = $this->query(
+			'SELECT co.id, co.user_id, co.assignment_id, co.course_id,'
+			. ' COALESCE(co.course_title, c.title) AS course_title, co.score, co.cert_id,'
+			. ' co.issued_at, co.valid_until, co.acknowledged_at'
+			. ' FROM `*PREFIX*lrc_completion` co LEFT JOIN `*PREFIX*lrc_course` c ON c.id = co.course_id'
+			. ' WHERE co.cert_id IS NOT NULL AND co.cert_id != \'\''
+			. ' ORDER BY co.issued_at DESC, co.id DESC'
+		);
+		foreach ($rows as &$r) {
+			$r['verify_url'] = $this->urls->linkToRouteAbsolute('learncheck.verify.page', ['certId' => $r['cert_id']]);
+		}
+		unset($r);
+		return [
+			'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
+			'scope' => 'certificate-registry',
+			'data_protection_notice' => self::EXPORT_NOTICE,
+			'rows' => $rows,
+		];
 	}
 
 	/**
@@ -428,8 +630,9 @@ class ReportingService
 	}
 
 	/**
-	 * R5 — admin usage report: table counts, attempts/day (30d),
-	 * distinct active learners, AI job consumption. App-admin only.
+	 * R7 — admin usage report: table counts, identified and anonymous
+	 * attempts/day (30d), distinct active learners, storage footprint and AI
+	 * job consumption. App-admin only, aggregate-only by design.
 	 */
 	public function usage(string $uid): array
 	{
@@ -440,21 +643,44 @@ class ReportingService
 			'responses' => 'lrc_response', 'completions' => 'lrc_completion',
 			'obligations' => 'lrc_obligation', 'ledger' => 'lrc_ledger',
 			'ai_jobs' => 'lrc_aijob', 'anon_attempts' => 'lrc_anonattempt',
+			'media' => 'lrc_media',
 		];
 		$counts = [];
 		foreach ($tables as $key => $table) {
 			$counts[$key] = (int)$this->scalar("SELECT COUNT(*) FROM `*PREFIX*{$table}`");
 		}
+		$cutoff = (new \DateTimeImmutable('-30 days'))->format('Y-m-d H:i:s');
 		$perDay = $this->query(
 			'SELECT DATE(started_at) AS day, COUNT(*) AS n FROM `*PREFIX*lrc_attempt`'
-			. ' WHERE started_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)'
-			. ' GROUP BY DATE(started_at) ORDER BY day'
+			. ' WHERE started_at >= ? GROUP BY DATE(started_at) ORDER BY day',
+			[$cutoff]
+		);
+		$anonPerDay = $this->query(
+			'SELECT DATE(started_at) AS day, COUNT(*) AS n FROM `*PREFIX*lrc_anonattempt`'
+			. ' WHERE started_at >= ? GROUP BY DATE(started_at) ORDER BY day',
+			[$cutoff]
 		);
 		$active = (int)$this->scalar(
-			'SELECT COUNT(DISTINCT user_id) FROM `*PREFIX*lrc_attempt`'
-			. ' WHERE started_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)'
+			'SELECT COUNT(DISTINCT user_id) FROM `*PREFIX*lrc_attempt` WHERE started_at >= ?',
+			[$cutoff]
 		);
-		return ['counts' => $counts, 'attempts_per_day' => $perDay, 'active_learners_30d' => $active];
+		$aiByStatus = $this->query('SELECT status, COUNT(*) AS n FROM `*PREFIX*lrc_aijob` GROUP BY status ORDER BY status');
+		$aiByKind = $this->query('SELECT kind, COUNT(*) AS n FROM `*PREFIX*lrc_aijob` GROUP BY kind ORDER BY kind');
+		$storageBytes = (int)$this->scalar(
+			'SELECT COALESCE(SUM(fc.size), 0) FROM `*PREFIX*lrc_media` m'
+			. ' JOIN `*PREFIX*filecache` fc ON fc.fileid = m.file_id'
+		);
+		return [
+			'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
+			'scope' => 'instance-usage',
+			'counts' => $counts,
+			'attempts_per_day' => $perDay,
+			'anon_attempts_per_day' => $anonPerDay,
+			'active_learners_30d' => $active,
+			'storage_bytes' => $storageBytes,
+			'ai_jobs_by_status' => $aiByStatus,
+			'ai_jobs_by_kind' => $aiByKind,
+		];
 	}
 
 	/**

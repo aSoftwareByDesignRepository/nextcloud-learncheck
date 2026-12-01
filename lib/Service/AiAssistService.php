@@ -7,6 +7,7 @@ namespace OCA\LearnCheck\Service;
 use OCA\LearnCheck\AppInfo\Application;
 use OCA\LearnCheck\Db\Aijob;
 use OCA\LearnCheck\Db\AijobMapper;
+use OCA\LearnCheck\Db\AiUsageMapper;
 use OCA\LearnCheck\Exception\AiForbiddenException;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
@@ -43,6 +44,7 @@ class AiAssistService
 		private readonly LicenseService $license,
 		private readonly AccessControlService $access,
 		private readonly AijobMapper $jobs,
+		private readonly AiUsageMapper $usage,
 		private readonly ScoringService $scoring,
 		private readonly ITaskProcessingManager $taskManager,
 		private readonly IRootFolder $rootFolder,
@@ -91,24 +93,21 @@ class AiAssistService
 
 	private function assertUnderUserCap(string $uid): void
 	{
-		$cap = $this->settings->getAiUserDailyCap();
-		$today = (new \DateTime())->format('Y-m-d');
-		$used = 0;
-		foreach ($this->jobs->findForUser($uid, $cap + 1) as $job) {
-			if ($job->getCreatedAt() !== null && $job->getCreatedAt()->format('Y-m-d') === $today) {
-				$used++;
-			}
-		}
-		if ($used >= $cap) {
+		if ($this->usage->used(AiUsageMapper::SCOPE_USER, $uid, $this->today()) >= $this->settings->getAiUserDailyCap()) {
 			throw new AiForbiddenException('ai_user_cap', 429);
 		}
 	}
 
 	private function assertUnderInstanceBudget(): void
 	{
-		if ($this->settings->aiCallsToday() >= $this->settings->getAiInstanceDailyBudget()) {
+		if ($this->usage->used(AiUsageMapper::SCOPE_INSTANCE, AiUsageMapper::INSTANCE_OWNER, $this->today()) >= $this->settings->getAiInstanceDailyBudget()) {
 			throw new AiForbiddenException('ai_instance_budget', 429);
 		}
+	}
+
+	private function today(): string
+	{
+		return (new \DateTime())->format('Y-m-d');
 	}
 
 	/**
