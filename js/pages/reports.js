@@ -159,7 +159,7 @@
 							c.cert_id || '—',
 							LRC.fmtDate(c.issued_at),
 							c.valid_until ? LRC.fmtDate(c.valid_until) : t('No expiry'),
-							c.verify_url ? el('a', { href: c.verify_url, target: '_blank', rel: 'noopener noreferrer', text: t('Open') }) : '—'
+							c.verify_url ? el('a', { href: c.verify_url, target: '_blank', rel: 'noopener noreferrer' }, [t('Open'), el('span', { class: 'lrc-sr-only lrc-new-tab', text: t('(opens in a new tab)') })]) : '—'
 						];
 					})));
 				frag.appendChild(el('p', { class: 'lrc-muted' }, [
@@ -499,7 +499,7 @@
 							c.cert_id,
 							LRC.fmtDate(c.issued_at),
 							c.valid_until ? LRC.fmtDate(c.valid_until) : t('No expiry'),
-							c.verify_url ? el('a', { href: c.verify_url, target: '_blank', rel: 'noopener noreferrer', text: t('Open') }) : '—'
+							c.verify_url ? el('a', { href: c.verify_url, target: '_blank', rel: 'noopener noreferrer' }, [t('Open'), el('span', { class: 'lrc-sr-only lrc-new-tab', text: t('(opens in a new tab)') })]) : '—'
 						];
 					})
 				));

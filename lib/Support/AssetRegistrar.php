@@ -73,6 +73,14 @@ final class AssetRegistrar
 	{
 		self::registerStyles();
 		self::registerScripts();
+		// The license surface is a separately synced opt-in pack. Register its
+		// assets only when both the route and the pack are present.
+		if ($pageScript === 'license' && is_file(__DIR__ . '/../../css/common/license-page.css')) {
+			Util::addStyle(Application::APP_ID, 'common/license-page');
+		}
+		if ($pageScript === 'license' && is_file(__DIR__ . '/../../js/common/license-page.js')) {
+			Util::addScript(Application::APP_ID, 'common/license-page');
+		}
 		if ($pageScript !== '') {
 			Util::addScript(Application::APP_ID, 'pages/' . $pageScript);
 		}

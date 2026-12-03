@@ -391,7 +391,7 @@
 			emptyMsg: t('Items cannot be empty.'),
 			minMsg: t('Ordering needs at least two items.')
 		});
-		var node = el('div', null, [
+		var node = el('div', { class: 'lrc-form' }, [
 			el('p', { class: 'lrc-label', text: t('Items in correct order') }),
 			el('p', { class: 'lrc-field-hint', text: t('Arrange the steps the way a correct answer must sequence them; learners see them shuffled.') }),
 			items.node

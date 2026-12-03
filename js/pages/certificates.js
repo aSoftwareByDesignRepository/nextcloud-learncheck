@@ -104,7 +104,10 @@
 			actions.appendChild(el('a', {
 				class: 'lrc-btn lrc-btn--secondary', href: c.verify_url,
 				target: '_blank', rel: 'noopener noreferrer'
-			}, [t('Open verification page')]));
+			}, [
+				t('Open verification page'),
+				el('span', { class: 'lrc-sr-only lrc-new-tab', text: t('(opens in a new tab)') })
+			]));
 		}
 		children.push(actions);
 		return el('div', { class: 'lrc-card' }, children);

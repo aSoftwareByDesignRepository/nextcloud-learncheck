@@ -126,7 +126,7 @@
 		var dwell = el('input', { class: 'lrc-input', type: 'number', min: '0', step: '1' });
 		dwell.value = String(m.min_dwell_seconds || 0);
 
-		var body = el('div');
+		var body = el('div', { class: 'lrc-form' });
 		body.appendChild(labeledField(t('Title'), title));
 		body.appendChild(el('div', { class: 'lrc-field' }, [
 			el('span', { class: 'lrc-qe-rule' }, [
