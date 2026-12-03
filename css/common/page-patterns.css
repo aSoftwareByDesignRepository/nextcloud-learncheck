@@ -470,10 +470,10 @@
 	border: 2px solid var(--lrc-border);
 	border-top-color: var(--color-primary-element);
 	border-radius: 50%;
-	animation: dc-spin 0.8s linear infinite;
+	animation: lrc-spin 0.8s linear infinite;
 }
 
-@keyframes dc-spin {
+@keyframes lrc-spin {
 	to {
 		transform: rotate(360deg);
 	}
@@ -847,9 +847,13 @@
 	}
 
 	:is(#app-content.lrc-app, .lrc-dialog) :is(.table, .lrc-table) tbody tr:hover td.actions-cell .lrc-table-actions,
+	:is(#app-content.lrc-app, .lrc-dialog) :is(.table, .lrc-table) tbody tr:hover td.lrc-table-actions-col .lrc-table-actions,
 	:is(#app-content.lrc-app, .lrc-dialog) :is(.table, .lrc-table) tbody tr:focus-within td.actions-cell .lrc-table-actions,
+	:is(#app-content.lrc-app, .lrc-dialog) :is(.table, .lrc-table) tbody tr:focus-within td.lrc-table-actions-col .lrc-table-actions,
 	:is(#app-content.lrc-app, .lrc-dialog) .grid-table tbody tr:hover td.actions-cell .lrc-table-actions,
-	:is(#app-content.lrc-app, .lrc-dialog) .grid-table tbody tr:focus-within td.actions-cell .lrc-table-actions {
+	:is(#app-content.lrc-app, .lrc-dialog) .grid-table tbody tr:hover td.lrc-table-actions-col .lrc-table-actions,
+	:is(#app-content.lrc-app, .lrc-dialog) .grid-table tbody tr:focus-within td.actions-cell .lrc-table-actions,
+	:is(#app-content.lrc-app, .lrc-dialog) .grid-table tbody tr:focus-within td.lrc-table-actions-col .lrc-table-actions {
 		opacity: 1;
 		pointer-events: auto;
 		background-color: var(--color-background-hover, var(--lrc-bg-card, var(--color-main-background)));
@@ -861,7 +865,9 @@
 	}
 
 	:is(#app-content.lrc-app, .lrc-dialog) :is(.table, .lrc-table) tbody tr.lrc-row-actions-dismissed td.actions-cell .lrc-table-actions,
-	:is(#app-content.lrc-app, .lrc-dialog) .grid-table tbody tr.lrc-row-actions-dismissed td.actions-cell .lrc-table-actions {
+	:is(#app-content.lrc-app, .lrc-dialog) :is(.table, .lrc-table) tbody tr.lrc-row-actions-dismissed td.lrc-table-actions-col .lrc-table-actions,
+	:is(#app-content.lrc-app, .lrc-dialog) .grid-table tbody tr.lrc-row-actions-dismissed td.actions-cell .lrc-table-actions,
+	:is(#app-content.lrc-app, .lrc-dialog) .grid-table tbody tr.lrc-row-actions-dismissed td.lrc-table-actions-col .lrc-table-actions {
 		opacity: 0;
 		pointer-events: none;
 	}
@@ -869,7 +875,9 @@
 
 @media (min-width: 769px) and (hover: hover) and (prefers-reduced-motion: reduce) {
 	:is(#app-content.lrc-app, .lrc-dialog) :is(.table, .lrc-table) td.actions-cell .lrc-table-actions,
-	:is(#app-content.lrc-app, .lrc-dialog) .grid-table td.actions-cell .lrc-table-actions {
+	:is(#app-content.lrc-app, .lrc-dialog) :is(.table, .lrc-table) td.lrc-table-actions-col .lrc-table-actions,
+	:is(#app-content.lrc-app, .lrc-dialog) .grid-table td.actions-cell .lrc-table-actions,
+	:is(#app-content.lrc-app, .lrc-dialog) .grid-table td.lrc-table-actions-col .lrc-table-actions {
 		transition: none;
 	}
 }
@@ -977,15 +985,18 @@
 
 	#app-content.lrc-app .table.lrc-table--responsive tbody td {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: baseline;
-		gap: var(--lrc-space-4, 1rem);
+		gap: var(--lrc-space-2, 0.5rem) var(--lrc-space-4, 1rem);
 		padding: var(--lrc-space-2, 0.5rem) 0;
 		border-bottom: 1px solid var(--lrc-border, var(--color-border));
 		text-align: right;
 		max-width: none;
+		min-width: 0;
 		overflow: visible;
 		white-space: normal;
+		overflow-wrap: break-word;
 		text-overflow: clip;
 	}
 
@@ -996,10 +1007,22 @@
 
 	#app-content.lrc-app .table.lrc-table--responsive tbody td::before {
 		content: attr(data-label);
-		flex: 0 0 auto;
+		flex: 0 1 8rem;
+		min-width: 5rem;
 		text-align: left;
 		font-weight: 600;
 		color: var(--lrc-muted, var(--color-text-maxcontrast));
+	}
+
+	#app-content.lrc-app .table.lrc-table--responsive tbody td > * {
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	#app-content.lrc-app .table.lrc-table--responsive tbody td .lrc-badge {
+		flex: 0 1 auto;
+		white-space: normal;
+		overflow-wrap: break-word;
 	}
 
 	#app-content.lrc-app .table.lrc-table--responsive tbody td.description-cell,

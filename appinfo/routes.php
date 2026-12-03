@@ -28,8 +28,8 @@ return [
 		['name' => 'publicShare#page', 'url' => '/s/{token}', 'verb' => 'GET'],
 		['name' => 'publicShare#questions', 'url' => '/s/{token}/questions', 'verb' => 'GET'],
 		['name' => 'publicShare#answer', 'url' => '/s/{token}/answer', 'verb' => 'POST'],
-		['name' => 'verify#page', 'url' => '/verify/{certId}', 'verb' => 'GET'],
-		['name' => 'verify#check', 'url' => '/api/v1/verify/{certId}', 'verb' => 'GET'],
+		['name' => 'verify#page', 'url' => '/verify/{certId}', 'verb' => 'GET', 'requirements' => ['certId' => 'LRC-[0-9A-F]{16}']],
+		['name' => 'verify#check', 'url' => '/api/v1/verify/{certId}', 'verb' => 'GET', 'requirements' => ['certId' => 'LRC-[0-9A-F]{16}']],
 
 		// ── Course API ────────────────────────────────────────────────
 		['name' => 'courseApi#listCourses', 'url' => '/api/v1/courses', 'verb' => 'GET'],

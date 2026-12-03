@@ -19,7 +19,7 @@ final class CsvFormulaSanitizer
 			return $s;
 		}
 		$first = $s[0];
-		if (in_array($first, ['=', '+', '-', '@', "\t", "\r"], true)) {
+		if (in_array($first, ['=', '+', '-', '@', "\t", "\r", "\x0B"], true)) {
 			return "'" . $s;
 		}
 		// Strip embedded CR/LF inside a cell? Keep them — CSV quoting handles

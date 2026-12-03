@@ -191,10 +191,20 @@
 	/* ---------- badges ---------- */
 
 	var VARIANTS = ['neutral', 'success', 'warn', 'danger', 'info'];
+	// Legacy aliases older callers still pass — normalize instead of
+	// silently degrading every status pill to neutral (variant-mismatch
+	// defect class: 'muted'/'warning' never styled).
+	var VARIANT_ALIASES = { muted: 'neutral', warning: 'warn' };
 
 	function badge(variant, text) {
+		if (VARIANT_ALIASES[variant]) variant = VARIANT_ALIASES[variant];
 		if (VARIANTS.indexOf(variant) === -1) variant = 'neutral';
-		return el('span', { class: 'lrc-badge lrc-badge--' + variant, text: text });
+		// Design-system badge recipe: pill + leading dot + label. The dot is
+		// pure decoration (the label carries the meaning), hence aria-hidden.
+		return el('span', { class: 'lrc-badge lrc-badge--' + variant }, [
+			el('span', { class: 'lrc-badge__dot', 'aria-hidden': 'true' }),
+			el('span', { class: 'lrc-badge__label', text: text })
+		]);
 	}
 
 	/* ---------- misc helpers ---------- */
@@ -208,7 +218,7 @@
 		};
 	}
 
-	function toast(msg, kind) {
+	function toast(kind, msg) {
 		if (!window.LRCToasts) return;
 		if (kind === 'error') window.LRCToasts.error(msg);
 		else if (kind === 'warn') window.LRCToasts.warn(msg);
@@ -227,7 +237,7 @@
 		var msg = copy
 			? copy.sentence + ' ' + copy.recovery
 			: ((e && e.message) ? e.message : t('Something went wrong.'));
-		toast(msg, 'error');
+		toast('error', msg);
 	}
 
 	/**
@@ -268,6 +278,38 @@
 			results.innerHTML = '';
 			results.hidden = true;
 			input.setAttribute('aria-expanded', 'false');
+			unanchorResults();
+		}
+
+		/* Inside a <dialog> the absolute dropdown is clipped by the dialog's
+		   own overflow + max-height — it can only be *scrolled* into view,
+		   never shown whole. Render it position:fixed against the viewport
+		   instead (top layer escapes every overflow ancestor), anchored to
+		   the picker's bottom edge; re-anchor while open on scroll/resize. */
+		var dlg = input.closest('dialog');
+		function anchorResults() {
+			if (!dlg) return;
+			var r = results.parentElement.getBoundingClientRect();
+			results.style.position = 'fixed';
+			results.style.left = r.left + 'px';
+			results.style.right = 'auto';
+			results.style.width = r.width + 'px';
+			results.style.top = r.bottom + 'px';
+			results.style.maxHeight = Math.max(96, window.innerHeight - r.bottom - 8) + 'px';
+			document.addEventListener('scroll', anchorResults, true);
+			window.addEventListener('resize', anchorResults);
+		}
+		function unanchorResults() {
+			if (!dlg) return;
+			results.style.position = results.style.left = results.style.right =
+				results.style.width = results.style.top = results.style.maxHeight = '';
+			document.removeEventListener('scroll', anchorResults, true);
+			window.removeEventListener('resize', anchorResults);
+		}
+		function showResults() {
+			results.hidden = false;
+			input.setAttribute('aria-expanded', 'true');
+			anchorResults();
 		}
 
 		function choose(item) {
@@ -310,8 +352,7 @@
 						text: cfg.emptyText || t('No matches')
 					}));
 				}
-				results.hidden = false;
-				input.setAttribute('aria-expanded', 'true');
+				showResults();
 			}).catch(function (e) {
 				if (e && e.name === 'AbortError') return;
 				results.innerHTML = '';
@@ -320,8 +361,7 @@
 					'aria-disabled': 'true', tabindex: '-1',
 					text: cfg.errorText || t('Search failed')
 				}));
-				results.hidden = false;
-				input.setAttribute('aria-expanded', 'true');
+				showResults();
 			});
 		}, 250);
 
