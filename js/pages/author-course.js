@@ -137,7 +137,7 @@
 		body.appendChild(labeledField(t('Minimum dwell time (seconds)'), dwell));
 
 		var kindSpecific = [];
-		if (m.kind === 'content') {
+		if (m.kind === 'lesson') {
 			var md = el('textarea', { class: 'lrc-input', rows: '8', maxlength: '50000' });
 			md.value = payload.body_markdown || '';
 			kindSpecific.push(labeledField(t('Content (Markdown)'), md));
@@ -181,7 +181,7 @@
 					return false;
 				}
 				var newPayload = Object.assign({}, payload);
-				if (m.kind === 'content') {
+				if (m.kind === 'lesson') {
 					newPayload.body_markdown = md.value;
 				} else if (m.kind === 'quiz' || m.kind === 'exam') {
 					if (!poolsCache.length) return false;

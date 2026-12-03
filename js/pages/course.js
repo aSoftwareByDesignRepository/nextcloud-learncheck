@@ -21,7 +21,7 @@
 	}
 
 	function kindLabel(kind) {
-		var map = { content: t('Lesson'), quiz: t('Quiz'), exam: t('Exam'), ack: t('Acknowledgement') };
+		var map = { lesson: t('Lesson'), quiz: t('Quiz'), exam: t('Exam'), ack: t('Acknowledgement') };
 		return map[kind] || kind;
 	}
 
@@ -57,7 +57,7 @@
 				document.createTextNode(t('Locked'))
 			]);
 		}
-		if (m.kind === 'content') {
+		if (m.kind === 'lesson') {
 			return el('button', {
 				class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('Open'),
 				'data-open': m.id, 'aria-label': t('Open lesson') + ': ' + m.title,

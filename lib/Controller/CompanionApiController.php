@@ -144,7 +144,7 @@ class CompanionApiController extends Controller
 				'position' => $m->getPosition(),
 				'required' => $m->getRequired() === 1,
 				'min_dwell_seconds' => $m->getMinDwellSeconds(),
-				'content_markdown' => $m->getKind() === 'content' ? (string)($payload['body_markdown'] ?? '') : null,
+				'content_markdown' => $m->getKind() === 'lesson' ? (string)($payload['body_markdown'] ?? '') : null,
 				'payload' => $m->getKind() === 'exam' ? ['online_only' => true] : $payload,
 				'online_only' => $m->getKind() === 'exam',
 			];

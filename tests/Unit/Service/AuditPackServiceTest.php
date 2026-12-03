@@ -128,7 +128,7 @@ final class AuditPackServiceTest extends TestCase
 		$this->completionService->method('courseContentHash')->willReturn($currentHash);
 		$module = new Module();
 		$module->setId(11);
-		$module->setKind('content');
+		$module->setKind('lesson');
 		$module->setTitle('Intro');
 		$module->setPosition(0);
 		$module->setPayloadJson('{"body":"fire hot"}');

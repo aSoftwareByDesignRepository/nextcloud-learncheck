@@ -7,7 +7,11 @@ namespace OCA\LearnCheck\Service;
 use OCA\LearnCheck\Exception\AppAccessDeniedException;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\RoleDeniedException;
+use OCP\Authentication\Exceptions\InvalidTokenException;
+use OCP\Authentication\Token\IProvider as ITokenProvider;
 use OCP\IGroupManager;
+use OCP\IRequest;
+use OCP\IUserManager;
 use OCP\IUserSession;
 
 /**
@@ -26,12 +30,49 @@ class AccessControlService
 		private readonly SettingsService $settings,
 		private readonly IGroupManager $groupManager,
 		private readonly IUserSession $userSession,
+		private readonly IUserManager $userManager,
+		private readonly IRequest $request,
+		private readonly ITokenProvider $tokenProvider,
 	) {
 	}
 
 	public function currentUid(): ?string
 	{
+		// An explicit Basic credential is the actor, not the ambient cookie
+		// session. Companion HTTP clients keep a persistent cookie jar, so a
+		// stale cookie would otherwise shadow the credential and attribute
+		// offline sync writes to the wrong user.
+		$auth = trim((string)$this->request->getHeader('Authorization'));
+		if (preg_match('/^Basic\s+(\S+)$/i', $auth, $m) === 1) {
+			$decoded = base64_decode($m[1], true);
+			if ($decoded !== false && str_contains($decoded, ':')) {
+				[$login, $secret] = explode(':', $decoded, 2);
+				if ($login !== '' && $secret !== '') {
+					return $this->uidFromBasicCredential($login, $secret);
+				}
+			}
+			return null; // malformed explicit credential — fail closed
+		}
 		return $this->userSession->getUser()?->getUID();
+	}
+
+	/**
+	 * Validate `login:secret` and return the uid it authenticates as. Token
+	 * owner identity is authoritative for app passwords; account-password
+	 * backends are the fallback. Null means the credential does not authenticate.
+	 */
+	private function uidFromBasicCredential(string $login, string $secret): ?string
+	{
+		try {
+			$token = $this->tokenProvider->getToken($secret);
+			if (hash_equals($token->getUID(), $login) || hash_equals($token->getLoginName(), $login)) {
+				return $token->getUID();
+			}
+		} catch (InvalidTokenException) {
+			// Not an app-password token — try user backends below.
+		}
+		$user = $this->userManager->checkPassword($login, $secret);
+		return $user === false ? null : $user->getUID();
 	}
 
 	public function requireUid(): string

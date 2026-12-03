@@ -191,7 +191,7 @@ final class DemoSeedServiceTest extends TestCase
 		$this->modules->expects($this->exactly(4))
 			->method('create')
 			->withConsecutive(
-				['owner', 11, $this->callback(static fn(array $a): bool => $a['kind'] === 'content')],
+				['owner', 11, $this->callback(static fn(array $a): bool => $a['kind'] === 'lesson')],
 				['owner', 11, $this->callback(static fn(array $a): bool => $a['kind'] === 'quiz' && $a['payload']['pool_id'] === 77)],
 				['owner', 11, $this->callback(static fn(array $a): bool => $a['kind'] === 'exam' && $a['payload']['pass_percent'] === 60)],
 				['owner', 11, $this->callback(static fn(array $a): bool => $a['kind'] === 'ack' && trim((string)$a['payload']['statement']) !== '')],

@@ -13,13 +13,13 @@ use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
 
 /**
- * Course modules (§10.1 module/modprog): content pages, quizzes, exams as
+ * Course modules (§10.1 module/modprog): lesson pages, quizzes, exams as
  * ordered units with sequential-path gating (MH-19 ack gate lives in the
  * exam module payload).
  */
 class ModuleService
 {
-	public const KINDS = ['content', 'quiz', 'exam', 'ack'];
+	public const KINDS = ['lesson', 'quiz', 'exam', 'ack'];
 
 	public function __construct(
 		private readonly ModuleMapper $modules,
@@ -31,9 +31,12 @@ class ModuleService
 	public function create(string $uid, int $courseId, array $data): Module
 	{
 		$this->courses->requireEditable($uid, $courseId);
-		$kind = (string)($data['kind'] ?? 'content');
+		$kind = (string)($data['kind'] ?? 'lesson');
+		if ($kind === 'content') {
+			$kind = 'lesson'; // narrow 1.0.0 compatibility shim; canonical storage is lesson
+		}
 		if (!in_array($kind, self::KINDS, true)) {
-			throw new ValidationException(['kind' => 'content|quiz|exam|ack']);
+			throw new ValidationException(['kind' => 'lesson|quiz|exam|ack']);
 		}
 		$title = trim((string)($data['title'] ?? ''));
 		if ($title === '') {
@@ -169,14 +172,14 @@ class ModuleService
 	}
 
 	/**
-	 * Record dwell seconds on a content module — capped per call to defeat
+	 * Record dwell seconds on a lesson module — capped per call to defeat
 	 * counter inflation, accumulated server-side (§10.5 MH-19).
 	 */
 	public function recordDwell(string $uid, int $moduleId, int $seconds): Modprog
 	{
 		$module = $this->requireModule($uid, $moduleId);
-		if ($module->getKind() !== 'content') {
-			throw new ValidationException(['module' => 'dwell is only valid for content modules']);
+		if ($module->getKind() !== 'lesson') {
+			throw new ValidationException(['module' => 'dwell is only valid for lesson modules']);
 		}
 		if (!$this->isUnlocked($uid, $module)) {
 			throw new \OCA\LearnCheck\Exception\DomainException('module_locked', 'Complete earlier modules first', 403);
@@ -261,7 +264,7 @@ class ModuleService
 	private function validatePayload(string $kind, array $payload): void
 	{
 		switch ($kind) {
-			case 'content':
+			case 'lesson':
 				// body_html is sanitized at render, not storage (edge:
 				// authors may embed raw markup; output escapes it).
 				break;

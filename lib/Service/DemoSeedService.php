@@ -85,7 +85,7 @@ class DemoSeedService
 		// Module 1 — welcome lesson
 		$this->modules->create($ownerUid, $cid, [
 			'title' => $this->l->t('Welcome'),
-			'kind' => 'content',
+			'kind' => 'lesson',
 			'payload' => ['body_markdown' => $this->l->t(
 				"LearnCheck turns any Nextcloud into a learning platform.\n\n- Courses are **paths**: lessons, quiz checkpoints, exams — in order or free.\n- Answers give instant feedback with explanations.\n- Finish this path and you earn a real, verifiable certificate.\n\nAuthors write lessons in rich text or markdown — your choice per module."
 			)],

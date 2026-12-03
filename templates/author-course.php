@@ -12,7 +12,7 @@
 				<div class="lrc-field"><label class="lrc-label" for="lrc-ac-mod-title"><?php p($l->t('Title')); ?></label><input id="lrc-ac-mod-title" class="lrc-input" type="text" /></div>
 				<div class="lrc-field"><label class="lrc-label" for="lrc-ac-mod-kind"><?php p($l->t('Kind')); ?></label>
 					<select id="lrc-ac-mod-kind" class="lrc-select">
-						<option value="content"><?php p($l->t('Content')); ?></option>
+						<option value="lesson"><?php p($l->t('Lesson')); ?></option>
 						<option value="quiz"><?php p($l->t('Quiz')); ?></option>
 						<option value="exam"><?php p($l->t('Exam')); ?></option>
 						<option value="ack"><?php p($l->t('Acknowledgement')); ?></option>

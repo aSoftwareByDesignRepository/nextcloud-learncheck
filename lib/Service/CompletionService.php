@@ -118,7 +118,7 @@ class CompletionService
 		if ($module->getKind() === 'ack') {
 			return $this->moduleService->markDone($uid, $moduleId);
 		}
-		if ($module->getKind() !== 'content') {
+		if ($module->getKind() !== 'lesson') {
 			throw new DomainException('not_ack_module', 'Module does not require acknowledgement', 422);
 		}
 		// Lesson completion is two-factor by design: minimum dwell AND an

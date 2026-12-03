@@ -208,7 +208,7 @@ class CourseApiController extends ApiController
 	public function moduleBody(int $moduleId): JSONResponse
 	{
 		$m = $this->modules->requireModule($this->uid(), $moduleId);
-		if ($m->getKind() !== 'content') {
+		if ($m->getKind() !== 'lesson') {
 			throw new \OCA\LearnCheck\Exception\NotFoundException();
 		}
 		if (!$this->modules->isUnlocked($this->uid(), $m)) {
