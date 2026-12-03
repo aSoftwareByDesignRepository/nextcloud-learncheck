@@ -153,6 +153,7 @@ class DutyTypeGateReadFacade
 	 */
 	private function auditBypass(string $uid, ?int $courseId, string $dutyTypeRef, string $reason): void
 	{
+		// best-effort: secondary audit write.
 		try {
 			$entry = new Ledger();
 			$entry->setUserId($uid);
