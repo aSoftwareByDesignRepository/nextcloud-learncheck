@@ -68,6 +68,7 @@ final class UpgradeBackupCatalog
 		'lrc_seat',
 		'lrc_share',
 		'lrc_studyplan',
+		'lrc_syncevent',
 	];
 
 	/** @var list<string> */
@@ -104,6 +105,7 @@ final class UpgradeBackupCatalog
 		'lrc_seat',
 		'lrc_share',
 		'lrc_studyplan',
+		'lrc_syncevent',
 	];
 
 	public static function isBackupTable(string $table): bool

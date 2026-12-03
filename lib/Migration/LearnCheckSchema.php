@@ -26,7 +26,7 @@ final class LearnCheckSchema
 		'lrc_obligation', 'lrc_completion', 'lrc_ledger', 'lrc_leaderoptin',
 		'lrc_pubshare', 'lrc_anonattempt', 'lrc_anonresp', 'lrc_import',
 		'lrc_aijob', 'lrc_aiusage', 'lrc_extgate', 'lrc_studyplan', 'lrc_daily', 'lrc_pref',
-		'lrc_seat',
+		'lrc_seat', 'lrc_syncevent',
 	];
 
 	public static function apply(ISchemaWrapper $schema): bool
@@ -274,7 +274,7 @@ final class LearnCheckSchema
 		if (!$schema->hasTable('lrc_response')) {
 			$t = $schema->createTable('lrc_response');
 			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
-			$t->addColumn('attempt_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('attempt_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 			$t->addColumn('question_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
 			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
 			$t->addColumn('payload', Types::TEXT, ['notnull' => true]);
@@ -304,6 +304,32 @@ final class LearnCheckSchema
 					$changed = true;
 				}
 			}
+			if ($t->hasColumn('attempt_id') && $t->getColumn('attempt_id')->getNotnull()) {
+				// Companion review events are append-only responses without an
+				// attempt container. NULL keeps the (attempt_id, question_id)
+				// unique index usable for real attempts on every supported DB.
+				$t->changeColumn('attempt_id', ['notnull' => false]);
+				$changed = true;
+			}
+		}
+
+		// ── lrc_syncevent (append-only companion event claim/fact) ─────
+		if (!$schema->hasTable('lrc_syncevent')) {
+			$t = $schema->createTable('lrc_syncevent');
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('question_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('correct', Types::SMALLINT, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('confidence', Types::SMALLINT, ['notnull' => false, 'unsigned' => true]);
+			$t->addColumn('payload', Types::TEXT, ['notnull' => false]);
+			$t->addColumn('occurred_at', Types::DATETIME, ['notnull' => true]);
+			$t->addColumn('client_uuid', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
+			$t->setPrimaryKey(['id'], 'lrc_sync_pk');
+			$t->addUniqueIndex(['user_id', 'client_uuid'], 'lrc_sync_uuid_uq');
+			$t->addIndex(['user_id', 'occurred_at'], 'lrc_sync_user_time');
+			$t->addIndex(['question_id'], 'lrc_sync_question');
+			$changed = true;
 		}
 
 		// ── lrc_review ──────────────────────────────────────────────
@@ -698,7 +724,7 @@ final class LearnCheckSchema
 			$t = $schema->createTable('lrc_aiusage');
 			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
 			$t->addColumn('scope', Types::STRING, ['notnull' => true, 'length' => 16]);
-			$t->addColumn('owner_uid', Types::STRING, ['notnull' => true, 'length' => 64, 'default' => '']);
+			$t->addColumn('owner_uid', Types::STRING, ['notnull' => true, 'length' => 64]);
 			$t->addColumn('day', Types::STRING, ['notnull' => true, 'length' => 10]);
 			$t->addColumn('used_count', Types::INTEGER, ['notnull' => true, 'default' => 0, 'unsigned' => true]);
 			$t->addColumn('updated_at', Types::DATETIME, ['notnull' => true]);
@@ -708,6 +734,14 @@ final class LearnCheckSchema
 			$t->addUniqueIndex(['scope', 'owner_uid', 'day'], 'lrc_aiusage_uq');
 			$t->addIndex(['day'], 'lrc_aiusage_day');
 			$changed = true;
+		} else {
+			$t = $schema->getTable('lrc_aiusage');
+			if ($t->hasColumn('owner_uid') && $t->getColumn('owner_uid')->getDefault() === '') {
+				// Oracle maps '' to NULL, so an empty-string default is not portable.
+				// Buckets always write an explicit owner ('__instance__' or a uid).
+				$t->changeColumn('owner_uid', ['notnull' => true, 'default' => null]);
+				$changed = true;
+			}
 		}
 
 		// ── lrc_extgate ─────────────────────────────────────────────

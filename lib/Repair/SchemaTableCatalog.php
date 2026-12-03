@@ -53,6 +53,7 @@ final class SchemaTableCatalog
 		'lrc_seat',
 		'lrc_share',
 		'lrc_studyplan',
+		'lrc_syncevent',
 	];
 
 	/** @var list<string> tables dropped intentionally by later migrations */

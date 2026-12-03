@@ -77,6 +77,7 @@ final class UninstallDropTables implements IRepairStep
 		'lrc_seat',
 		'lrc_share',
 		'lrc_studyplan',
+		'lrc_syncevent',
 	];
 
 	// The set of tables that must exist after current migrations —

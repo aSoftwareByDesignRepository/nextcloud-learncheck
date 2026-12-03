@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Controller;
 
 use OCA\LearnCheck\AppInfo\Application;
+use OCA\LearnCheck\Db\Response;
+use OCA\LearnCheck\Db\ResponseMapper;
+use OCA\LearnCheck\Db\Syncevent;
+use OCA\LearnCheck\Db\SynceventMapper;
 use OCA\LearnCheck\Service\AccessControlService;
 use OCA\LearnCheck\Service\AttemptService;
 use OCA\LearnCheck\Service\CardStateService;
@@ -21,6 +25,7 @@ use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\JSONResponse;
+use OCP\IDBConnection;
 use OCP\IRequest;
 use OCP\IUserSession;
 
@@ -45,6 +50,9 @@ class CompanionApiController extends Controller
 		private readonly ModuleService $modules,
 		private readonly LicenseService $license,
 		private readonly SettingsService $settings,
+		private readonly SynceventMapper $syncevents,
+		private readonly ResponseMapper $responses,
+		private readonly IDBConnection $db,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -214,6 +222,12 @@ class CompanionApiController extends Controller
 				$skipped++;
 				continue;
 			}
+			$answer = array_key_exists('answer', $ev) ? $ev['answer'] : null;
+			$answerJson = json_encode($answer, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+			if ($answerJson === false || strlen($answerJson) > 16000) {
+				$skipped++;
+				continue;
+			}
 			$occurredAt = null;
 			if (!empty($ev['occurred_at'])) {
 				try {
@@ -241,15 +255,70 @@ class CompanionApiController extends Controller
 				$skipped++;
 				continue; // course no longer visible — event dies here, once
 			}
-			// Idempotency: the ledger's client_uuid unique index is the
-			// atomic claim ticket — a replayed event is a full no-op
-			// (cardstate included), even under concurrent syncs (edge 38).
-			if (!$this->gamification->recordReviewClaimed($uid, $qid, $correct, null, $uuid, array_filter(['confidence' => $confidence, 'occurred_at' => $occurredAt?->format('c')], fn ($v) => $v !== null))) {
-				$deduped++;
+			// Idempotency: lrc_syncevent is the dedicated append-only claim and
+			// synchronized response fact. Claim + all side effects share one DB
+			// transaction, so a failure rolls the claim back and the client retry
+			// can apply later; a committed replay is a full no-op (edge 38, NN-08).
+			$eventPayload = array_filter([
+				'answer' => $answer,
+				'confidence' => $confidence,
+				'occurred_at' => $occurredAt?->format('c'),
+			], fn ($v) => $v !== null);
+			$eventJson = json_encode($eventPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+			if ($eventJson === false) {
+				$skipped++;
 				continue;
 			}
-			$this->cards->applyResult($uid, $qid, $correct, $occurredAt);
-			$applied++;
+			$this->db->beginTransaction();
+			try {
+				$claim = new Syncevent();
+				$claim->setUserId($uid);
+				$claim->setQuestionId($qid);
+				$claim->setCorrect($correct ? 1 : 0);
+				$claim->setConfidence($confidence);
+				$claim->setPayload($eventJson);
+				$claim->setOccurredAt($occurredAt !== null ? new \DateTime($occurredAt->format('c')) : new \DateTime());
+				$claim->setClientUuid($uuid);
+				if (!$this->syncevents->claim($claim)) {
+					$this->db->rollBack();
+					$deduped++;
+					continue;
+				}
+
+				$response = new Response();
+				$response->setAttemptId(null);
+				$response->setQuestionId($qid);
+				$response->setUserId($uid);
+				$response->setPayload($eventJson);
+				$response->setCorrect($correct ? 1 : 0);
+				$response->setAutoScored(0);
+				$response->setNeedsReview(0);
+				$response->setRespondedAt($occurredAt !== null ? new \DateTime($occurredAt->format('c')) : new \DateTime());
+				$response->setClientUuid($uuid);
+				$response->setConfidence($confidence);
+				$this->responses->insert($response);
+
+				// The ledger remains a gamification effect, not the sync claim. Its
+				// unique client_uuid is a second backstop for events written by older
+				// servers before lrc_syncevent existed.
+				if (!$this->gamification->recordReviewClaimed($uid, $qid, $correct, null, $uuid, array_filter(['confidence' => $confidence, 'occurred_at' => $occurredAt?->format('c')], fn ($v) => $v !== null))) {
+					// A legacy pre-syncevent ledger row means the older server already
+					// applied this client event. Do not commit a second response fact.
+					if ($this->db->inTransaction()) {
+						$this->db->rollBack();
+					}
+					$deduped++;
+					continue;
+				}
+				$this->cards->applyResult($uid, $qid, $correct, $occurredAt);
+				$this->db->commit();
+				$applied++;
+			} catch (\Throwable $e) {
+				if ($this->db->inTransaction()) {
+					$this->db->rollBack();
+				}
+				throw $e;
+			}
 		}
 		return new JSONResponse([
 			'applied' => $applied,

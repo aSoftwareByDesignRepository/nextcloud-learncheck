@@ -7,8 +7,8 @@ namespace OCA\LearnCheck\Db;
 use OCP\AppFramework\Db\Entity;
 
 /**
- * @method int getAttemptId()
- * @method void setAttemptId(int $v)
+ * @method ?int getAttemptId()
+ * @method void setAttemptId(?int $v)
  * @method int getQuestionId()
  * @method void setQuestionId(int $v)
  * @method string getUserId()
