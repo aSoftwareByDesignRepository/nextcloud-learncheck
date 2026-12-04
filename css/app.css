@@ -1197,3 +1197,15 @@ a.lrc-course-card:hover, a.lrc-course-card:focus-visible {
 	}
 }
 
+
+.lrc-mastery-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-2, 8px);
+}
+
+.lrc-mastery-item {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-1, 4px);
+}
