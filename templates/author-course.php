@@ -3,6 +3,14 @@
 ?>
 <section class="lrc-author-course" aria-labelledby="lrc-page-title" data-course-id="<?php p((string)($_['boot']['courseId'] ?? '')); ?>">
 	<div id="lrc-ac-course" class="lrc-card"></div>
+	<div class="lrc-card" id="lrc-ac-objectives-card">
+		<div class="lrc-pool__head">
+			<h2 class="lrc-section-title"><?php p($l->t('Learning objectives')); ?></h2>
+			<button id="lrc-ac-objective-add" class="lrc-btn lrc-btn--primary lrc-btn--small" type="button"><?php p($l->t('New objective')); ?></button>
+		</div>
+		<p class="lrc-field-hint"><?php p($l->t('Objectives connect lessons, practice, and exams to the skills learners should master.')); ?></p>
+		<div id="lrc-ac-objectives"></div>
+	</div>
 	<div class="lrc-split">
 		<div class="lrc-split__col">
 			<h2 class="lrc-section-title"><?php p($l->t('Modules')); ?></h2>

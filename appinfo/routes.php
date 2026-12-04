@@ -69,6 +69,16 @@ return [
 		['name' => 'courseApi#moduleBody', 'url' => '/api/v1/modules/{moduleId}/body', 'verb' => 'GET', 'requirements' => ['moduleId' => '\d+']],
 		['name' => 'courseApi#recordDwell', 'url' => '/api/v1/modules/{moduleId}/dwell', 'verb' => 'POST', 'requirements' => ['moduleId' => '\d+']],
 
+
+		// ── Learning objectives (learnability FM-01) ────────────────
+		['name' => 'objectiveApi#listForCourse', 'url' => '/api/v1/courses/{courseId}/objectives', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'objectiveApi#create', 'url' => '/api/v1/courses/{courseId}/objectives', 'verb' => 'POST', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'objectiveApi#get', 'url' => '/api/v1/objectives/{objectiveId}', 'verb' => 'GET', 'requirements' => ['objectiveId' => '\d+']],
+		['name' => 'objectiveApi#update', 'url' => '/api/v1/objectives/{objectiveId}', 'verb' => 'PUT', 'requirements' => ['objectiveId' => '\d+']],
+		['name' => 'objectiveApi#delete', 'url' => '/api/v1/objectives/{objectiveId}', 'verb' => 'DELETE', 'requirements' => ['objectiveId' => '\d+']],
+		['name' => 'objectiveApi#replaceLinks', 'url' => '/api/v1/objectives/{objectiveId}/links', 'verb' => 'PUT', 'requirements' => ['objectiveId' => '\d+']],
+		['name' => 'objectiveApi#replacePrereqs', 'url' => '/api/v1/objectives/{objectiveId}/prereqs', 'verb' => 'PUT', 'requirements' => ['objectiveId' => '\d+']],
+
 		// ── Learn API ─────────────────────────────────────────────────
 		['name' => 'learnApi#startAttempt', 'url' => '/api/v1/modules/{moduleId}/attempts', 'verb' => 'POST', 'requirements' => ['moduleId' => '\d+']],
 		['name' => 'learnApi#getAttempt', 'url' => '/api/v1/attempts/{attemptId}', 'verb' => 'GET', 'requirements' => ['attemptId' => '\d+']],

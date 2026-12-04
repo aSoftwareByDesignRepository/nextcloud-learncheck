@@ -468,6 +468,67 @@
           ]
         }
       ]
+    },
+    {
+      "id": "objective-create-required-copy",
+      "param": "learner_statement",
+      "description": "POST /api/v1/courses/{courseId}/objectives requires title and learner_statement; the author objective dialog collects and submits both.",
+      "errorCodes": [
+        "validation_failed",
+        "objective_title_duplicate"
+      ],
+      "server": [
+        {
+          "file": "lib/Service/ObjectiveService.php",
+          "needles": [
+            "learner_statement",
+            "validLearnerStatement",
+            "validTitle"
+          ]
+        }
+      ],
+      "web": [
+        {
+          "file": "js/pages/author-course.js",
+          "needles": [
+            "learner_statement",
+            "objectiveDialog",
+            "/objectives"
+          ]
+        }
+      ],
+      "mobile": null,
+      "mobileReason": "objective authoring is an author-only web surface in v1; the companion consumes learner-facing mastery projections and never creates objectives"
+    },
+    {
+      "id": "objective-cas-revision",
+      "param": "expected_revision",
+      "description": "Objective update/delete/link/prereq mutations require expected_revision; the web editor sends the revision from the loaded objective and the server returns conflict_stale_objective on staleness.",
+      "errorCodes": [
+        "conflict_stale_objective"
+      ],
+      "server": [
+        {
+          "file": "lib/Service/ObjectiveService.php",
+          "needles": [
+            "expected_revision",
+            "conflict_stale_objective",
+            "applyCas"
+          ]
+        }
+      ],
+      "web": [
+        {
+          "file": "js/pages/author-course.js",
+          "needles": [
+            "expected_revision",
+            "objective.revision",
+            "/objectives/"
+          ]
+        }
+      ],
+      "mobile": null,
+      "mobileReason": "objective authoring mutations are author-only web routes in v1; no companion mutate surface exists"
     }
   ]
 }

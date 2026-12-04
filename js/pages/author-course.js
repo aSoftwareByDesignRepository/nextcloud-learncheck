@@ -13,6 +13,8 @@
 	var courseId = document.querySelector('.lrc-author-course').dataset.courseId;
 
 	var poolsCache = [];
+	var modulesCache = [];
+	var objectivesCache = [];
 	var editorLibPromise = null;
 
 	/* ---------- lazy editor library ---------- */
@@ -248,6 +250,298 @@
 			.catch(LRC.handleError);
 	}
 
+
+	/* ---------- objectives ---------- */
+
+	function objectiveDialog(objective) {
+		var isEdit = !!objective;
+		var title = el('input', { class: 'lrc-input', type: 'text', name: 'title', required: 'required', maxlength: '191' });
+		title.value = objective ? objective.title : '';
+		var statement = el('textarea', { class: 'lrc-input', rows: '3', name: 'learner_statement', required: 'required', maxlength: '500' });
+		statement.value = objective ? objective.learner_statement : '';
+		var description = el('textarea', { class: 'lrc-input', rows: '2', name: 'description', maxlength: '4000' });
+		description.value = objective && objective.description ? objective.description : '';
+		var threshold = el('input', { class: 'lrc-input', type: 'number', name: 'mastery_threshold', min: '1', max: '100', step: '1' });
+		threshold.value = String(objective ? objective.mastery_threshold : 80);
+		var weight = el('input', { class: 'lrc-input', type: 'number', name: 'blueprint_weight', min: '1', max: '100', step: '1' });
+		weight.value = objective && objective.blueprint_weight ? String(objective.blueprint_weight) : '';
+		var parent = el('select', { class: 'lrc-select', name: 'parent_objective_id' }, [
+			el('option', { value: '', text: t('No parent objective') })
+		]);
+		objectivesCache.forEach(function (o) {
+			if (!isEdit || o.id !== objective.id) {
+				parent.appendChild(el('option', {
+					value: String(o.id), text: o.title,
+					selected: objective && objective.parent_objective_id === o.id ? 'selected' : null
+				}));
+			}
+		});
+
+		var body = el('div', { class: 'lrc-form' });
+		body.appendChild(labeledField(t('Objective title'), title));
+		body.appendChild(labeledField(t('Learner statement'), statement));
+		var more = el('details', { class: 'lrc-more-options' }, [
+			el('summary', { text: t('More options') }),
+			labeledField(t('Description'), description),
+			labeledField(t('Parent objective'), parent),
+			labeledField(t('Mastery threshold (percent)'), threshold),
+			labeledField(t('Intended exam weight (percent)'), weight)
+		]);
+		body.appendChild(more);
+
+		LRC.openDialog({
+			title: isEdit ? t('Edit objective') : t('New objective'),
+			wide: true,
+			body: body,
+			submitLabel: isEdit ? t('Save objective') : t('Create objective'),
+			onSubmit: function () {
+				var json = {
+					title: title.value.trim(),
+					learner_statement: statement.value.trim(),
+					description: description.value.trim() || null,
+					mastery_threshold: parseInt(threshold.value, 10),
+					blueprint_weight: weight.value.trim() === '' ? null : parseInt(weight.value, 10),
+					parent_objective_id: parent.value === '' ? null : parseInt(parent.value, 10)
+				};
+				if (json.title === '') {
+					LRC.markFieldError(title, t('Title required'));
+					return false;
+				}
+				if (json.learner_statement === '') {
+					LRC.markFieldError(statement, t('Learner statement required'));
+					return false;
+				}
+				if (isNaN(json.mastery_threshold) || json.mastery_threshold < 1 || json.mastery_threshold > 100) {
+					LRC.markFieldError(threshold, t('Enter a value from 1 to 100'));
+					return false;
+				}
+				if (json.blueprint_weight !== null && (isNaN(json.blueprint_weight) || json.blueprint_weight < 1 || json.blueprint_weight > 100)) {
+					LRC.markFieldError(weight, t('Enter a value from 1 to 100'));
+					return false;
+				}
+				var req = isEdit
+					? LRC.api('/objectives/' + objective.id, {
+						method: 'PUT', json: Object.assign({ expected_revision: objective.revision }, json)
+					})
+					: LRC.api('/courses/' + courseId + '/objectives', { method: 'POST', json: json });
+				return req.then(function () {
+					LRC.toast(isEdit ? t('Objective saved.') : t('Objective created.'), 'success');
+					load();
+				});
+			}
+		});
+	}
+
+	function targetLabel(row, modules, pools, questions) {
+		if (row.target_type === 'module') {
+			var m = modules.filter(function (x) { return x.id === row.target_id; })[0];
+			return m ? m.title : t('Missing module');
+		}
+		if (row.target_type === 'pool') {
+			var p = pools.filter(function (x) { return x.id === row.target_id; })[0];
+			return p ? p.title : t('Missing pool');
+		}
+		var q = questions.filter(function (x) { return x.id === row.target_id; })[0];
+		return q ? q.stem.slice(0, 90) : t('Missing question');
+	}
+
+	function fillTargetSelect(type, select, modules, pools, questions) {
+		select.textContent = '';
+		var rows = type === 'module' ? modules : (type === 'pool' ? pools : questions);
+		rows.forEach(function (row) {
+			var label = type === 'question' ? row.stem.slice(0, 90) : row.title;
+			select.appendChild(el('option', { value: String(row.id), text: label }));
+		});
+		select.disabled = rows.length === 0 ? 'disabled' : null;
+		return rows.length > 0;
+	}
+
+	function objectiveLinksDialog(objective) {
+		Promise.all([
+			LRC.api('/courses/' + courseId + '/modules?author=1'),
+			LRC.api('/courses/' + courseId + '/pools')
+		]).then(function (results) {
+			var modules = results[0].modules || [];
+			var pools = results[1].pools || [];
+			return Promise.all(pools.map(function (pool) {
+				return LRC.api('/pools/' + pool.id + '/questions').then(function (r) {
+					return (r.questions || []).map(function (q) {
+						q.pool_title = pool.title;
+						return q;
+					});
+				});
+			})).then(function (questionGroups) {
+				var questions = [];
+				questionGroups.forEach(function (group) { questions = questions.concat(group); });
+
+				var working = (objective.links || []).map(function (row) {
+					return { target_type: row.target_type, target_id: row.target_id, weight: row.weight };
+				});
+				var list = el('div', { class: 'lrc-form' });
+				var type = el('select', { class: 'lrc-select', name: 'target_type' }, [
+					el('option', { value: 'module', text: t('Module') }),
+					el('option', { value: 'pool', text: t('Question pool') }),
+					el('option', { value: 'question', text: t('Question') })
+				]);
+				var target = el('select', { class: 'lrc-select', name: 'target_id' });
+				var weight = el('input', { class: 'lrc-input', type: 'number', name: 'weight', min: '1', max: '5', step: '1', value: '3' });
+				var add = el('button', { class: 'lrc-btn lrc-btn--secondary', type: 'button', 'data-action': 'add-objective-link', text: t('Add link') });
+
+				function renderWorking() {
+					list.textContent = '';
+					if (!working.length) {
+						list.appendChild(el('p', { class: 'lrc-field-hint', text: t('No links yet. Link the content that teaches, practices, or assesses this objective.') }));
+					}
+					working.forEach(function (row, idx) {
+						var remove = el('button', { class: 'lrc-btn lrc-btn--ghost lrc-btn--small', type: 'button', text: t('Remove'), 'aria-label': t('Remove link') + ' ' + targetLabel(row, modules, pools, questions) });
+						remove.addEventListener('click', function () {
+							working.splice(idx, 1);
+							renderWorking();
+						});
+						list.appendChild(el('div', { class: 'lrc-question-row' }, [
+							LRC.badge('neutral', row.target_type),
+							el('span', { class: 'lrc-question-row__stem', text: targetLabel(row, modules, pools, questions) + ' · ' + t('Weight') + ' ' + row.weight }),
+							el('span', { class: 'lrc-question-row__actions' }, [remove])
+						]));
+					});
+				}
+
+				function syncTargets() {
+					if (!fillTargetSelect(type.value, target, modules, pools, questions)) {
+						add.disabled = 'disabled';
+					} else {
+						add.disabled = null;
+					}
+				}
+				type.addEventListener('change', syncTargets);
+				syncTargets();
+				add.addEventListener('click', function () {
+					if (!target.value) return;
+					var row = {
+						target_type: type.value,
+						target_id: parseInt(target.value, 10),
+						weight: Math.max(1, Math.min(5, parseInt(weight.value, 10) || 1))
+					};
+					working = working.filter(function (x) { return !(x.target_type === row.target_type && x.target_id === row.target_id); });
+					working.push(row);
+					renderWorking();
+				});
+
+				var body = el('div', { class: 'lrc-form' }, [
+					el('p', { class: 'lrc-field-hint', text: t('A link can point to a whole pool, one module, or one question. Duplicates are saved once with the latest weight.') }),
+					list,
+					el('div', { class: 'lrc-form lrc-objective-link-add' }, [
+						labeledField(t('Target type'), type),
+						labeledField(t('Target'), target),
+						labeledField(t('Evidence weight'), weight),
+						add
+					])
+				]);
+				renderWorking();
+
+				LRC.openDialog({
+					title: t('Map objective content'),
+					wide: true,
+					body: body,
+					submitLabel: t('Save links'),
+					onSubmit: function () {
+						return LRC.api('/objectives/' + objective.id + '/links', {
+							method: 'PUT',
+							json: { expected_revision: objective.revision, links: working }
+						}).then(function () {
+							LRC.toast(t('Objective links saved.'), 'success');
+							load();
+						});
+					}
+				});
+			});
+		}).catch(LRC.handleError);
+	}
+
+	function objectivePrereqsDialog(objective) {
+		var body = el('div', { class: 'lrc-form' });
+		body.appendChild(el('p', { class: 'lrc-field-hint', text: t('Choose what learners should master before this objective.') }));
+		var boxes = [];
+		objectivesCache.forEach(function (o) {
+			if (o.id === objective.id || !o.active) return;
+			var box = el('input', { type: 'checkbox', value: String(o.id), id: 'lrc-obj-pre-' + o.id });
+			box.checked = (objective.prereq_objective_ids || []).indexOf(o.id) !== -1;
+			boxes.push(box);
+			body.appendChild(el('div', { class: 'lrc-field' }, [
+				el('span', { class: 'lrc-qe-rule' }, [
+					box,
+					el('label', { 'for': 'lrc-obj-pre-' + o.id, class: 'lrc-label--inline', text: o.title })
+				])
+			]));
+		});
+		if (!boxes.length) {
+			body.appendChild(el('p', { class: 'lrc-field-hint', text: t('Create another active objective before adding prerequisites.') }));
+		}
+		LRC.openDialog({
+			title: t('Prerequisites'),
+			body: body,
+			submitLabel: t('Save prerequisites'),
+			onSubmit: function () {
+				var ids = boxes.filter(function (box) { return box.checked; }).map(function (box) { return parseInt(box.value, 10); });
+				return LRC.api('/objectives/' + objective.id + '/prereqs', {
+					method: 'PUT', json: { expected_revision: objective.revision, prereq_objective_ids: ids }
+				}).then(function () {
+					LRC.toast(t('Prerequisites saved.'), 'success');
+					load();
+				});
+			}
+		});
+	}
+
+	function archiveOrDeleteObjective(objective) {
+		LRC.confirmDialog(
+			t('Archive or delete this objective?'),
+			t('Objectives with links or learning evidence are archived so history stays meaningful. Unused objectives are deleted.')
+		).then(function (ok) {
+			if (!ok) return;
+			LRC.api('/objectives/' + objective.id, {
+				method: 'DELETE', json: { expected_revision: objective.revision }
+			}).then(function (r) {
+				LRC.toast(r && r.deleted ? t('Objective deleted.') : t('Objective archived.'), 'success');
+				load();
+			}).catch(LRC.handleError);
+		});
+	}
+
+	function renderObjectives(objectives) {
+		var host = document.getElementById('lrc-ac-objectives');
+		if (!host) return;
+		host.textContent = '';
+		if (!objectives.length) {
+			host.appendChild(el('p', { class: 'lrc-field-hint', text: t('No objectives yet. Create the first objective, then map lessons and questions to it.') }));
+			return;
+		}
+		objectives.forEach(function (o) {
+			var actions = [];
+			var edit = el('button', { class: 'lrc-btn lrc-btn--secondary lrc-btn--small', type: 'button', 'data-action': 'edit-objective', text: t('Edit') });
+			edit.addEventListener('click', function () { objectiveDialog(o); });
+			var links = el('button', { class: 'lrc-btn lrc-btn--secondary lrc-btn--small', type: 'button', 'data-action': 'map-objective', text: t('Map content') });
+			links.addEventListener('click', function () { objectiveLinksDialog(o); });
+			var prereqs = el('button', { class: 'lrc-btn lrc-btn--ghost lrc-btn--small', type: 'button', text: t('Prerequisites') });
+			prereqs.addEventListener('click', function () { objectivePrereqsDialog(o); });
+			var archive = el('button', { class: 'lrc-btn lrc-btn--danger lrc-btn--small', type: 'button', text: o.active ? t('Archive') : t('Delete') });
+			archive.addEventListener('click', function () { archiveOrDeleteObjective(o); });
+			actions = [edit, links, prereqs, archive];
+			host.appendChild(el('div', { class: 'lrc-objective-row lrc-card', 'data-objective-id': String(o.id) }, [
+				el('div', { class: 'lrc-objective-row__main' }, [
+					el('strong', { text: o.title }),
+					el('p', { class: 'lrc-field-hint', text: o.learner_statement }),
+					el('div', { class: 'lrc-objective-row__meta' }, [
+						o.active ? LRC.badge('success', t('Active')) : LRC.badge('neutral', t('Archived')),
+						LRC.badge('info', t('%s links', [(o.links || []).length])),
+						LRC.badge('neutral', t('%s prerequisites', [(o.prereq_objective_ids || []).length]))
+					])
+				]),
+				el('div', { class: 'lrc-objective-row__actions' }, actions)
+			]));
+		});
+	}
+
 	/* ---------- rendering ---------- */
 
 	function renderModules(modules) {
@@ -451,7 +745,12 @@
 			host.appendChild(pub);
 		}).catch(LRC.handleError);
 		LRC.api('/courses/' + courseId + '/modules?author=1').then(function (r) {
-			renderModules(r.modules || []);
+			modulesCache = r.modules || [];
+			renderModules(modulesCache);
+		}).catch(LRC.handleError);
+		LRC.api('/courses/' + courseId + '/objectives').then(function (r) {
+			objectivesCache = r.objectives || [];
+			renderObjectives(objectivesCache);
 		}).catch(LRC.handleError);
 		LRC.api('/courses/' + courseId + '/pools').then(function (r) {
 			poolsCache = r.pools || [];
@@ -486,6 +785,10 @@
 	}
 
 	kindSel.addEventListener('change', syncModuleKindFields);
+
+	document.getElementById('lrc-ac-objective-add').addEventListener('click', function () {
+		objectiveDialog(null);
+	});
 
 	document.getElementById('lrc-ac-pool-add').addEventListener('click', function () {
 		var input = document.getElementById('lrc-ac-pool-title');

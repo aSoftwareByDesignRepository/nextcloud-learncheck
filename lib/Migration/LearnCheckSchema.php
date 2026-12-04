@@ -26,7 +26,7 @@ final class LearnCheckSchema
 		'lrc_obligation', 'lrc_completion', 'lrc_ledger', 'lrc_leaderoptin',
 		'lrc_pubshare', 'lrc_anonattempt', 'lrc_anonresp', 'lrc_import',
 		'lrc_aijob', 'lrc_aiusage', 'lrc_extgate', 'lrc_studyplan', 'lrc_daily', 'lrc_pref',
-		'lrc_seat', 'lrc_syncevent',
+		'lrc_seat', 'lrc_syncevent', 'lrc_objective', 'lrc_objlink', 'lrc_objprereq',
 	];
 
 	public static function apply(ISchemaWrapper $schema): bool
@@ -313,6 +313,59 @@ final class LearnCheckSchema
 				$t->changeColumn('attempt_id', ['notnull' => false]);
 				$changed = true;
 			}
+		}
+
+
+		// ── learning objectives backbone (learnability FM-01) ───────
+		if (!$schema->hasTable('lrc_objective')) {
+			$t = $schema->createTable('lrc_objective');
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('course_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('title', Types::STRING, ['notnull' => true, 'length' => 191]);
+			$t->addColumn('learner_statement', Types::STRING, ['notnull' => true, 'length' => 500]);
+			$t->addColumn('description', Types::TEXT, ['notnull' => false]);
+			$t->addColumn('parent_objective_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			$t->addColumn('position', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('mastery_threshold', Types::SMALLINT, ['notnull' => true, 'default' => 80]);
+			$t->addColumn('blueprint_weight', Types::SMALLINT, ['notnull' => false, 'unsigned' => true]);
+			$t->addColumn('active', Types::SMALLINT, ['notnull' => true, 'default' => 1]);
+			$t->addColumn('revision', Types::INTEGER, ['notnull' => true, 'default' => 1, 'unsigned' => true]);
+			$t->addColumn('source_ref', Types::STRING, ['notnull' => false, 'length' => 191]);
+			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
+			$t->addColumn('updated_at', Types::DATETIME, ['notnull' => true]);
+			$t->setPrimaryKey(['id'], 'lrc_objective_pk');
+			$t->addUniqueIndex(['course_id', 'title'], 'lrc_objective_title_uq');
+			$t->addIndex(['course_id', 'active', 'position'], 'lrc_objective_course');
+			$changed = true;
+		}
+
+		if (!$schema->hasTable('lrc_objlink')) {
+			$t = $schema->createTable('lrc_objlink');
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('course_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('objective_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('target_type', Types::STRING, ['notnull' => true, 'length' => 16]);
+			$t->addColumn('target_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('weight', Types::SMALLINT, ['notnull' => true, 'default' => 1, 'unsigned' => true]);
+			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
+			$t->addColumn('updated_at', Types::DATETIME, ['notnull' => true]);
+			$t->setPrimaryKey(['id'], 'lrc_objlink_pk');
+			$t->addUniqueIndex(['objective_id', 'target_type', 'target_id'], 'lrc_objlink_uq');
+			$t->addIndex(['course_id', 'target_type', 'target_id'], 'lrc_objlink_target');
+			$changed = true;
+		}
+
+		if (!$schema->hasTable('lrc_objprereq')) {
+			$t = $schema->createTable('lrc_objprereq');
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('course_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('objective_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('prereq_objective_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
+			$t->setPrimaryKey(['id'], 'lrc_objprereq_pk');
+			$t->addUniqueIndex(['objective_id', 'prereq_objective_id'], 'lrc_objprereq_uq');
+			$t->addIndex(['course_id', 'prereq_objective_id'], 'lrc_objprereq_course');
+			$changed = true;
 		}
 
 		// ── lrc_syncevent (append-only companion event claim/fact) ─────
