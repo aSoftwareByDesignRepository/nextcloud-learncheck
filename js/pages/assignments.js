@@ -35,6 +35,9 @@
 		var fetches = courses.map(function (c) {
 			return LRC.api('/courses/' + c.id + '/assignments').then(function (r) {
 				(r.assignments || []).forEach(function (a) {
+					if (!a.active) {
+						return;
+					}
 					var card = el('div', { class: 'lrc-card' }, [
 						el('strong', { text: c.title }),
 						el('span', { text: ' · #' + a.id + (a.due_at ? ' · ' + t('due') + ' ' + a.due_at : '') }),

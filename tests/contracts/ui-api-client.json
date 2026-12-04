@@ -26,7 +26,10 @@
           "needles": [
             "targets",
             "target_type",
-            "target_id"
+            "target_id",
+            "wireType",
+            "'user'",
+            "'group'"
           ]
         }
       ],

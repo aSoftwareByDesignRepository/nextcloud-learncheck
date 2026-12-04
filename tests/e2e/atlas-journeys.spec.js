@@ -245,6 +245,21 @@ test.describe('ATLAS happy-path journeys', () => {
 			await expect(compliance).toContainText(mark, { timeout: 15_000 });
 			const dashboard = await api(managerPage, 'GET', '/reports/compliance');
 			expect((dashboard.assignments || []).some((row) => row.assignment_id === assignment.id)).toBe(true);
+
+			await managerPage.goto('/apps/learncheck/assignments');
+			const archiveCard = managerPage.locator('#lrc-asg-list .lrc-card').filter({ hasText: mark }).first();
+			await expect(archiveCard).toBeVisible();
+			const archiveResponse = managerPage.waitForResponse((response) =>
+				response.url().includes(`/apps/learncheck/api/v1/assignments/${assignment.id}/archive`)
+				&& response.request().method() === 'POST',
+			{ timeout: 15_000 });
+			await archiveCard.locator('.lrc-btn--danger').click();
+			expect((await archiveResponse).status()).toBe(200);
+			await expect(managerPage.locator('#lrc-asg-list .lrc-card').filter({ hasText: mark })).toHaveCount(0);
+			const reread = await api(managerPage, 'GET', `/courses/${fixture.courseId}/assignments`);
+			const archived = (reread.assignments || []).find((row) => row.id === assignment.id);
+			expect(archived).toBeTruthy();
+			expect(archived.active).toBe(false);
 		} finally {
 			if (managerSession) await managerSession.context.close().catch(() => {});
 			deleteFixtureUser(manager.uid);
