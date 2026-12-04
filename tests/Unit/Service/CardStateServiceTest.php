@@ -14,6 +14,7 @@ use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\QuestionMapper;
 use OCA\LearnCheck\Service\CardStateService;
 use OCA\LearnCheck\Service\LeitnerScheduler;
+use OCA\LearnCheck\Service\ModuleService;
 use OCA\LearnCheck\Service\UserClock;
 use Test\TestCase;
 
@@ -22,6 +23,7 @@ final class CardStateServiceTest extends TestCase
 	private CardstateMapper $states;
 	private QuestionMapper $questions;
 	private PoolMapper $pools;
+	private ModuleService $moduleService;
 	private AttemptMapper $attempts;
 	private CardStateService $service;
 
@@ -30,6 +32,8 @@ final class CardStateServiceTest extends TestCase
 		$this->states = $this->createMock(CardstateMapper::class);
 		$this->questions = $this->createMock(QuestionMapper::class);
 		$this->pools = $this->createMock(PoolMapper::class);
+		$this->moduleService = $this->createMock(ModuleService::class);
+		$this->moduleService->method('examPoolIds')->willReturn([]);
 		$this->attempts = $this->createMock(AttemptMapper::class);
 		$clock = $this->createMock(UserClock::class);
 		$clock->method('timezoneFor')->willReturn(new \DateTimeZone('UTC'));
@@ -37,6 +41,7 @@ final class CardStateServiceTest extends TestCase
 			$this->states,
 			$this->questions,
 			$this->pools,
+			$this->moduleService,
 			new LeitnerScheduler(),
 			$clock,
 			null,
@@ -187,6 +192,48 @@ final class CardStateServiceTest extends TestCase
 		$this->assertNull($r['components']['exam']);
 	}
 
+	public function testReadinessExcludesExamPoolsFromCardMasteryAndCoverage(): void
+	{
+		$practicePool = new Pool();
+		$practicePool->setId(1);
+		$examPool = new Pool();
+		$examPool->setId(2);
+		$practiceQuestions = [];
+		$states = [];
+		for ($id = 1; $id <= 50; $id++) {
+			$q = new Question();
+			$q->setId($id);
+			$q->setPoolId(1);
+			$q->setActive(1);
+			$practiceQuestions[] = $q;
+			$s = new Cardstate();
+			$s->setUserId('u1');
+			$s->setQuestionId($id);
+			$s->setBox(5);
+			$states[] = $s;
+		}
+		$examQuestion = new Question();
+		$examQuestion->setId(99);
+		$examQuestion->setPoolId(2);
+		$examQuestion->setActive(1);
+		$this->pools->method('findByCourse')->with(7)->willReturn([$practicePool, $examPool]);
+		$this->questions->method('findByPool')->willReturnCallback(static fn(int $poolId): array => $poolId === 1 ? $practiceQuestions : [$examQuestion]);
+		$this->states->method('findForUser')->with('u1')->willReturn($states);
+		$this->moduleService = $this->createMock(ModuleService::class);
+		$this->moduleService->method('examPoolIds')->with(7)->willReturn([2]);
+		$clock = $this->createMock(UserClock::class);
+		$clock->method('timezoneFor')->willReturn(new \DateTimeZone('UTC'));
+		$service = new CardStateService($this->states, $this->questions, $this->pools, $this->moduleService, new LeitnerScheduler(), $clock, null, null, $this->attempts);
+		$this->attempts->method('findForUserCourse')->willReturn([$this->examAttempt(100.0)]);
+
+		$r = $service->readiness('u1', 7);
+
+		$this->assertSame(50, $r['total']);
+		$this->assertSame(50, $r['seen']);
+		$this->assertSame(1.0, $r['components']['coverage']);
+		$this->assertSame(100, $r['score']);
+	}
+
 	public function testReadinessDoesNotFailOpenWhenAttemptMapperIsAbsent(): void
 	{
 		$this->seedReadinessCourse(50, array_fill_keys(range(1, 50), 5));
@@ -196,6 +243,7 @@ final class CardStateServiceTest extends TestCase
 			$this->states,
 			$this->questions,
 			$this->pools,
+			$this->moduleService,
 			new LeitnerScheduler(),
 			$clock,
 		);

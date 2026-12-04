@@ -162,6 +162,27 @@ class DemoSeedService
 			]);
 		}
 
+		// Exam questions live in a dedicated assessment pool. Copying the tour
+		// set keeps the demo concise without ever mixing certification items
+		// into practice, flashcards, daily challenge, or weak-spot repair.
+		$examPool = $this->questions->createPool($ownerUid, $cid, [
+			'title' => $this->l->t('Graduation exam questions'),
+			'description' => $this->l->t('Assessment-only copies of the tour questions.'),
+		]);
+		$examPid = (int)$examPool->getId();
+		$pos = 0;
+		foreach ($questions as $type => $q) {
+			$pos++;
+			$this->questions->createQuestion($ownerUid, $examPid, [
+				'type' => $type,
+				'stem' => $q['stem'],
+				'payload' => $q['payload'],
+				'explanation' => $q['explanation'],
+				'tags' => array_values(array_unique(array_merge($q['tags'], ['exam']))),
+				'position' => $pos,
+			]);
+		}
+
 		// Module 2 — practice checkpoint (no pass bar: it teaches, not gates)
 		$this->modules->create($ownerUid, $cid, [
 			'title' => $this->l->t('Practice checkpoint'),
@@ -174,7 +195,7 @@ class DemoSeedService
 			'title' => $this->l->t('Graduation exam'),
 			'kind' => 'exam',
 			'payload' => [
-				'pool_id' => $pid,
+				'pool_id' => $examPid,
 				'pass_percent' => 60,
 				'duration_minutes' => 10,
 				'question_count' => 5,

@@ -153,6 +153,23 @@ class ModuleService
 	}
 
 	/**
+	 * Pool ids backing exam modules in a course. Authorization belongs to the
+	 * caller; this is a composition invariant, not a read surface. A pool used
+	 * by any exam is assessment-bound even when another module references it.
+	 * @return list<int>
+	 */
+	public function examPoolIds(int $courseId): array
+	{
+		$out = [];
+		foreach ($this->modules->findByCourse($courseId) as $module) {
+			if ($module->getKind() === 'exam' && $module->getRefPoolId() !== null) {
+				$out[(int)$module->getRefPoolId()] = true;
+			}
+		}
+		return array_map('intval', array_keys($out));
+	}
+
+	/**
 	 * Sequential-path gate (§10.5): module N is unlocked iff every earlier
 	 * required module is completed. Free path: always unlocked.
 	 */
@@ -250,6 +267,18 @@ class ModuleService
 		$pool = $this->pools->findById($poolId);
 		if ($pool === null || (int)$pool->getCourseId() !== $courseId) {
 			throw new ValidationException(['payload.pool_id' => 'pool must belong to this course']);
+		}
+		$isExamModule = $module->getKind() === 'exam';
+		foreach ($this->modules->findByCourse($courseId) as $existing) {
+			if ($module->getId() !== null && (int)$existing->getId() === (int)$module->getId()) {
+				continue;
+			}
+			if ((int)$existing->getRefPoolId() !== $poolId) {
+				continue;
+			}
+			if (($existing->getKind() === 'exam') !== $isExamModule) {
+				throw new ValidationException(['payload.pool_id' => 'exam and practice modules may not share a question pool']);
+			}
 		}
 		$module->setRefPoolId($poolId);
 	}

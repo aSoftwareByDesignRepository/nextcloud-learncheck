@@ -118,13 +118,14 @@ class LearnApiController extends ApiController
 	{
 		$this->courses->requireVisible($this->uid(), $courseId);
 		$queue = [];
+		$examPoolIds = array_flip($this->modules->examPoolIds($courseId));
 		foreach ($this->cards->dueQueue($this->uid(), $courseId) as $cs) {
 			try {
 				$q = $this->questions->requireQuestion($this->uid(), (int)$cs->getQuestionId());
 			} catch (\Throwable) {
 				continue; // course no longer visible — drop from queue
 			}
-			if ($q->getActive() !== 1) {
+			if ($q->getActive() !== 1 || isset($examPoolIds[(int)$q->getPoolId()])) {
 				continue;
 			}
 			$queue[] = [
@@ -153,6 +154,9 @@ class LearnApiController extends ApiController
 		}
 		$q = $this->questions->requireQuestion($this->uid(), $questionId);
 		$pool = $this->questions->requirePool($this->uid(), (int)$q->getPoolId());
+		if (in_array((int)$pool->getId(), $this->modules->examPoolIds((int)$pool->getCourseId()), true)) {
+			throw new \OCA\LearnCheck\Exception\DomainException('exam_pool_practice_forbidden', 'Questions bound to an exam stay out of practice', 422);
+		}
 		// client_uuid dedupes the WHOLE operation via the ledger's unique
 		// index — claimed atomically before side effects, so a concurrent
 		// retry can never move the card twice or re-award XP (edge 14).

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\LearnCheck\Tests\Unit\Service;
 
+use OCA\LearnCheck\Db\Cardstate;
 use OCA\LearnCheck\Db\Daily;
 use OCA\LearnCheck\Db\DailyMapper;
 use OCA\LearnCheck\Db\Pool;
@@ -20,6 +21,7 @@ use OCA\LearnCheck\Service\CardStateService;
 use OCA\LearnCheck\Service\CourseService;
 use OCA\LearnCheck\Service\GamificationService;
 use OCA\LearnCheck\Service\LearningService;
+use OCA\LearnCheck\Service\ModuleService;
 use OCA\LearnCheck\Service\QuestionService;
 use OCA\LearnCheck\Service\ScoringService;
 use OCA\LearnCheck\Service\UserClock;
@@ -29,6 +31,7 @@ use Test\TestCase;
 final class LearningServiceTest extends TestCase
 {
 	private CourseService $courses;
+	private ModuleService $moduleService;
 	private QuestionMapper $questions;
 	private PoolMapper $pools;
 	private ResponseMapper $responses;
@@ -37,12 +40,16 @@ final class LearningServiceTest extends TestCase
 	private CardStateService $cards;
 	private GamificationService $gamification;
 	private LearningService $s;
+	/** @var list<int> */
+	private array $examPoolIds = [];
 
 	private const COURSE = 7;
 
 	protected function setUp(): void
 	{
 		$this->courses = $this->createMock(CourseService::class);
+		$this->moduleService = $this->createMock(ModuleService::class);
+		$this->moduleService->method('examPoolIds')->willReturnCallback(fn (): array => $this->examPoolIds);
 		$this->questions = $this->createMock(QuestionMapper::class);
 		$this->pools = $this->createMock(PoolMapper::class);
 		$this->responses = $this->createMock(ResponseMapper::class);
@@ -54,6 +61,7 @@ final class LearningServiceTest extends TestCase
 		$config->method('getUserValue')->willReturn('');
 		$this->s = new LearningService(
 			$this->courses,
+			$this->moduleService,
 			$this->createMock(QuestionService::class),
 			$this->questions,
 			$this->pools,
@@ -79,6 +87,13 @@ final class LearningServiceTest extends TestCase
 		$q->setActive($active);
 		$q->setPayload($payload ?? json_encode(['options' => [['id' => 'a', 'correct' => true], ['id' => 'b']]]));
 		return $q;
+	}
+
+	private function cardstate(int $qid): Cardstate
+	{
+		$cs = new Cardstate();
+		$cs->setQuestionId($qid);
+		return $cs;
 	}
 
 	private function response(int $qid, ?int $correct, ?int $confidence = null, ?int $elapsedMs = null): Response
@@ -111,6 +126,27 @@ final class LearningServiceTest extends TestCase
 	}
 
 	// ── weakSpots ─────────────────────────────────────────────────
+
+	public function testWeakSpotsExcludesExamPoolQuestions(): void
+	{
+		$this->examPoolIds = [2];
+		$practicePool = new Pool();
+		$practicePool->setId(1);
+		$examPool = new Pool();
+		$examPool->setId(2);
+		$practiceQuestion = $this->question(1);
+		$examQuestion = $this->question(2);
+		$examQuestion->setPoolId(2);
+		$this->pools->method('findByCourse')->with(self::COURSE)->willReturn([$practicePool, $examPool]);
+		$this->questions->method('findByPool')->willReturnCallback(fn (int $poolId) => $poolId === 1 ? [$practiceQuestion] : [$examQuestion]);
+		$this->responses->method('findForUser')->willReturn([
+			$this->response(1, 0),
+			$this->response(2, 0),
+			$this->response(2, 0),
+		]);
+
+		$this->assertSame([1], array_column($this->s->weakSpots('u1', self::COURSE), 'question_id'));
+	}
 
 	public function testWeakSpotsReturnsEvidenceBackedLearnerSafeRows(): void
 	{
@@ -521,6 +557,44 @@ final class LearningServiceTest extends TestCase
 		$this->assertNotContains(6, $ids, 'freetext requires review and cannot be auto-scored by the daily endpoint');
 	}
 
+	public function testDailyChallengeExcludesExamPoolQuestions(): void
+	{
+		$this->examPoolIds = [2];
+		$practicePool = new Pool();
+		$practicePool->setId(1);
+		$examPool = new Pool();
+		$examPool->setId(2);
+		$practice = [];
+		$exam = [];
+		for ($i = 1; $i <= 5; $i++) {
+			$practice[] = $this->question($i);
+			$eq = $this->question($i + 10);
+			$eq->setPoolId(2);
+			$exam[] = $eq;
+		}
+		$this->pools->method('findByCourse')->with(self::COURSE)->willReturn([$practicePool, $examPool]);
+		$this->questions->method('findByPool')->willReturnCallback(fn (int $poolId) => $poolId === 1 ? $practice : $exam);
+		$byId = [];
+		foreach (array_merge($practice, $exam) as $q) {
+			$byId[$q->getId()] = $q;
+		}
+		$this->questions->method('findByIds')->willReturnCallback(fn (array $ids) => array_values(array_intersect_key($byId, array_flip($ids))));
+		$this->dailies->method('findForCourseDay')->willReturn(null);
+		$this->gamification->method('hasClientEntry')->willReturn(false);
+		$inserted = null;
+		$this->dailies->method('insert')->willReturnCallback(function (Daily $d) use (&$inserted) {
+			$inserted = $d;
+			return $d;
+		});
+
+		$result = $this->s->dailyChallenge('u1', self::COURSE);
+
+		$this->assertCount(5, $result['questions']);
+		foreach (json_decode($inserted->getQuestionIds(), true) as $id) {
+			$this->assertLessThanOrEqual(5, $id, 'exam-pool question leaked into daily challenge');
+		}
+	}
+
 	public function testDailyChallengeGenerationIsDeterministic(): void
 	{
 		// Same course+day must always pick the same ordered five — the seed
@@ -835,7 +909,8 @@ final class LearningServiceTest extends TestCase
 		$plan->setCourseId(self::COURSE);
 		$plan->setTargetDate($this->todayPlus('+30 days'));
 		$plan->setDailyTarget(10);
-		$this->cards->method('dueQueue')->with('u1', self::COURSE, 500)->willReturn(array_fill(0, 5, new \stdClass()));
+		$this->seedPool(array_map(fn (int $id) => $this->question($id), range(1, 5)));
+		$this->cards->method('dueQueue')->with('u1', self::COURSE, 500)->willReturn(array_map(fn (int $id) => $this->cardstate($id), range(1, 5)));
 		$out = $this->s->studyPlanOut($plan, 'u1');
 		$this->assertSame(5, $out['remaining_due']);
 		$this->assertTrue($out['on_track']);
@@ -848,7 +923,8 @@ final class LearningServiceTest extends TestCase
 		$plan->setCourseId(self::COURSE);
 		$plan->setTargetDate($this->todayPlus('+0 days'));
 		$plan->setDailyTarget(10);
-		$this->cards->method('dueQueue')->willReturn(array_fill(0, 11, new \stdClass()));
+		$this->seedPool(array_map(fn (int $id) => $this->question($id), range(1, 11)));
+		$this->cards->method('dueQueue')->willReturn(array_map(fn (int $id) => $this->cardstate($id), range(1, 11)));
 		$out = $this->s->studyPlanOut($plan, 'u1');
 		$this->assertSame(11, $out['remaining_due']);
 		$this->assertFalse($out['on_track']);

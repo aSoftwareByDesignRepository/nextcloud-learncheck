@@ -21,6 +21,7 @@ class CardStateService
 		private readonly CardstateMapper $states,
 		private readonly QuestionMapper $questions,
 		private readonly PoolMapper $pools,
+		private readonly ModuleService $moduleService,
 		private readonly LeitnerScheduler $scheduler,
 		private readonly UserClock $clock,
 		private readonly ?FsrsLiteScheduler $fsrs = null,
@@ -129,7 +130,13 @@ class CardStateService
 		$total = 0;
 		$sumBoxes = 0;
 		$seen = 0;
+		$examPoolIds = array_flip($this->moduleService->examPoolIds($courseId));
 		foreach ($this->pools->findByCourse($courseId) as $pool) {
+			if (isset($examPoolIds[(int)$pool->getId()])) {
+				// Certification items are evidence through exam scores only; they
+				// must not permanently depress card coverage/mastery.
+				continue;
+			}
 			foreach ($this->questions->findByPool((int)$pool->getId()) as $q) {
 				if ($q->getActive() !== 1) {
 					continue;

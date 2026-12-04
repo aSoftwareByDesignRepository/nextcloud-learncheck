@@ -77,6 +77,9 @@ class AttemptService
 		if ($pool === null || (int)$pool->getCourseId() !== (int)$module->getCourseId()) {
 			throw new ValidationException(['pool_id' => 'module pool invalid']);
 		}
+		if ($module->getKind() !== 'exam' && in_array($poolId, $this->moduleService->examPoolIds((int)$module->getCourseId()), true)) {
+			throw new DomainException('exam_pool_practice_forbidden', 'Questions bound to an exam stay out of practice', 422);
+		}
 		$payload = json_decode((string)$module->getPayloadJson(), true) ?: [];
 		$all = array_values(array_filter(
 			$this->questions->findByPool($poolId),
@@ -589,8 +592,9 @@ class AttemptService
 			return $sampled;
 		}
 		$candidates = [];
+		$examPoolIds = array_flip($this->moduleService->examPoolIds($courseId));
 		foreach ($this->pools->findByCourse($courseId) as $otherPool) {
-			if ((int)$otherPool->getId() === $poolId) {
+			if ((int)$otherPool->getId() === $poolId || isset($examPoolIds[(int)$otherPool->getId()])) {
 				continue;
 			}
 			foreach ($this->questions->findByPool((int)$otherPool->getId()) as $q) {

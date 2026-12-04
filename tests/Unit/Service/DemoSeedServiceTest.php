@@ -179,13 +179,15 @@ final class DemoSeedServiceTest extends TestCase
 		$this->courses->method('create')->willReturn($this->courseFixture());
 		$pool = new Pool();
 		$pool->setId(77);
-		$this->questions->method('createPool')->willReturn($pool);
+		$examPool = new Pool();
+		$examPool->setId(78);
+		$this->questions->method('createPool')->willReturnOnConsecutiveCalls($pool, $examPool);
 
 		$created = [];
-		$this->questions->expects($this->exactly(6))
+		$this->questions->expects($this->exactly(12))
 			->method('createQuestion')
 			->willReturnCallback(static function (string $uid, int $pid, array $data) use (&$created): \OCA\LearnCheck\Db\Question {
-				$created[] = $data;
+				$created[] = $data + ['_pool_id' => $pid];
 				return new \OCA\LearnCheck\Db\Question();
 			});
 		$this->modules->expects($this->exactly(4))
@@ -193,15 +195,17 @@ final class DemoSeedServiceTest extends TestCase
 			->withConsecutive(
 				['owner', 11, $this->callback(static fn(array $a): bool => $a['kind'] === 'lesson')],
 				['owner', 11, $this->callback(static fn(array $a): bool => $a['kind'] === 'quiz' && $a['payload']['pool_id'] === 77)],
-				['owner', 11, $this->callback(static fn(array $a): bool => $a['kind'] === 'exam' && $a['payload']['pass_percent'] === 60)],
+				['owner', 11, $this->callback(static fn(array $a): bool => $a['kind'] === 'exam' && $a['payload']['pool_id'] === 78 && $a['payload']['pass_percent'] === 60)],
 				['owner', 11, $this->callback(static fn(array $a): bool => $a['kind'] === 'ack' && trim((string)$a['payload']['statement']) !== '')],
 			);
 		$this->settings->expects($this->once())->method('markDemoSeeded');
 		$this->assertSame(11, $this->s->seed('owner')?->getId());
 
 		// one of each supported type, in order 1..6 — every payload field matters
-		$this->assertSame(['single', 'multi', 'truefalse', 'freetext', 'numeric', 'ordering'], array_column($created, 'type'));
-		$this->assertSame([1, 2, 3, 4, 5, 6], array_column($created, 'position'));
+		$this->assertSame(['single', 'multi', 'truefalse', 'freetext', 'numeric', 'ordering'], array_column(array_slice($created, 0, 6), 'type'));
+		$this->assertSame([1, 2, 3, 4, 5, 6], array_column(array_slice($created, 0, 6), 'position'));
+		$this->assertSame(array_fill(0, 6, 77), array_column(array_slice($created, 0, 6), '_pool_id'));
+		$this->assertSame(array_fill(0, 6, 78), array_column(array_slice($created, 6, 6), '_pool_id'));
 		foreach ($created as $q) {
 			$this->assertNotSame('', (string)$q['stem']);
 			$this->assertNotSame('', (string)$q['explanation']);

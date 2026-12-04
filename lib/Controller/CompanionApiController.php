@@ -133,8 +133,14 @@ class CompanionApiController extends Controller
 				];
 			}
 		}
+		$packQuestionIds = array_fill_keys(array_map('intval', array_column($outQuestions, 'id')), true);
 		$due = [];
 		foreach ($this->cards->dueQueue($uid, $courseId, $limit) as $cs) {
+			if (!isset($packQuestionIds[(int)$cs->getQuestionId()])) {
+				// Legacy/forged exam card state must not reach the companion even
+				// though the question itself is correctly absent from the pack.
+				continue;
+			}
 			$due[] = [
 				'question_id' => $cs->getQuestionId(),
 				'box' => $cs->getBox(),
@@ -259,6 +265,14 @@ class CompanionApiController extends Controller
 			} catch (\Throwable) {
 				$skipped++;
 				continue; // course no longer visible — event dies here, once
+			}
+			$pool = $this->questions->requirePool($uid, (int)$question->getPoolId());
+			if (in_array((int)$pool->getId(), $this->modules->examPoolIds((int)$pool->getCourseId()), true)) {
+				// Historical or forged packs must not turn exam-bound questions into
+				// offline practice state. The event is consumed permanently: retrying
+				// it cannot make the prohibited mutation safe later.
+				$skipped++;
+				continue;
 			}
 			$recallRaw = array_key_exists('recall', $ev) ? $ev['recall'] : null;
 			try {

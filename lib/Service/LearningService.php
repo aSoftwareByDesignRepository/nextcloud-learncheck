@@ -24,6 +24,7 @@ class LearningService
 {
 	public function __construct(
 		private readonly CourseService $courses,
+		private readonly ModuleService $moduleService,
 		private readonly QuestionService $questionService,
 		private readonly QuestionMapper $questions,
 		private readonly PoolMapper $pools,
@@ -271,9 +272,14 @@ class LearningService
 		$remainingDue = null;
 		$onTrack = null;
 		if ($uid !== null && $plan->getCourseId() !== null) {
-			// Honest v1 signal: today's outstanding due cards vs the plan's
-			// remaining capacity. It is a heuristic, never a certification.
-			$remainingDue = count($this->cards->dueQueue($uid, (int)$plan->getCourseId(), 500));
+			// Honest v1 signal: today's outstanding due practice cards vs the
+			// plan's remaining capacity. Exam-pool and inactive questions never
+			// count toward a practice plan (NN-LMX-02).
+			$practiceQuestions = $this->activeQuestions((int)$plan->getCourseId());
+			$remainingDue = count(array_filter(
+				$this->cards->dueQueue($uid, (int)$plan->getCourseId(), 500),
+				fn ($cs) => isset($practiceQuestions[(int)$cs->getQuestionId()])
+			));
 			$capacity = $plan->getDailyTarget() * max(1, $daysLeft ?? 1);
 			$onTrack = $remainingDue <= $capacity;
 		}
@@ -296,7 +302,13 @@ class LearningService
 	private function activeQuestions(int $courseId): array
 	{
 		$out = [];
+		$examPoolIds = array_flip($this->moduleService->examPoolIds($courseId));
 		foreach ($this->pools->findByCourse($courseId) as $pool) {
+			if (isset($examPoolIds[(int)$pool->getId()])) {
+				// Assessment-bound questions never enter practice/remediation
+				// surfaces (NN-LMX-02), even when the same pool also has a quiz.
+				continue;
+			}
 			foreach ($this->questions->findByPool((int)$pool->getId()) as $q) {
 				if ($q->getActive() === 1) {
 					$out[(int)$q->getId()] = $q;

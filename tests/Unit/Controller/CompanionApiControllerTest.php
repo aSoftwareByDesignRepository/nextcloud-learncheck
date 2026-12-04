@@ -6,6 +6,7 @@ namespace OCA\LearnCheck\Tests\Unit\Controller;
 
 use OCA\LearnCheck\Controller\CompanionApiController;
 use OCA\LearnCheck\Db\Cardstate;
+use OCA\LearnCheck\Db\Pool;
 use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\ResponseMapper;
 use OCA\LearnCheck\Db\SynceventMapper;
@@ -49,8 +50,15 @@ final class CompanionApiControllerTest extends TestCase
 
 		$question = new Question();
 		$question->setType('single');
+		$question->setPoolId(10);
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setCourseId(7);
 		$questions = $this->createMock(QuestionService::class);
 		$questions->method('requireQuestion')->with('learner1', 5)->willReturn($question);
+		$questions->method('requirePool')->with('learner1', 10)->willReturn($pool);
+		$modules = $this->createMock(ModuleService::class);
+		$modules->method('examPoolIds')->with(7)->willReturn([]);
 
 		$syncEvents = $this->createMock(SynceventMapper::class);
 		$syncEvents->method('claim')->willReturn(true);
@@ -88,7 +96,7 @@ final class CompanionApiControllerTest extends TestCase
 			$this->createMock(AttemptService::class),
 			$gamification,
 			$this->createMock(ObligationService::class),
-			$this->createMock(ModuleService::class),
+			$modules,
 			$this->createMock(LicenseService::class),
 			$this->createMock(SettingsService::class),
 			$syncEvents,
@@ -109,5 +117,67 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertSame($occurred->format('c'), $gamificationArgs[6]->format('c'));
 		$this->assertInstanceOf(\DateTimeInterface::class, $cardArgs[3]);
 		$this->assertSame($occurred->format('c'), $cardArgs[3]->format('c'));
+	}
+
+	public function testSyncSkipsExamPoolPracticeEventBeforeAnyMutation(): void
+	{
+		$events = [[
+			'question_id' => 5,
+			'correct' => true,
+			'client_uuid' => 'cu-companion-exam',
+			'answer' => 'a',
+		]];
+		$request = $this->createMock(IRequest::class);
+		$request->method('getParam')->willReturnMap([['events', [], $events]]);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('learner1');
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+
+		$question = new Question();
+		$question->setType('single');
+		$question->setPoolId(10);
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setCourseId(7);
+		$questions = $this->createMock(QuestionService::class);
+		$questions->method('requireQuestion')->willReturn($question);
+		$questions->method('requirePool')->willReturn($pool);
+		$modules = $this->createMock(ModuleService::class);
+		$modules->method('examPoolIds')->with(7)->willReturn([10]);
+
+		$syncEvents = $this->createMock(SynceventMapper::class);
+		$syncEvents->expects($this->never())->method('claim');
+		$responses = $this->createMock(ResponseMapper::class);
+		$responses->expects($this->never())->method('insert');
+		$gamification = $this->createMock(GamificationService::class);
+		$gamification->expects($this->never())->method('recordReviewClaimed');
+		$cards = $this->createMock(CardStateService::class);
+		$cards->expects($this->never())->method('applyResult');
+		$db = $this->createMock(IDBConnection::class);
+		$db->method('inTransaction')->willReturn(true);
+
+		$controller = new CompanionApiController(
+			$request,
+			$session,
+			$this->createMock(AccessControlService::class),
+			$this->createMock(CourseService::class),
+			$questions,
+			$cards,
+			$this->createMock(AttemptService::class),
+			$gamification,
+			$this->createMock(ObligationService::class),
+			$modules,
+			$this->createMock(LicenseService::class),
+			$this->createMock(SettingsService::class),
+			$syncEvents,
+			$responses,
+			$this->createMock(PreferenceService::class),
+			$db,
+		);
+
+		$data = $controller->sync()->getData();
+		$this->assertSame(0, $data['applied']);
+		$this->assertSame(1, $data['skipped']);
 	}
 }
