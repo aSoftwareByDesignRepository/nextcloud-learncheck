@@ -16,9 +16,10 @@
 		if (type === 'all') {
 			targets = [{ target_type: 'all', target_id: 'all' }];
 		} else {
+			var wireType = type === 'users' ? 'user' : 'group';
 			targets = document.getElementById('lrc-asg-targets').value.split(',')
 				.map(function (s) { return s.trim(); }).filter(Boolean)
-				.map(function (id) { return { target_type: type, target_id: id }; });
+				.map(function (id) { return { target_type: wireType, target_id: id }; });
 		}
 		LRC.api('/assignments', { method: 'POST', json: {
 			course_id: parseInt(courseSel.value, 10),
