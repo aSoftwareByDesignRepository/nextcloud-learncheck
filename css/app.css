@@ -1104,6 +1104,15 @@ a.lrc-course-card:hover, a.lrc-course-card:focus-visible {
 	font-weight: 600;
 }
 
+
+.lrc-blueprint-warnings {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-1, 4px);
+	margin: var(--lrc-space-2, 8px) 0 0;
+	padding-inline-start: var(--lrc-space-5, 20px);
+}
+
 .lrc-objective-row {
 	display: flex;
 	align-items: flex-start;

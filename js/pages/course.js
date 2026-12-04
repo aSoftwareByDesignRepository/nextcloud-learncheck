@@ -96,9 +96,9 @@
 	function uncertaintyText(item) {
 		var count = item.evidence_count || 0;
 		if (count === 0) return t('No evidence yet — practice before relying on this estimate.');
-		if ((item.uncertainty || 0) >= 0.5) return t('Very uncertain — based on only %s evidence answer(s).', [count]);
-		if ((item.uncertainty || 0) >= 0.25) return t('Still uncertain — based on %s evidence answer(s).', [count]);
-		return t('Based on %s evidence answer(s).', [count]);
+		if ((item.uncertainty || 0) >= 0.5) return t('Very uncertain — evidence answers: only %s.', [count]);
+		if ((item.uncertainty || 0) >= 0.25) return t('Still uncertain — evidence answers: %s.', [count]);
+		return t('Evidence answers: %s.', [count]);
 	}
 
 	function renderMastery(host, mastery) {
@@ -141,7 +141,7 @@
 		host.appendChild(list);
 		var unmapped = mastery.unmapped_coverage || {};
 		if ((unmapped.response_count || 0) > 0) {
-			host.appendChild(el('p', { class: 'lrc-muted', text: t('%s evidence answer(s) are not linked to objectives yet and are not counted above.', [unmapped.response_count]) }));
+			host.appendChild(el('p', { class: 'lrc-muted', text: t('Unlinked evidence answers not counted above: %s.', [unmapped.response_count]) }));
 		}
 	}
 
