@@ -207,6 +207,8 @@ OC.L10N.register(
 	"Flashcards" : "Lernkarten",
 	"Gamification" : "Gamifizierung",
 	"Graduation exam" : "Abschlussprüfung",
+	"Graduation exam questions" : "Fragen zur Abschlussprüfung",
+	"Assessment-only copies of the tour questions." : "Nur für die Prüfung bestimmte Kopien der Tour-Fragen.",
 	"Groups" : "Gruppen",
 	"How many question types does LearnCheck support?" : "Wie viele Fragetypen unterstützt LearnCheck?",
 	"I acknowledge the AI data-protection notice" : "Ich bestätige den KI-Datenschutzhinweis",
@@ -918,6 +920,8 @@ OC.L10N.register(
 	"Delete this pool?" : "Diesen Fragenpool löschen?",
 	"Unused pools and their questions are removed. Pools bound to modules, shares, flags, or learner history cannot be deleted." : "Ungenutzte Fragenpools und ihre Fragen werden entfernt. Fragenpools, die an Module, Freigaben, Markierungen oder Lernverläufe gebunden sind, können nicht gelöscht werden.",
 	"This pool is in use and cannot be deleted." : "Dieser Fragenpool wird verwendet und kann nicht gelöscht werden.",
-	"Remove it from modules and retire shares first. Existing learner history cannot be deleted." : "Entfernen Sie ihn zuerst aus Modulen und deaktivieren Sie Freigaben. Vorhandene Lernverläufe können nicht gelöscht werden."
+	"Remove it from modules and retire shares first. Existing learner history cannot be deleted." : "Entfernen Sie ihn zuerst aus Modulen und deaktivieren Sie Freigaben. Vorhandene Lernverläufe können nicht gelöscht werden.",
+	"Questions bound to an exam stay out of practice" : "Fragen, die zu einer Prüfung gehören, bleiben außerhalb der Übung",
+	"exam and practice modules may not share a question pool" : "Prüfungs- und Übungsmodule dürfen keinen Fragenpool teilen"
 	}
 );

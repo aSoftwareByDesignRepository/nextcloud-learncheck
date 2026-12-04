@@ -11,7 +11,9 @@ use OCA\LearnCheck\Db\AttemptProjection;
 use OCA\LearnCheck\Db\AttemptProjectionMapper;
 use OCA\LearnCheck\Db\Attsnap;
 use OCA\LearnCheck\Db\AttsnapMapper;
+use OCA\LearnCheck\Db\Module;
 use OCA\LearnCheck\Db\ModuleMapper;
+use OCA\LearnCheck\Db\Pool;
 use OCA\LearnCheck\Db\PoolMapper;
 use OCA\LearnCheck\Db\QuestionMapper;
 use OCA\LearnCheck\Db\Response;
@@ -107,6 +109,34 @@ final class AttemptServiceTest extends TestCase
 		$p->setAttemptId(7);
 		$p->setState('in_progress');
 		return $p;
+	}
+
+	public function testStartRejectsPracticeModuleBoundToExamPoolBeforeSampling(): void
+	{
+		$module = new Module();
+		$module->setId(21);
+		$module->setCourseId(7);
+		$module->setKind('quiz');
+		$module->setRefPoolId(10);
+		$module->setPayloadJson('{}');
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setCourseId(7);
+		$this->moduleService->method('requireModule')->with('u1', 21)->willReturn($module);
+		$this->moduleService->method('isUnlocked')->with('u1', $module)->willReturn(true);
+		$this->moduleService->method('examPoolIds')->with(7)->willReturn([10]);
+		$this->attempts->method('findInProgress')->with('u1', 21)->willReturn(null);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+		$this->questions->expects($this->never())->method('findByPool');
+		$this->db->expects($this->never())->method('beginTransaction');
+
+		try {
+			$this->s->start('u1', 21, 'req-exam-pool');
+			$this->fail('practice start on an exam-bound pool must fail closed');
+		} catch (DomainException $e) {
+			$this->assertSame('exam_pool_practice_forbidden', $e->getErrorCode());
+			$this->assertSame(422, $e->getHttpStatus());
+		}
 	}
 
 	// ── Ordering leak (snapshots must never serve the correct order) ──
