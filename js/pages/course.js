@@ -145,6 +145,68 @@
 		}
 	}
 
+	function practiceQuery() {
+		var params = new URLSearchParams(location.search);
+		if (params.get('practice') !== '1') return null;
+		return {
+			size: Math.max(1, Math.min(100, parseInt(params.get('size') || '10', 10) || 10)),
+			mode: ['guided', 'normal', 'challenge'].indexOf(params.get('mode')) !== -1 ? params.get('mode') : 'normal',
+			objectiveId: params.get('objective_id') ? parseInt(params.get('objective_id'), 10) : null
+		};
+	}
+
+	function startModuleAttempt(moduleId, btn) {
+		btn.disabled = true;
+		LRC.api('/modules/' + moduleId + '/attempts', { method: 'POST', json: { request_id: 'practice-' + Date.now() + '-' + moduleId } })
+			.then(function (r) { location.href = LRC.appBase() + '/session/' + r.attempt.id; })
+			.catch(function (err) { btn.disabled = false; LRC.handleError(err); });
+	}
+
+	function renderPracticeBanner(modules) {
+		var cfg = practiceQuery();
+		if (!cfg) return;
+		var summary = document.getElementById('lrc-course-summary');
+		if (!summary || document.getElementById('lrc-targeted-practice')) return;
+		var params = '?size=' + cfg.size + '&mode=' + encodeURIComponent(cfg.mode);
+		if (cfg.objectiveId) params += '&objective_id=' + encodeURIComponent(String(cfg.objectiveId));
+		LRC.api('/courses/' + courseId + '/learning/session-plan' + params).then(function (r) {
+			var plan = r.session_plan || {};
+			var comp = plan.composition || {};
+			var body = el('div', { class: 'lrc-card__body' }, [
+				el('h2', { class: 'lrc-card__title', text: t('Targeted practice') }),
+				el('p', { text: t('%s questions planned: %s due, %s weak-objective, %s new, %s maintenance.', [
+					String((plan.items || []).length), String(comp.due || 0), String(comp.weak_objective || 0), String(comp.new || 0), String(comp.maintenance || 0)
+				]) })
+			]);
+			if (plan.partial === true) {
+				body.appendChild(el('p', { class: 'lrc-hint', text: t('Only the available eligible questions are included.') }));
+			}
+			var firstPool = plan.items && plan.items.length ? plan.items[0].pool_id : null;
+			var module = modules.filter(function (m) {
+				return m.kind === 'quiz' && m.unlocked && firstPool !== null && parseInt(m.ref_pool_id, 10) === parseInt(firstPool, 10);
+			})[0];
+			if (module) {
+				var start = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Start targeted practice') });
+				start.addEventListener('click', function () { startModuleAttempt(module.id, start); });
+				body.appendChild(el('p', { class: 'lrc-hint', text: t('Starts the unlocked quiz module containing the first planned questions.') }));
+				body.appendChild(el('div', { class: 'lrc-actions' }, [start]));
+			} else {
+				body.appendChild(el('p', { class: 'lrc-field-hint', text: t('No unlocked practice module contains the planned questions yet. Continue with the course path below.') }));
+			}
+			var card = el('section', { class: 'lrc-card', id: 'lrc-targeted-practice', 'aria-label': t('Targeted practice') }, [body]);
+			summary.parentNode.insertBefore(card, summary.nextSibling);
+		}).catch(function (e) {
+			var card = el('section', { class: 'lrc-card', id: 'lrc-targeted-practice' }, [
+				el('div', { class: 'lrc-card__body' }, [
+					el('h2', { class: 'lrc-card__title', text: t('Targeted practice') }),
+					el('p', { class: 'lrc-field-error', text: t('The practice plan could not be loaded. Continue with the course path below.') })
+				])
+			]);
+			summary.parentNode.insertBefore(card, summary.nextSibling);
+			LRC.handleError(e);
+		});
+	}
+
 	function load() {
 		var errorBox = document.getElementById('lrc-course-error');
 		if (errorBox) errorBox.hidden = true;
@@ -176,7 +238,7 @@
 					children.push(el('span', { class: 'lrc-hint', text: lockExplanation(m, modules, course) }));
 				}
 				children.push(actionFor(m, modules, course));
-				list.appendChild(el('li', { class: 'lrc-module' + (m.unlocked ? '' : ' lrc-module--locked') }, children));
+				list.appendChild(el('li', { id: 'lrc-module-' + m.id, class: 'lrc-module' + (m.unlocked ? '' : ' lrc-module--locked') }, children));
 			});
 			var r = document.getElementById('lrc-course-readiness');
 			r.hidden = false;
@@ -185,7 +247,9 @@
 				? t('Readiness: not enough data yet') + seenText
 				: t('Readiness') + ': ' + readiness.score + '%' + seenText;
 			renderMastery(document.getElementById('lrc-objective-mastery'), mastery);
+			renderPracticeBanner(modules);
 			wireActions(list);
+			revealRequestedModule(list);
 		}).catch(function (e) {
 			var box = document.getElementById('lrc-course-error');
 			if (box) {
@@ -195,6 +259,24 @@
 			}
 			LRC.handleError(e);
 		});
+	}
+
+
+	function revealRequestedModule(list) {
+		var requested = new URLSearchParams(location.search).get('module');
+		if (!requested) return;
+		var row = document.getElementById('lrc-module-' + requested);
+		if (!row || !list.contains(row)) return;
+		row.scrollIntoView({ block: 'center' });
+		var action = row.querySelector('[data-open], [data-start], [data-ack]');
+		if (!action) return;
+		if (action.dataset.open) {
+			// Lessons may be opened automatically: this reveals reading content but
+			// never confirms completion or starts assessment state for the learner.
+			action.click();
+		} else {
+			action.focus({ preventScroll: true });
+		}
 	}
 
 	function wireActions(list) {

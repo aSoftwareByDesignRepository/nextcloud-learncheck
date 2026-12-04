@@ -84,8 +84,15 @@
 		var list = el('div', { class: 'lrc-qe-options', role: 'group' });
 		var host = el('div');
 		var options = (payload && Array.isArray(payload.options) ? payload.options : [])
-			.map(function (o) { return { text: String(o.text || ''), correct: o.correct === true }; });
-		while (options.length < 2) options.push({ text: '', correct: false });
+			.map(function (o, idx) {
+				return {
+					id: o.id ? String(o.id) : 'opt-' + (idx + 1),
+					text: String(o.text || ''), correct: o.correct === true,
+					feedback: o.feedback ? String(o.feedback) : '',
+					misconception_code: o.misconception_code ? String(o.misconception_code) : ''
+				};
+			});
+		while (options.length < 2) options.push({ id: 'opt-' + (options.length + 1), text: '', correct: false, feedback: '', misconception_code: '' });
 
 		var inputType = single ? 'radio' : 'checkbox';
 		var groupName = 'lrc-qe-correct-' + (++seq);
@@ -103,15 +110,31 @@
 			});
 			var textId = 'lrc-qe-optt-' + (++seq);
 			text.id = textId;
+			var feedback = input('text', opt.feedback || '', {
+				class: 'lrc-input lrc-qe-option__feedback', maxlength: '1000'
+			});
+			var feedbackId = 'lrc-qe-optf-' + (++seq);
+			feedback.id = feedbackId;
+			var misconception = input('text', opt.misconception_code || '', {
+				class: 'lrc-input lrc-qe-option__misconception', maxlength: '64'
+			});
+			var misconceptionId = 'lrc-qe-optm-' + (++seq);
+			misconception.id = misconceptionId;
 			var del = smallBtn('×', t('Remove option'));
-			var row = el('div', { class: 'lrc-qe-option' }, [
+			var row = el('div', { class: 'lrc-qe-option', 'data-option-id': opt.id }, [
 				el('span', { class: 'lrc-qe-option__correctwrap' }, [
 					correct,
 					el('label', { 'for': correctId, class: 'lrc-label--inline', text: t('Correct') })
 				]),
 				el('label', { 'for': textId, class: 'lrc-visually-hidden', text: t('Option text') }),
 				text,
-				del
+				del,
+				el('div', { class: 'lrc-qe-option__metadata' }, [
+					el('label', { 'for': feedbackId, class: 'lrc-label--inline', text: t('Feedback when chosen') }),
+					feedback,
+					el('label', { 'for': misconceptionId, class: 'lrc-label--inline', text: t('Misconception code') }),
+					misconception
+				])
 			]);
 			del.addEventListener('click', function () {
 				if (host.querySelectorAll('.lrc-qe-option').length <= 2) {
@@ -133,7 +156,7 @@
 
 		var add = smallBtn(t('Add option'));
 		add.addEventListener('click', function () {
-			var r = row({ text: '', correct: false });
+			var r = row({ id: 'opt-new-' + (++seq), text: '', correct: false, feedback: '', misconception_code: '' });
 			host.appendChild(r);
 			var inp = r.querySelector('.lrc-qe-option__text');
 			if (inp) inp.focus();
@@ -157,7 +180,18 @@
 						valid = false;
 					}
 					if (chk.checked) correctCount++;
-					out.push({ text: v, correct: chk.checked });
+					var feedbackInput = r.querySelector('.lrc-qe-option__feedback');
+					var misconceptionInput = r.querySelector('.lrc-qe-option__misconception');
+					var optionOut = {
+						id: r.getAttribute('data-option-id') || v,
+						text: v,
+						correct: chk.checked
+					};
+					var feedbackValue = feedbackInput ? feedbackInput.value.trim() : '';
+					var misconceptionValue = misconceptionInput ? misconceptionInput.value.trim() : '';
+					if (feedbackValue !== '') optionOut.feedback = feedbackValue;
+					if (misconceptionValue !== '') optionOut.misconception_code = misconceptionValue;
+					out.push(optionOut);
 				});
 				if (out.length < 2) {
 					LRC.toast(t('At least two options are required.'), 'warn');

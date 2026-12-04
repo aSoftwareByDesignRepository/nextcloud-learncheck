@@ -2,15 +2,18 @@
 	'use strict';
 	if (!window.LRC) return;
 	var t = LRC.t, el = LRC.el;
+	var heroZone = document.getElementById('lrc-dashboard-hero');
+	var statsHost = document.getElementById('lrc-dashboard-stats');
+	var dueHost = document.getElementById('lrc-dashboard-due');
+	var coursesHost = document.getElementById('lrc-dashboard-courses');
+	var dailyHost = document.getElementById('lrc-daily-challenge');
+	var dailyBody = document.getElementById('lrc-daily-challenge-body');
+	if (!heroZone || !statsHost || !dueHost || !coursesHost || !dailyHost || !dailyBody) return;
 
 	/**
-	 * Gamification visibility contract:
-	 * - instance/course toggles win when boot exposes them
-	 *   (boot.gamification / boot.toggles, both §3.3 key shapes tolerated)
-	 * - per-user preferences (xp_opt_out / streaks_opt_out / gamification_off)
-	 *   always win — they are the learner's own privacy switches.
-	 * Unknown (not exposed) means "do not hide" — the server never awards
-	 * points for disabled features anyway, so worst case the stat reads 0.
+	 * Gamification visibility contract: instance/course toggles win when boot
+	 * exposes them; the learner's own privacy opt-outs always win. Unknown means
+	 * do not hide — the server never awards disabled points anyway.
 	 */
 	function bootToggle(name) {
 		var boot = LRC.boot || {};
@@ -21,32 +24,28 @@
 				return src[name] === true || src[name] === 1 || src[name] === '1';
 			}
 		}
-		return null; // not exposed
+		return null;
 	}
 
 	function visibility(prefs) {
-		var gamOff = bootToggle('gamification_enabled') === false
-			|| prefs.gamification_off === '1';
+		var gamOff = bootToggle('gamification_enabled') === false || prefs.gamification_off === '1';
 		return {
 			xp: !gamOff && bootToggle('xp_badges_enabled') !== false && prefs.xp_opt_out !== '1',
 			streaks: !gamOff && bootToggle('streaks_enabled') !== false && prefs.streaks_opt_out !== '1'
 		};
 	}
 
-	function statNode(value, label) {
-		return el('div', { class: 'lrc-stat' }, [
-			el('span', { class: 'lrc-stat__value', text: String(value) }),
-			el('span', { class: 'lrc-stat__label', text: label })
-		]);
+	function statusCard() {
+		return document.getElementById('lrc-dashboard-status-card');
 	}
 
-	function hideLoading() {
-		var card = document.getElementById('lrc-dashboard-status-card');
+	function hideStatus() {
+		var card = statusCard();
 		if (card) card.hidden = true;
 	}
 
 	function showError(e) {
-		var card = document.getElementById('lrc-dashboard-status-card');
+		var card = statusCard();
 		if (!card) { LRC.handleError(e); return; }
 		card.hidden = false;
 		card.textContent = '';
@@ -54,155 +53,360 @@
 			el('p', { class: 'lrc-empty-state__title', text: t('Your dashboard could not be loaded') }),
 			el('p', { class: 'lrc-empty-state__text', text: (e && e.message) || t('Unexpected error') })
 		]);
-		var retry = el('button', { type: 'button', class: 'lrc-btn lrc-btn--secondary', text: t('Retry') });
-		retry.addEventListener('click', function () {
-			card.textContent = '';
-			card.appendChild(el('p', { class: 'lrc-loading', role: 'status', text: t('Loading…') }));
-			load();
-		});
+		var retry = el('button', { type: 'button', class: 'lrc-btn lrc-btn--primary', text: t('Try again') });
+		retry.addEventListener('click', load);
 		box.appendChild(retry);
 		card.appendChild(box);
 	}
 
-	function load() {
-		// Preferences and transcript enrich the dashboard but must never
-		// break it — they resolve to null on failure.
-		var prefsP = LRC.api('/me/preferences')
-			.then(function (r) { return r.preferences || {}; })
-			.catch(function () { return null; });
-		var transcriptP = LRC.api('/me/transcript').catch(function () { return null; });
+	function progressBar(pct, label) {
+		var value = Math.max(0, Math.min(100, Math.round(pct || 0)));
+		return el('div', {
+			class: 'lrc-progress-bar',
+			role: 'progressbar',
+			'aria-label': label,
+			'aria-valuemin': '0',
+			'aria-valuemax': '100',
+			'aria-valuenow': String(value),
+			'aria-valuetext': value + '%'
+		}, [el('span', { class: 'lrc-progress-bar__fill', style: 'width: ' + value + '%' })]);
+	}
 
-		Promise.all([LRC.api('/me/stats'), LRC.api('/courses'), prefsP, transcriptP]).then(function (res) {
-			var stats = res[0], courses = res[1].courses || [];
-			var prefs = res[2] || {};
-			var transcript = res[3];
-			hideLoading();
-			renderStats(stats, prefs);
-			renderObligations(stats);
-			renderNextActions(courses, transcript);
-			if (courses.length) {
-				loadGrowth(courses[0].id);
-			} else {
-				renderNoCourses();
-			}
-		}).catch(showError);
+	function statItem(value, label) {
+		return el('li', { class: 'lrc-progress-strip__item' }, [
+			el('span', { class: 'lrc-progress-strip__value', text: String(value) }),
+			el('span', { class: 'lrc-progress-strip__label', text: label })
+		]);
 	}
 
 	function renderStats(stats, prefs) {
-		var grid = document.getElementById('lrc-dashboard-stats');
-		grid.textContent = '';
-		var vis = visibility(prefs);
-		if (vis.xp) {
-			grid.appendChild(statNode(stats.xp || 0, t('XP earned')));
-		}
-		if (vis.streaks) {
-			grid.appendChild(statNode(stats.streak || 0, t('Day streak')));
-		}
-		grid.appendChild(statNode((stats.obligations || []).length, t('Open obligations')));
+		var vis = visibility(prefs || {});
+		var items = [];
+		if (vis.xp) items.push(statItem(stats.xp || 0, t('XP earned')));
+		if (vis.streaks) items.push(statItem(stats.streak || 0, t('day streak')));
+		items.push(statItem((stats.obligations || []).length, t('tasks due')));
+		statsHost.textContent = '';
+		items.forEach(function (item) { statsHost.appendChild(item); });
+		statsHost.hidden = items.length === 0;
 	}
 
-	function renderObligations(stats) {
-		var section = document.querySelector('.lrc-dashboard');
-		Array.prototype.forEach.call(section.querySelectorAll('.lrc-oblig'), function (n) { n.remove(); });
-		(stats.obligations || []).forEach(function (o) {
-			section.insertBefore(el('div', { class: 'lrc-card lrc-oblig lrc-oblig--' + o.status }, [
-				el('strong', { text: t('Obligation') + ' #' + o.assignment_id }),
-				el('span', { class: 'lrc-badge', text: o.status }),
-				el('span', { text: o.window_due ? t('Due') + ': ' + LRC.fmtDate(o.window_due) : '' })
-			]), document.getElementById('lrc-dashboard-next'));
+	function statusMeta(status) {
+		if (status === 'overdue' || status === 'expired_renewal') return [t('Overdue'), 'danger'];
+		if (status === 'in_progress') return [t('Started'), 'info'];
+		return [t('Due'), 'warn'];
+	}
+
+	function renderDue(obligations) {
+		dueHost.textContent = '';
+		dueHost.appendChild(el('div', { class: 'lrc-home-card__head' }, [
+			el('h2', { class: 'lrc-home-card__title', text: t('Due work') })
+		]));
+		if (!obligations.length) {
+			dueHost.appendChild(el('div', { class: 'lrc-home-positive' }, [
+				LRC.badge('success', t('Caught up')),
+				el('p', { class: 'lrc-home-positive__text', text: t('Nothing is due right now.') })
+			]));
+			return;
+		}
+		var list = el('ul', { class: 'lrc-due-list' });
+		obligations.forEach(function (o) {
+			var meta = statusMeta(o.status);
+			var title = o.assignment_title || o.course_title || t('Required training');
+			var rowAttrs = { class: 'lrc-due-row' };
+			if (o.course_id) {
+				rowAttrs.href = LRC.appBase() + '/course/' + o.course_id;
+			}
+			var row = el(o.course_id ? 'a' : 'div', rowAttrs, [
+				el('span', { class: 'lrc-due-row__main' }, [
+					el('strong', { class: 'lrc-due-row__title', text: title }),
+					o.course_title && o.course_title !== title
+						? el('span', { class: 'lrc-due-row__course', text: o.course_title })
+						: null,
+					el('span', { class: 'lrc-due-row__date', text: o.window_due ? t('Due') + ' ' + LRC.fmtDate(o.window_due) : t('No due date') })
+				]),
+				el('span', { class: 'lrc-due-row__side' }, [
+					LRC.badge(meta[1], meta[0]),
+					o.course_id ? el('span', { class: 'lrc-due-row__chevron', 'aria-hidden': 'true', text: '›' }) : null
+				])
+			]);
+			list.appendChild(el('li', {}, [row]));
+		});
+		dueHost.appendChild(list);
+	}
+
+	function transcriptCourseMap(transcript) {
+		var map = {};
+		((transcript && transcript.courses) || []).forEach(function (row) {
+			map[String(row.course_id)] = row;
+		});
+		return map;
+	}
+
+	function courseProgress(row) {
+		if (!row) return { pct: 0, text: t('Not started yet') };
+		var pct = Number(row.progress_pct || 0);
+		var total = Number(row.modules_total || 0);
+		var done = Number(row.modules_done || 0);
+		return {
+			pct: pct,
+			text: total > 0 ? t('%s of %s steps done', [String(done), String(total)]) : t('Not started yet')
+		};
+	}
+
+	function renderCourses(courses, transcript) {
+		coursesHost.textContent = '';
+		var map = transcriptCourseMap(transcript);
+		coursesHost.appendChild(el('div', { class: 'lrc-home-card__head' }, [
+			el('h2', { class: 'lrc-home-card__title', text: t('Your courses') }),
+			courses.length > 3 ? el('a', { class: 'lrc-link', href: LRC.appBase() + '/library', text: t('View all') }) : null
+		]));
+		if (!courses.length) {
+			coursesHost.appendChild(el('p', { class: 'lrc-muted', text: t('No courses have been shared with you yet.') }));
+			return;
+		}
+		var list = el('ul', { class: 'lrc-home-course-list' });
+		courses.slice(0, 3).forEach(function (course) {
+			var progress = courseProgress(map[String(course.id)]);
+			var pct = Math.round(progress.pct);
+			var link = el('a', {
+				class: 'lrc-home-course-row',
+				href: LRC.appBase() + '/course/' + course.id,
+				}, [
+				el('span', { class: 'lrc-home-course-row__main' }, [
+					el('strong', { class: 'lrc-home-course-row__title', text: course.title }),
+					el('span', { class: 'lrc-home-course-row__meta', text: progress.text })
+				]),
+				el('span', { class: 'lrc-home-course-row__progress' }, [
+					el('span', { class: 'lrc-home-course-row__pct', text: pct + '%' }),
+					progressBar(pct, t('Progress for %s', [course.title]))
+				]),
+				el('span', { class: 'lrc-home-course-row__chevron', 'aria-hidden': 'true', text: '›' })
+			]);
+			list.appendChild(el('li', {}, [link]));
+		});
+		coursesHost.appendChild(list);
+	}
+
+	function chooseCourse(courses, transcript) {
+		if (!courses.length) return null;
+		var byId = {};
+		courses.forEach(function (course) { byId[String(course.id)] = course; });
+		var modules = (transcript && transcript.modules) || [];
+		for (var i = 0; i < modules.length; i++) {
+			if (modules[i].status === 'in_progress' && byId[String(modules[i].course_id)]) {
+				return byId[String(modules[i].course_id)];
+			}
+		}
+		var transcriptCourses = ((transcript && transcript.courses) || []).slice().sort(function (a, b) {
+			return String(b.last_module_completion || '').localeCompare(String(a.last_module_completion || ''));
+		});
+		for (var j = 0; j < transcriptCourses.length; j++) {
+			var row = transcriptCourses[j];
+			if (byId[String(row.course_id)] && Number(row.progress_pct || 0) < 100) {
+				return byId[String(row.course_id)];
+			}
+		}
+		return courses[0];
+	}
+
+	function sortedModules(modules) {
+		return (modules || []).slice().sort(function (a, b) {
+			return Number(a.position || 0) - Number(b.position || 0);
 		});
 	}
 
-	/**
-	 * Resume/next actions: the first in-progress module wins (true resume),
-	 * otherwise the first open module of the first course (next step),
-	 * otherwise a library link so the page never dead-ends.
-	 */
-	function renderNextActions(courses, transcript) {
-		var host = document.getElementById('lrc-dashboard-next');
-		host.textContent = '';
-
-		var resume = null, next = null;
-		if (transcript && transcript.modules) {
-			transcript.modules.forEach(function (m) {
-				if (!resume && m.status === 'in_progress') resume = m;
-				if (!next && m.status === 'open') next = m;
-			});
-		}
-		var pick = resume || next;
-
-		var card = el('div', { class: 'lrc-card' }, [
-			el('h2', { class: 'lrc-section-title', text: pick ? t('Your next step') : t('Continue learning') })
-		]);
-		if (pick) {
-			card.appendChild(el('p', { class: 'lrc-big-line', text: pick.module_title || '' }));
-			card.appendChild(el('p', { class: 'lrc-muted', text: (pick.course_title || '') + ' · ' + (resume ? t('In progress') : t('Not started yet')) }));
-			card.appendChild(el('p', { class: 'lrc-btn-row' }, [
-				el('a', {
-					class: 'lrc-btn lrc-btn--primary',
-					href: LRC.appBase() + '/learn/' + pick.course_id
-				}, [resume ? t('Resume') : t('Start now')])
-			]));
-		} else if (courses.length) {
-			courses.slice(0, 4).forEach(function (c) {
-				card.appendChild(el('a', { class: 'lrc-course-link', href: LRC.appBase() + '/course/' + c.id }, [c.title]));
-			});
-		} else {
-			card.appendChild(el('p', { class: 'lrc-muted', text: t('You are not enrolled in any course yet.') }));
-		}
-		host.appendChild(card);
+	function pickNextModule(modules) {
+		var rows = sortedModules(modules);
+		var inProgress = rows.filter(function (m) {
+			return m.unlocked && m.progress && m.progress.status === 'in_progress';
+		})[0];
+		if (inProgress) return inProgress;
+		return rows.filter(function (m) {
+			return m.unlocked && (!m.progress || m.progress.status !== 'done');
+		})[0] || null;
 	}
 
-	function renderNoCourses() {
-		var focus = document.getElementById('lrc-dashboard-focus');
-		focus.textContent = '';
-		focus.appendChild(el('div', { class: 'lrc-empty-state', role: 'status' }, [
-			el('p', { class: 'lrc-empty-state__title', text: t('No courses yet') }),
-			el('p', { class: 'lrc-empty-state__text', text: t('Once a course is shared with you, your study plan and progress will appear here.') })
+	function activeAttemptFor(module, transcript) {
+		if (!module) return null;
+		var attempts = ((transcript && transcript.attempts) || []).slice().reverse();
+		for (var i = 0; i < attempts.length; i++) {
+			if (Number(attempts[i].module_id) === Number(module.id) && attempts[i].state === 'in_progress') {
+				return attempts[i];
+			}
+		}
+		return null;
+	}
+
+	function kindLabel(kind) {
+		if (kind === 'lesson') return t('Lesson');
+		if (kind === 'quiz') return t('Practice');
+		if (kind === 'exam') return t('Exam');
+		if (kind === 'acknowledgement') return t('Acknowledgement');
+		return t('Step');
+	}
+
+	function moduleHelp(module) {
+		if (!module) return '';
+		if (module.kind === 'lesson') return t('Read one short lesson, then confirm it when you are done.');
+		if (module.kind === 'quiz') return t('Answer a short practice set. You can pause and continue later.');
+		if (module.kind === 'exam') return t('Open the course path to review the exam before starting it.');
+		if (module.kind === 'acknowledgement') return t('Read the acknowledgement and confirm it in the course path.');
+		return t('Take the next step in your course.');
+	}
+
+	function moduleAction(course, module, transcript) {
+		var attempt = activeAttemptFor(module, transcript);
+		if (attempt) {
+			return {
+				type: 'link',
+				href: LRC.appBase() + '/session/' + attempt.id,
+				label: t('Resume now')
+			};
+		}
+		var started = module.progress && module.progress.status === 'in_progress';
+		if (module.kind === 'quiz') {
+			return { type: 'start', label: started ? t('Continue practice') : t('Start practice') };
+		}
+		var labels = {
+			lesson: started ? t('Continue lesson') : t('Start lesson'),
+			exam: t('Open exam'),
+			acknowledgement: t('Review acknowledgement')
+		};
+		return {
+			type: 'link',
+			href: LRC.appBase() + '/course/' + course.id + '?module=' + module.id,
+			label: labels[module.kind] || t('Continue course')
+		};
+	}
+
+	function heroShell() {
+		var hero = el('div', { class: 'lrc-hero lrc-home-hero' });
+		heroZone.textContent = '';
+		heroZone.appendChild(hero);
+		return hero;
+	}
+
+	function renderHeroEmpty(hasAuthoring) {
+		var hero = heroShell();
+		hero.appendChild(el('div', { class: 'lrc-hero__main lrc-home-hero__main' }, [
+			el('p', { class: 'lrc-home-hero__eyebrow', text: t('Welcome to LearnCheck') }),
+			el('h2', { class: 'lrc-home-hero__title', text: t('Start with your first course') }),
+			el('p', { class: 'lrc-home-hero__meta', text: t('When a course is shared with you, your next step will appear here automatically.') }),
+			el('div', { class: 'lrc-btn-row lrc-home-hero__actions' }, [
+				el('a', {
+					class: 'lrc-btn lrc-btn--primary',
+					href: LRC.appBase() + (hasAuthoring ? '/author' : '/library')
+				}, [hasAuthoring ? t('Create a course') : t('Browse courses')])
+			])
 		]));
 	}
 
-	function loadGrowth(courseId) {
-		var focus = document.getElementById('lrc-dashboard-focus');
-		LRC.api('/courses/' + courseId + '/learning/summary').then(function (r) {
-			focus.textContent = '';
-			if (r.study_plan) {
-				focus.appendChild(el('div', { class: 'lrc-card lrc-focus-card' }, [
-					el('h2', { class: 'lrc-section-title', text: t('Study plan') }),
-					el('p', { class: 'lrc-big-line', text: r.study_plan.daily_target + ' ' + t('cards today') }),
-					el('p', { class: 'lrc-muted', text: t('Target') + ': ' + LRC.fmtDate(r.study_plan.target_date) + ' · ' + r.study_plan.days_left + ' ' + t('days left') })
-				]));
-			}
-			if ((r.weak_spots || []).length) {
-				var weak = el('div', { class: 'lrc-card lrc-focus-card' }, [el('h2', { class: 'lrc-section-title', text: t('Weak spots') })]);
-				r.weak_spots.slice(0, 3).forEach(function (w) {
-					weak.appendChild(el('p', { class: 'lrc-weak-line', text: w.stem + ' — ' + Math.round((w.accuracy || 0) * 100) + '%' }));
-				});
-				focus.appendChild(weak);
-			}
-			var cal = (r.calibration && r.calibration.buckets) || [];
-			var high = cal.filter(function (b) { return b.confidence === 2 && b.answers > 0; })[0];
-			if (high) {
-				focus.appendChild(el('div', { class: 'lrc-card lrc-focus-card' }, [
-					el('h2', { class: 'lrc-section-title', text: t('Confidence check') }),
-					el('p', { text: t('When confident, you are correct') + ' ' + Math.round((high.accuracy || 0) * 100) + '% ' + t('of the time') })
-				]));
-			}
-		}).catch(function () {});
-		LRC.api('/courses/' + courseId + '/daily-challenge').then(function (r) {
-			renderDaily(document.getElementById('lrc-daily-challenge'), r.daily_challenge, courseId);
-		}).catch(function () {});
+	function renderHeroFallback(course, e) {
+		var hero = heroShell();
+		hero.appendChild(el('div', { class: 'lrc-hero__main lrc-home-hero__main' }, [
+			el('p', { class: 'lrc-home-hero__eyebrow', text: t('Your next step') }),
+			el('h2', { class: 'lrc-home-hero__title', text: course.title }),
+			el('p', { class: 'lrc-home-hero__meta', text: t('The detailed course plan could not be loaded, but the course is still available.') }),
+			el('p', { class: 'lrc-form-help', text: (e && e.message) || t('Unexpected error') }),
+			el('div', { class: 'lrc-btn-row lrc-home-hero__actions' }, [
+				el('a', { class: 'lrc-btn lrc-btn--primary', href: LRC.appBase() + '/course/' + course.id }, [t('Open course')]),
+				el('button', { class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('Try again'), onclick: load })
+			])
+		]));
 	}
 
-	function renderDaily(host, challenge, courseId) {
-		if (!challenge || !challenge.questions || !challenge.questions.length) return;
-		host.hidden = false;
-		host.textContent = '';
-		host.appendChild(el('h2', { class: 'lrc-section-title', text: t('Daily challenge') }));
-		if (challenge.completed) {
-			host.appendChild(el('p', { text: t('Done for today — come back tomorrow.') }));
+	function renderHero(course, modules, transcript, summary) {
+		var rows = sortedModules(modules);
+		var next = pickNextModule(rows);
+		var done = rows.filter(function (m) { return m.progress && m.progress.status === 'done'; }).length;
+		var total = rows.length;
+		var pct = total > 0 ? Math.round(done * 100 / total) : 0;
+		var hero = heroShell();
+
+		if (!total) {
+			hero.appendChild(el('div', { class: 'lrc-hero__main lrc-home-hero__main' }, [
+				el('p', { class: 'lrc-home-hero__eyebrow', text: t('Your course') }),
+				el('h2', { class: 'lrc-home-hero__title', text: course.title }),
+				el('p', { class: 'lrc-home-hero__meta', text: t('This course is being prepared. Please check again soon.') }),
+				el('div', { class: 'lrc-btn-row lrc-home-hero__actions' }, [
+					el('a', { class: 'lrc-btn lrc-btn--secondary', href: LRC.appBase() + '/library' }, [t('Browse courses')])
+				])
+			]));
 			return;
 		}
+
+		var main = el('div', { class: 'lrc-hero__main lrc-home-hero__main' });
+		var actions = el('div', { class: 'lrc-btn-row lrc-home-hero__actions' });
+		if (!next) {
+			main.appendChild(el('p', { class: 'lrc-home-hero__eyebrow', text: t('Well done') }));
+			main.appendChild(el('h2', { class: 'lrc-home-hero__title', text: t('Course complete') }));
+			main.appendChild(el('p', { class: 'lrc-home-hero__meta', text: course.title }));
+			main.appendChild(el('p', { class: 'lrc-home-hero__help', text: t('You finished every step in this course. You can review it whenever you need a refresher.') }));
+			actions.appendChild(el('a', { class: 'lrc-btn lrc-btn--primary', href: LRC.appBase() + '/course/' + course.id }, [t('Review course')]));
+		} else {
+			var action = moduleAction(course, next, transcript);
+			main.appendChild(el('p', { class: 'lrc-home-hero__eyebrow', text: t('Your next step') }));
+			main.appendChild(el('h2', { class: 'lrc-home-hero__title', text: next.title }));
+			main.appendChild(el('p', { class: 'lrc-home-hero__meta', text: course.title + ' · ' + kindLabel(next.kind) }));
+			main.appendChild(el('p', { class: 'lrc-home-hero__help', text: moduleHelp(next) }));
+			if (action.type === 'start') {
+				var start = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: action.label });
+				start.addEventListener('click', function () {
+					start.disabled = true;
+					start.textContent = t('Starting…');
+					LRC.api('/modules/' + next.id + '/attempts', {
+						method: 'POST',
+						json: { request_id: 'web-dashboard-' + Date.now() + '-' + next.id }
+					}).then(function (r) {
+						location.href = LRC.appBase() + '/session/' + r.attempt.id;
+					}).catch(function (e) {
+						start.disabled = false;
+						start.textContent = action.label;
+						LRC.handleError(e);
+					});
+				});
+				actions.appendChild(start);
+			} else {
+				actions.appendChild(el('a', { class: 'lrc-btn lrc-btn--primary', href: action.href }, [action.label]));
+			}
+		}
+		actions.appendChild(el('a', { class: 'lrc-btn lrc-btn--secondary', href: LRC.appBase() + '/library' }, [t('All courses')]));
+		main.appendChild(actions);
+		hero.appendChild(main);
+
+		var planText = summary && summary.study_plan
+			? t('Daily goal') + ': ' + summary.study_plan.daily_target + ' ' + t('cards')
+			: t('%s of %s steps done', [String(done), String(total)]);
+		hero.appendChild(el('div', { class: 'lrc-home-hero__progress' }, [
+			el('span', { class: 'lrc-home-hero__progress-value', text: pct + '%' }),
+			el('span', { class: 'lrc-home-hero__progress-label', text: t('course complete') }),
+			progressBar(pct, t('Progress for %s', [course.title])),
+			el('span', { class: 'lrc-home-hero__progress-note', text: planText })
+		]));
+	}
+
+	function renderDaily(challenge, courseId) {
+		var summaryText = dailyHost.querySelector('.lrc-daily-details__summary-text');
+		var summaryHint = dailyHost.querySelector('.lrc-daily-details__summary-hint');
+		if (!challenge || !challenge.questions || !challenge.questions.length) {
+			dailyHost.hidden = true;
+			return;
+		}
+		dailyHost.hidden = false;
+		dailyBody.textContent = '';
+		if (challenge.completed) {
+			summaryText.textContent = t('Daily challenge complete');
+			summaryHint.textContent = t('Done for today');
+			dailyHost.open = false;
+			dailyBody.appendChild(el('div', { class: 'lrc-home-positive' }, [
+				LRC.badge('success', t('Done')),
+				el('p', { class: 'lrc-home-positive__text', text: t('Nice work — come back tomorrow for the next challenge.') })
+			]));
+			return;
+		}
+		summaryText.textContent = t('Daily challenge');
+		summaryHint.textContent = t('Optional quick practice');
+
 		var form = el('form', { class: 'lrc-daily-form' });
 		challenge.questions.forEach(function (q, idx) {
 			var box = el('fieldset', { class: 'lrc-daily-question', 'data-qid': q.question_id, 'data-type': q.type });
@@ -232,7 +436,7 @@
 			form.appendChild(box);
 		});
 		var submit = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'submit', text: t('Submit daily challenge') });
-		form.appendChild(submit);
+		form.appendChild(el('div', { class: 'lrc-btn-row' }, [submit]));
 		form.addEventListener('submit', function (ev) {
 			ev.preventDefault();
 			submit.disabled = true;
@@ -255,12 +459,53 @@
 			});
 			LRC.api('/courses/' + courseId + '/daily-challenge/submit', { method: 'POST', json: { answers: answers } })
 				.then(function (r) {
-					host.textContent = '';
-					host.appendChild(el('h2', { class: 'lrc-section-title', text: t('Daily challenge complete') }));
-					host.appendChild(el('p', { class: 'lrc-big-line', text: (r.daily_challenge.correct || 0) + ' / ' + (r.daily_challenge.total || 0) + ' ' + t('correct') }));
+					dailyBody.textContent = '';
+					dailyBody.appendChild(el('div', { class: 'lrc-home-positive' }, [
+						LRC.badge('success', t('Complete')),
+						el('p', { class: 'lrc-home-positive__text', text: (r.daily_challenge.correct || 0) + ' / ' + (r.daily_challenge.total || 0) + ' ' + t('correct') })
+					]));
+					summaryText.textContent = t('Daily challenge complete');
+					summaryHint.textContent = t('Done for today');
 				}).catch(function (e) { submit.disabled = false; LRC.handleError(e); });
 		});
-		host.appendChild(form);
+		dailyBody.appendChild(form);
+	}
+
+	function loadHomeCourse(courses, transcript) {
+		var course = chooseCourse(courses, transcript);
+		if (!course) {
+			renderHeroEmpty(LRC.role !== 'learner');
+			dailyHost.hidden = true;
+			return;
+		}
+		Promise.all([
+			LRC.api('/courses/' + course.id + '/modules'),
+			LRC.api('/courses/' + course.id + '/learning/summary').catch(function () { return null; }),
+			LRC.api('/courses/' + course.id + '/daily-challenge').catch(function () { return null; })
+		]).then(function (res) {
+			renderHero(course, res[0].modules || [], transcript, res[1]);
+			renderDaily(res[2] && res[2].daily_challenge, course.id);
+		}).catch(function (e) {
+			renderHeroFallback(course, e);
+			dailyHost.hidden = true;
+		});
+	}
+
+	function load() {
+		hideStatus();
+		var prefsP = LRC.api('/me/preferences')
+			.then(function (r) { return r.preferences || {}; })
+			.catch(function () { return null; });
+		var transcriptP = LRC.api('/me/transcript').catch(function () { return null; });
+		Promise.all([LRC.api('/me/stats'), LRC.api('/courses'), prefsP, transcriptP]).then(function (res) {
+			var stats = res[0], courses = res[1].courses || [];
+			var prefs = res[2] || {};
+			var transcript = res[3];
+			renderStats(stats, prefs);
+			renderDue(stats.obligations || []);
+			renderCourses(courses, transcript);
+			loadHomeCourse(courses, transcript);
+		}).catch(showError);
 	}
 
 	load();

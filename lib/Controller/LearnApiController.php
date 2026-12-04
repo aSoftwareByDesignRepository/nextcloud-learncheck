@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace OCA\LearnCheck\Controller;
 
+use OCA\LearnCheck\Db\AssignmentMapper;
+use OCA\LearnCheck\Db\Obligation;
 use OCA\LearnCheck\Service\AccessControlService;
 use OCA\LearnCheck\Service\AttemptService;
 use OCA\LearnCheck\Service\CardStateService;
 use OCA\LearnCheck\Service\CompletionService;
 use OCA\LearnCheck\Service\GamificationService;
+use OCA\LearnCheck\Service\MisconceptionFeedbackService;
 use OCA\LearnCheck\Service\ModuleService;
 use OCA\LearnCheck\Service\CourseService;
 use OCA\LearnCheck\Service\ObligationService;
@@ -40,6 +43,8 @@ class LearnApiController extends ApiController
 		private readonly QuestionService $questions,
 		private readonly ScoringService $scoring,
 		private readonly PreferenceService $preferences,
+		private readonly MisconceptionFeedbackService $misconceptionFeedback,
+		private readonly AssignmentMapper $assignmentMapper,
 	) {
 		parent::__construct($request, $userSession, $access);
 	}
@@ -88,14 +93,19 @@ class LearnApiController extends ApiController
 		$pool = $this->questions->requirePool($this->uid(), (int)$question->getPoolId());
 		$immediate = $attempt->getQuizKind() === 'practice' && $pool->getFeedback() === 'immediate';
 		$out = [
+			'response_id' => (int)$r->getId(),
 			'correct' => $immediate && $r->getCorrect() !== null ? $r->getCorrect() === 1 : null,
 			'needs_review' => $r->getNeedsReview() === 1,
 			'feedback_deferred' => !$immediate,
 		];
 		if ($immediate) {
 			$out['explanation'] = $question->getExplanation();
-			$payload = json_decode($question->getPayload(), true) ?: [];
+			$snapshot = $this->misconceptionFeedback->snapshotPayload($attemptId, $questionId);
+			$payload = is_array($snapshot['payload'] ?? null) ? $snapshot['payload'] : (json_decode($question->getPayload(), true) ?: []);
 			$out['mnemonic'] = $payload['mnemonic'] ?? null;
+			$feedback = $this->misconceptionFeedback->feedbackForResponse($attempt, $r, (string)($snapshot['type'] ?? $question->getType()), $payload);
+			$out['option_feedback'] = $feedback['option_feedback'];
+			$out['remediation'] = $feedback['remediation'];
 		}
 		return $this->json($out);
 	}
@@ -110,7 +120,19 @@ class LearnApiController extends ApiController
 			$completion = $this->completions->evaluate($this->uid(), (int)$course->getId());
 			$this->obligations->onCourseCompleted($this->uid(), (int)$course->getId(), $completion?->getId());
 		}
-		return $this->json(['attempt' => $this->attemptOut($a)]);
+		$out = ['attempt' => $this->attemptOut($a)];
+		$debrief = $this->misconceptionFeedback->debriefForAttempt($a);
+		if ($debrief !== null) {
+			$out['learning_debrief'] = $debrief;
+		}
+		return $this->json($out);
+	}
+
+	#[NoAdminRequired]
+	public function learningHelp(int $responseId): JSONResponse
+	{
+		$source = $this->strParam('source');
+		return $this->json($this->misconceptionFeedback->recordLearningHelp($this->uid(), $responseId, $source !== '' ? $source : null), 201);
 	}
 
 	#[NoAdminRequired]
@@ -220,12 +242,24 @@ class LearnApiController extends ApiController
 				'points' => $e->getPoints(),
 				'at' => $e->getCreatedAt()->format('c'),
 			], $this->gamification->history($uid, 30)),
-			'obligations' => array_map(fn ($o) => [
-				'assignment_id' => $o->getAssignmentId(),
-				'status' => $o->getStatus(),
-				'window_due' => $o->getWindowDue()?->format('c'),
-			], $this->obligations->openFor($uid)),
+			'obligations' => array_map(fn ($o) => $this->obligationOut($o), $this->obligations->openFor($uid)),
 		]);
+	}
+
+
+	private function obligationOut(Obligation $o): array
+	{
+		$assignment = $this->assignmentMapper->findById((int)$o->getAssignmentId());
+		$course = $assignment !== null ? $this->courses->get((int)$assignment->getCourseId()) : null;
+		$courseVisible = $course !== null && $this->courses->canView($this->uid(), $course);
+		return [
+			'assignment_id' => $o->getAssignmentId(),
+			'assignment_title' => $assignment?->getTitle(),
+			'course_id' => $courseVisible ? $assignment?->getCourseId() : null,
+			'course_title' => $courseVisible ? $course?->getTitle() : null,
+			'status' => $o->getStatus(),
+			'window_due' => $o->getWindowDue()?->format('c'),
+		];
 	}
 
 	private function attemptOut($a, bool $withQuestions = false): array

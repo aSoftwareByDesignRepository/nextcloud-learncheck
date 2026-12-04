@@ -20,7 +20,7 @@ test.describe('ATLAS layout contracts', () => {
 		await assertAtlasRenderedSurface(page, {
 			content: CONTENT,
 			navExclude: NAV_EXCLUDE,
-			listAllow: '.lrc-btn-row, .lrc-page-actions, .lrc-module__actions, .lrc-question-row__actions',
+			listAllow: '.lrc-btn-row, .lrc-page-actions, .lrc-module__actions, .lrc-question-row__actions, .lrc-progress-strip, .lrc-home-course-list, .lrc-due-list',
 			controlAllow: '.lrc-input--compact',
 		});
 	});

@@ -461,6 +461,7 @@ class AttemptService
 			foreach ($out as &$row) {
 				if ((int)$row['question_id'] === (int)$response->getQuestionId()) {
 					$row['response'] = [
+						'id' => (int)$response->getId(),
 						'payload' => json_decode($response->getPayload(), true),
 						'correct' => $response->getCorrect(),
 						'needs_review' => $response->getNeedsReview() === 1,

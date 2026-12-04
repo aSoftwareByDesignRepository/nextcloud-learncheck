@@ -49,7 +49,7 @@ class GamificationService
 		$entry->setClientUuid($clientUuid);
 		$entry->setPayload($payload);
 		$entry->setDay($day ?? $this->clock->dayFor($uid));
-		if ($points > 0 && $this->pref($uid, 'xp_opt_out') === '1') {
+		if ($points > 0 && $this->xpOptedOut($uid)) {
 			$entry->setPoints(0);
 		}
 		$entry->setCreatedAt(new \DateTime());
@@ -81,7 +81,7 @@ class GamificationService
 		$entry = new Ledger();
 		$entry->setUserId($uid);
 		$entry->setKind($kind);
-		$entry->setPoints($this->pref($uid, 'xp_opt_out') === '1' ? 0 : $points);
+		$entry->setPoints($this->xpOptedOut($uid) ? 0 : $points);
 		$entry->setCourseId($courseId);
 		$entry->setClientUuid($clientUuid);
 		$entry->setPayload($payload);
@@ -162,7 +162,7 @@ class GamificationService
 		$entry->setUserId($uid);
 		$entry->setKind('review');
 		$points = $correct ? 2 : 1;
-		$entry->setPoints($this->pref($uid, 'xp_opt_out') === '1' ? 0 : $points);
+		$entry->setPoints($this->xpOptedOut($uid) ? 0 : $points);
 		$entry->setCourseId($courseId);
 		$entry->setClientUuid($clientUuid);
 		$entry->setPayload(json_encode(array_merge(['question_id' => $questionId], $payload ?? []), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
@@ -197,7 +197,7 @@ class GamificationService
 	 */
 	public function streak(string $uid): int
 	{
-		if ($this->pref($uid, 'streaks_opt_out') === '1') {
+		if ($this->streaksOptedOut($uid)) {
 			return 0;
 		}
 		$days = array_flip($this->ledger->daysForUser($uid));
@@ -386,6 +386,16 @@ class GamificationService
 			$available--;
 			$missed = $missed->modify('+1 day');
 		}
+	}
+
+	private function xpOptedOut(string $uid): bool
+	{
+		return $this->pref($uid, 'gamification_off') === '1' || $this->pref($uid, 'xp_opt_out') === '1';
+	}
+
+	private function streaksOptedOut(string $uid): bool
+	{
+		return $this->pref($uid, 'gamification_off') === '1' || $this->pref($uid, 'streaks_opt_out') === '1';
 	}
 
 	private function pref(string $uid, string $key): string

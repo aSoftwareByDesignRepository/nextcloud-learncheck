@@ -313,6 +313,7 @@ class CourseApiController extends ApiController
 			'title' => $c->getTitle(),
 			'description' => $c->getDescription(),
 			'owner_uid' => $c->getOwnerUid(),
+			'updated_at' => $c->getUpdatedAt()?->format(\DateTime::ATOM),
 			'visibility' => $c->getVisibility(),
 			'path_mode' => $c->getPathMode(),
 			'cert_track' => $c->getCertTrack() === 1,

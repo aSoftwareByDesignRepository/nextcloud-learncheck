@@ -11,6 +11,14 @@
 		<p class="lrc-field-hint"><?php p($l->t('Objectives connect lessons, practice, and exams to the skills learners should master.')); ?></p>
 		<div id="lrc-ac-objectives"></div>
 	</div>
+	<div class="lrc-card" id="lrc-ac-misconceptions-card">
+		<div class="lrc-pool__head">
+			<h2 class="lrc-section-title"><?php p($l->t('Misconceptions')); ?></h2>
+			<button id="lrc-ac-misconception-add" class="lrc-btn lrc-btn--primary lrc-btn--small" type="button"><?php p($l->t('New misconception')); ?></button>
+		</div>
+		<p class="lrc-field-hint"><?php p($l->t('Misconceptions name recurring wrong ideas so feedback can point learners to the right remediation.')); ?></p>
+		<div id="lrc-ac-misconceptions"></div>
+	</div>
 	<div class="lrc-card" id="lrc-ac-blueprint-card" aria-labelledby="lrc-ac-blueprint-title">
 		<div class="lrc-pool__head">
 			<h2 id="lrc-ac-blueprint-title" class="lrc-section-title"><?php p($l->t('Blueprint validation')); ?></h2>

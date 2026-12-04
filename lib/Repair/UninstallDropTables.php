@@ -65,6 +65,7 @@ final class UninstallDropTables implements IRepairStep
 		'lrc_leaderoptin',
 		'lrc_ledger',
 		'lrc_media',
+		'lrc_miscon',
 		'lrc_modprog',
 		'lrc_module',
 		'lrc_objective',

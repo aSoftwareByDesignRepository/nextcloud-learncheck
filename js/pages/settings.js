@@ -7,33 +7,74 @@
 	if (!settingsSurface || !root) return;
 	var section = settingsSurface.dataset.section;
 
+	var sectionCopy = {
+		general: [t('General'), t('Choose which learner-facing features are available on this instance.')],
+		access: [t('Access'), t('Open LearnCheck to everyone or limit it to selected people and groups.')],
+		gamification: [t('Gamification'), t('Control motivation features. Learners can still opt out individually.')],
+		ai: [t('AI assist'), t('Enable AI-assisted authoring carefully and set clear daily cost limits.')],
+		privacy: [t('Privacy'), t('Decide how long learning data is retained and how often learners can report content.')],
+		integrations: [t('Integrations'), t('Tune import and exam behaviour for connected tools and companion apps.')]
+	};
+	var fieldHelp = {
+		gamification_enabled: t('Enables XP, streaks, badges, and other motivation features where a course uses them.'),
+		offline_sync_allowed: t('Allows companion apps to keep learning data available offline and synchronize later.'),
+		public_shares_enabled: t('Allows authors to share question packs outside signed-in user accounts.'),
+		editor_default: t('The editor mode authors start with: guided for simplicity or expert for full controls.'),
+		streaks_enabled: t('Rewards learners for returning on consecutive days.'),
+		xp_badges_enabled: t('Shows experience points and achievement badges.'),
+		leaderboards_enabled: t('Enables optional comparisons between learners.'),
+		ai_master_enabled: t('Allows authors to use AI assistance. Individual AI features still need to be enabled.'),
+		ai_user_daily_cap: t('Maximum AI operations one user may trigger per day.'),
+		ai_instance_daily_budget: t('Maximum AI operations for the whole instance per day.'),
+		response_retention_months: t('How long individual answers are kept before automatic deletion.'),
+		anon_retention_months: t('How long anonymized learning data is kept before automatic deletion.'),
+		flag_daily_cap: t('How many content reports one learner may submit per day.'),
+		pack_max_questions: t('Largest number of questions accepted in one imported pack.'),
+		exam_grace_seconds: t('Extra time after the deadline during which an exam submission is still accepted.')
+	};
+	function helpText(name) { return fieldHelp[name] || ''; }
 	function field(label, name, type, value) {
-		var wrap = el('div', { class: 'lrc-field' });
-		wrap.appendChild(el('label', { class: 'lrc-label', 'for': 'lrc-set-' + name, text: label }));
-		var input;
 		if (type === 'checkbox') {
-			input = el('input', { type: 'checkbox', id: 'lrc-set-' + name, name: name });
+			var input = el('input', { type: 'checkbox', id: 'lrc-set-' + name, name: name, class: 'lrc-switch-field__input' });
 			input.checked = !!value;
-		} else {
-			input = el('input', { type: type, id: 'lrc-set-' + name, name: name, value: value });
+			var text = el('span', { class: 'lrc-switch-field__text' }, [
+				label,
+				helpText(name) ? el('span', { class: 'lrc-switch-field__hint', text: helpText(name) }) : null
+			]);
+			return el('div', { class: 'lrc-switch-field' }, [
+				input,
+				el('label', { class: 'lrc-switch-field__label', 'for': 'lrc-set-' + name }, [
+					el('span', { class: 'lrc-switch-field__track', 'aria-hidden': 'true' }), text
+				])
+			]);
 		}
-		wrap.appendChild(input);
-		return wrap;
+		var input = el('input', { type: type, id: 'lrc-set-' + name, name: name, value: value, class: 'lrc-input' });
+		return el('div', { class: 'lrc-field' }, [
+			el('label', { class: 'lrc-label', 'for': 'lrc-set-' + name, text: label }),
+			input,
+			helpText(name) ? el('p', { class: 'lrc-form-help', text: helpText(name) }) : null
+		]);
 	}
 
 	LRC.api('/settings').then(function (r) {
 		root.textContent = '';
+		var copy = sectionCopy[section] || [t('Settings'), ''];
+		root.appendChild(el('div', { class: 'lrc-settings-section-head' }, [
+			el('h2', { class: 'lrc-section-title', text: copy[0] }),
+			copy[1] ? el('p', { class: 'lrc-form-help', text: copy[1] }) : null
+		]));
 		var tog = r.toggles || {};
 		var fields = [];
 		if (section === 'access') {
 			var mode = el('div', { class: 'lrc-field' }, [
 				el('label', { class: 'lrc-label', 'for': 'lrc-set-mode', text: t('Access mode') }),
-				el('select', { id: 'lrc-set-mode', name: 'mode' }, [
+				el('select', { id: 'lrc-set-mode', name: 'mode', class: 'lrc-select' }, [
 					el('option', { value: 'open', text: t('Open') }),
 					el('option', { value: 'restricted', text: t('Restricted') })
 				])
 			]);
 			mode.querySelector('select').value = r.access.mode;
+			mode.appendChild(el('p', { class: 'lrc-form-help', text: t('Restricted mode hides LearnCheck from everyone except the people and groups below and app administrators.') }));
 			fields.push(mode);
 			// Directory pickers — never raw uid typing (design-system access door).
 			var selectedUsers = (r.access.users || []).slice();
@@ -84,7 +125,7 @@
 				t('No matching groups found.'),
 				function (ids) { selectedGroups = ids; }
 			));
-			var save = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Save') });
+			var save = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Save access settings') });
 			save.addEventListener('click', function () {
 				LRC.api('/settings/access', { method: 'POST', json: {
 					mode: document.getElementById('lrc-set-mode').value,
@@ -111,7 +152,7 @@
 				fields.push(el('p', { class: 'lrc-note', text: t('Content you select is sent to the configured AI provider. Enabling AI assist requires acknowledging this notice.') }));
 				fields.push(field(t('I acknowledge the AI data-protection notice'), 'ai_acknowledge', 'checkbox', false));
 			}
-			var save2 = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Save') });
+			var save2 = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Save settings') });
 			save2.addEventListener('click', function () {
 				var payload = {};
 				(map[section] || []).forEach(function (f) {

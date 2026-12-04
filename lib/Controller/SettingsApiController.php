@@ -88,12 +88,17 @@ class SettingsApiController extends ApiController
 
 	/**
 	 * People picker directory search (access door + any future seat surface).
-	 * Matches user id OR display name; enabled accounts only; admin-gated.
+	 * Matches user id OR display name; enabled accounts only; admin or manager-gated.
 	 */
 	#[NoAdminRequired]
 	public function searchUsers(): JSONResponse
 	{
-		$this->access->assertAppAdmin($this->uid());
+		$uid = $this->uid();
+		if (!$this->access->isAppAdmin($uid)) {
+			// Managers must choose assignment audiences from the directory; raw-ID
+			// entry is intentionally unavailable. Saving access settings remains admin-only.
+			$this->access->assertManager($uid);
+		}
 		$q = mb_substr(trim($this->strParam('q')), 0, 64);
 		if (mb_strlen($q) < 2) {
 			return $this->json(['ok' => true, 'users' => [], 'truncated' => false]);
@@ -112,11 +117,14 @@ class SettingsApiController extends ApiController
 		return $this->json(['ok' => true, 'users' => $users, 'truncated' => $result['truncated']]);
 	}
 
-	/** Group picker directory search for the access door; admin-gated. */
+	/** Group picker directory search for the access door and assignment audiences; admin or manager-gated. */
 	#[NoAdminRequired]
 	public function searchGroups(): JSONResponse
 	{
-		$this->access->assertAppAdmin($this->uid());
+		$uid = $this->uid();
+		if (!$this->access->isAppAdmin($uid)) {
+			$this->access->assertManager($uid);
+		}
 		$q = mb_substr(trim($this->strParam('q')), 0, 64);
 		if (mb_strlen($q) < 2) {
 			return $this->json(['ok' => true, 'groups' => [], 'truncated' => false]);

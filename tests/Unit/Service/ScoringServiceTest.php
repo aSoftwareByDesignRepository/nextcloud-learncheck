@@ -708,4 +708,23 @@ final class ScoringServiceTest extends TestCase
 	{
 		$this->assertFalse($this->s->score('numeric', ['value' => 5], '1,2,3')['correct']);
 	}
+
+	public function testLearnerPayloadStripsDistractorFeedbackAndMisconceptionMetadata(): void
+	{
+		$payload = [
+			'options' => [
+				['id' => 'a', 'text' => 'Right', 'correct' => true, 'feedback' => 'correct feedback', 'misconception_code' => 'none'],
+				['id' => 'b', 'text' => 'Wrong', 'correct' => false, 'feedback' => 'distractor feedback', 'misconception_code' => 'x_vs_y'],
+			],
+			'remediation' => ['objective_id' => 12, 'lesson_module_id' => 34],
+			'mnemonic' => 'secret until feedback',
+		];
+		$out = $this->s->learnerPayload('single', $payload, 'seed');
+		$this->assertSame('a', $out['options'][0]['id']);
+		$this->assertArrayNotHasKey('correct', $out['options'][0]);
+		$this->assertArrayNotHasKey('feedback', $out['options'][1]);
+		$this->assertArrayNotHasKey('misconception_code', $out['options'][1]);
+		$this->assertArrayNotHasKey('remediation', $out);
+		$this->assertArrayNotHasKey('mnemonic', $out);
+	}
 }

@@ -6,6 +6,8 @@ namespace OCA\LearnCheck\Controller;
 
 use OCA\LearnCheck\Db\Qflag;
 use OCA\LearnCheck\Db\QflagMapper;
+use OCA\LearnCheck\Db\QuestionMapper;
+use OCA\LearnCheck\Db\ResponseMapper;
 use OCA\LearnCheck\Db\ReviewMapper;
 use OCA\LearnCheck\Service\AccessControlService;
 use OCA\LearnCheck\Service\AttemptService;
@@ -28,6 +30,8 @@ class ReviewApiController extends ApiController
 		private readonly AttemptService $attempts,
 		private readonly ReviewMapper $reviews,
 		private readonly QflagMapper $qflags,
+		private readonly QuestionMapper $questionMapper,
+		private readonly ResponseMapper $responses,
 		private readonly QuestionService $questions,
 		private readonly CourseService $courses,
 	) {
@@ -39,11 +43,22 @@ class ReviewApiController extends ApiController
 	{
 		$this->access->assertAuthor($this->uid());
 		$this->courses->requireEditable($this->uid(), $courseId);
-		$out = array_map(fn ($r) => [
-			'id' => $r->getId(),
-			'response_id' => $r->getResponseId(),
-			'verdict' => $r->getVerdict(),
-		], $this->reviews->findPending($courseId));
+		$out = array_map(function ($r) {
+			$response = $this->responses->findById((int)$r->getResponseId());
+			$question = $response !== null ? $this->questionMapper->findById((int)$response->getQuestionId()) : null;
+			$answer = $response !== null ? json_decode($response->getPayload(), true) : null;
+			return [
+				'id' => $r->getId(),
+				'response_id' => $r->getResponseId(),
+				'verdict' => $r->getVerdict(),
+				'question_id' => $question?->getId(),
+				'question_stem' => $question?->getStem(),
+				'question_type' => $question?->getType(),
+				'learner_uid' => $response?->getUserId(),
+				'answer_text' => is_array($answer) ? (string)($answer['text'] ?? $answer['value'] ?? '') : (string)($answer ?? ''),
+				'responded_at' => $response?->getRespondedAt()?->format(\DateTime::ATOM),
+			];
+		}, $this->reviews->findPending($courseId));
 		return $this->json(['reviews' => $out]);
 	}
 
@@ -83,12 +98,19 @@ class ReviewApiController extends ApiController
 	{
 		$this->access->assertAuthor($this->uid());
 		$this->courses->requireEditable($this->uid(), $courseId);
-		$out = array_map(fn ($f) => [
-			'id' => $f->getId(),
-			'question_id' => $f->getQuestionId(),
-			'reason' => $f->getReason(),
-			'status' => $f->getStatus(),
-		], $this->qflags->findOpenByCourse($courseId));
+		$out = array_map(function ($f) {
+			$question = $this->questionMapper->findById((int)$f->getQuestionId());
+			return [
+				'id' => $f->getId(),
+				'question_id' => $f->getQuestionId(),
+				'question_stem' => $question?->getStem(),
+				'question_type' => $question?->getType(),
+				'reporter_uid' => $f->getUserId(),
+				'reason' => $f->getReason(),
+				'status' => $f->getStatus(),
+				'created_at' => $f->getCreatedAt()?->format(\DateTime::ATOM),
+			];
+		}, $this->qflags->findOpenByCourse($courseId));
 		return $this->json(['flags' => $out]);
 	}
 

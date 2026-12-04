@@ -159,6 +159,22 @@ final class GamificationServicePrivacyTest extends TestCase
 		$this->assertSame('review', $inserted->getKind());
 	}
 
+	public function testMasterGamificationOffZeroesPositivePoints(): void
+	{
+		$this->prefValues['gamification_off'] = '1';
+		$points = [];
+		$this->captureInsertPoints($points);
+		$this->s->award('u1', 'review', 2, null, 'cu-master-xp');
+		$this->assertSame([0], $points);
+	}
+
+	public function testMasterGamificationOffDisablesStreaks(): void
+	{
+		$this->prefValues['gamification_off'] = '1';
+		$this->ledger->expects($this->never())->method('daysForUser');
+		$this->assertSame(0, $this->s->streak('u1'));
+	}
+
 	public function testStreakOptOutReturnsZeroAndNeverReadsLedgerDays(): void
 	{
 		$this->prefValues['streaks_opt_out'] = '1';

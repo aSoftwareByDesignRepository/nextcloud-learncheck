@@ -212,6 +212,125 @@
 		return wrap;
 	}
 
+
+	/* ---------- FM-10 — objective learning heatmap ---------- */
+
+	function heatmapBadge(band) {
+		var labels = {
+			secure: t('Secure'), decaying: t('Decaying'), needs_review: t('Needs review'),
+			building: t('Building'), not_started: t('Not started')
+		};
+		var variants = { secure: 'success', decaying: 'warn', needs_review: 'danger', building: 'info', not_started: 'neutral' };
+		return LRC.badge(variants[band] || 'neutral', labels[band] || t('No data'));
+	}
+
+	function heatmapCell(label, content) {
+		var td = el('td', { 'data-cell': label });
+		if (content && content.nodeType) td.appendChild(content);
+		else td.textContent = content === null || content === undefined || content === '' ? '—' : String(content);
+		return td;
+	}
+
+	function reteachEmptyState(courseId) {
+		return el('span', { class: 'lrc-inline-empty' }, [
+			el('span', { text: t('No eligible practice questions.') + ' ' }),
+			el('a', { href: LRC.appBase() + '/author/course/' + courseId, text: t('Add questions') })
+		]);
+	}
+
+	function renderReteachResult(host, result) {
+		host.textContent = '';
+		var r = result.reteach || {};
+		var count = ((r.session_plan || {}).items || []).length;
+		host.appendChild(el('div', { class: 'lrc-empty-state', role: 'status' }, [
+			el('p', { class: 'lrc-empty-state__title', text: t('Reteach practice is ready') }),
+			el('p', { class: 'lrc-empty-state__text', text: t('The focused plan contains %s active non-exam questions linked to this objective.', [count]) }),
+			el('p', { class: 'lrc-btn-row' }, [
+				el('a', { class: 'lrc-btn lrc-btn--primary', href: r.deeplink, text: t('Open focused practice') })
+			])
+		]));
+	}
+
+	function renderAssignmentHeatmap(out, assignmentId, courseId) {
+		out.textContent = '';
+		out.appendChild(loading());
+		LRC.api('/assignments/' + assignmentId + '/learning-heatmap').then(function (r) {
+			out.textContent = '';
+			out.appendChild(el('h3', { class: 'lrc-section-title', text: t('Objective learning heatmap') }));
+			out.appendChild(el('p', { class: 'lrc-muted', text: t('Projection generated: %s', [LRC.fmtDateTime(r.generated_at)]) }));
+			var resultHost = el('div', { class: 'lrc-reteach-result' });
+			out.appendChild(resultHost);
+			if (r.privacy && r.privacy.suppressed) {
+				out.appendChild(stateBox('empty', t('Heatmap hidden for privacy'),
+					t('At least %s learners with evidence are required before course-wide objective aggregates are shown.', [(r.privacy || {}).floor || 10]), null));
+				return;
+			}
+			var rows = r.rows || [];
+			if (!rows.length) {
+				out.appendChild(stateBox('empty', t('No objectives mapped yet'),
+					t('Map objectives to questions before using the learning heatmap.'), null));
+				return;
+			}
+			var tbl = el('table', { class: 'lrc-table lrc-table--cards', 'data-lrc-list': 'objective-heatmap' });
+			var thead = el('thead');
+			var hr = el('tr');
+			[t('Objective'), t('Mastery'), t('Evidence'), t('Learners'), t('Top misconception'), t('Last activity'), t('Reteach')].forEach(function (h) {
+				hr.appendChild(el('th', { scope: 'col', text: h }));
+			});
+			thead.appendChild(hr); tbl.appendChild(thead);
+			var tbody = el('tbody');
+			rows.forEach(function (row) {
+				var tr = el('tr', { 'data-objective-id': String(row.objective_id) });
+				var title = el('span', {}, [row.title || ('#' + row.objective_id)]);
+				if (row.archived) title.appendChild(el('span', { class: 'lrc-muted', text: ' ' + t('(archived)') }));
+				tr.appendChild(heatmapCell(t('Objective'), title));
+				tr.appendChild(heatmapCell(t('Mastery'), row.mastery_band ? heatmapBadge(row.mastery_band) : t('Hidden for privacy')));
+				tr.appendChild(heatmapCell(t('Evidence'), row.evidence_count));
+				tr.appendChild(heatmapCell(t('Learners'), row.learner_count));
+				tr.appendChild(heatmapCell(t('Top misconception'), row.top_misconception
+					? row.top_misconception.title + ' (' + row.top_misconception.count + ')'
+					: t('None recorded')));
+				tr.appendChild(heatmapCell(t('Last activity'), row.last_activity_at ? LRC.fmtDateTime(row.last_activity_at) : '—'));
+				var action;
+				if (!row.reteach || !row.reteach.available) {
+					action = reteachEmptyState(courseId);
+				} else {
+					action = el('button', {
+						type: 'button', class: 'lrc-btn lrc-btn--secondary',
+						'data-reteach-objective': String(row.objective_id), text: t('Create reteach practice')
+					});
+					action.addEventListener('click', function () {
+						action.disabled = true;
+						resultHost.textContent = '';
+						LRC.api('/assignments/' + assignmentId + '/learning-heatmap/reteach', {
+							method: 'POST', json: { objective_id: row.objective_id, size: 10 }
+						}).then(function (result) {
+							renderReteachResult(resultHost, result);
+						}).catch(function (e) {
+							resultHost.textContent = '';
+							if (e && e.code === 'reteach_no_eligible_questions') {
+								resultHost.appendChild(stateBox('empty', t('No eligible questions for reteach'),
+									t('This objective has no active non-exam practice questions. Add or map questions before creating reteach practice.'), null));
+								resultHost.appendChild(el('p', {}, [el('a', { href: LRC.appBase() + '/author/course/' + courseId, text: t('Open question authoring') })]));
+							} else {
+								resultHost.appendChild(stateBox('error', t('Reteach practice could not be created'), errorMessage(e), null));
+							}
+						}).finally(function () { action.disabled = false; });
+					});
+				}
+				tr.appendChild(heatmapCell('', action));
+				tbody.appendChild(tr);
+			});
+			tbl.appendChild(tbody);
+			out.appendChild(el('div', { class: 'lrc-table-wrap' }, [tbl]));
+		}).catch(function (e) {
+			out.textContent = '';
+			out.appendChild(stateBox('error', t('Learning heatmap could not be loaded'), errorMessage(e), function () {
+				renderAssignmentHeatmap(out, assignmentId, courseId);
+			}));
+		});
+	}
+
 	/* ---------- R3 — assignment-scoped cohort + aggregate course view ---------- */
 
 	function renderAggregate(courseId) {
@@ -322,10 +441,17 @@
 				assignmentHost.appendChild(el('p', { class: 'lrc-btn-row' }, [
 					el('label', { class: 'lrc-muted', for: 'lrc-report-assignment-select', text: t('Assignment') }), select
 				]));
+				var heatmapOut = el('div', { class: 'lrc-learning-heatmap' });
+				assignmentHost.appendChild(heatmapOut);
 				var out = el('div');
 				assignmentHost.appendChild(out);
-				select.addEventListener('change', function () { renderAssignmentReport(out, parseInt(select.value, 10)); });
-				renderAssignmentReport(out, parseInt(select.value, 10));
+				var renderAssignmentDetails = function () {
+					var assignmentId = parseInt(select.value, 10);
+					renderAssignmentHeatmap(heatmapOut, assignmentId, courseId);
+					renderAssignmentReport(out, assignmentId);
+				};
+				select.addEventListener('change', renderAssignmentDetails);
+				renderAssignmentDetails();
 			}).catch(function (e) {
 				assignmentHost.textContent = '';
 				assignmentHost.appendChild(stateBox('error', t('Assignments could not be loaded'), errorMessage(e), null));

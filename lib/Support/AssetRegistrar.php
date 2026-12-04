@@ -106,6 +106,15 @@ final class AssetRegistrar
 		foreach (['common/toasts', 'common/field-errors', 'app'] as $script) {
 			Util::addScript(Application::APP_ID, $script);
 		}
+		if ($pageScript === 'settings' && is_file(__DIR__ . '/../../css/common/transfer.css')) {
+			Util::addStyle(Application::APP_ID, 'common/transfer');
+		}
+		if ($pageScript === 'settings' && is_file(__DIR__ . '/../../js/transfer-bridge.js')) {
+			Util::addScript(Application::APP_ID, 'transfer-bridge');
+		}
+		if ($pageScript === 'settings' && is_file(__DIR__ . '/../../js/transfer.js')) {
+			Util::addScript(Application::APP_ID, 'transfer');
+		}
 		if ($pageScript !== '') {
 			Util::addScript(Application::APP_ID, 'pages/' . $pageScript);
 		}

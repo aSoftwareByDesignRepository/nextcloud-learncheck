@@ -36,6 +36,7 @@ class PageController extends Controller
 		private readonly IL10N $l,
 		private readonly \OCA\LearnCheck\Service\DemoSeedService $demoSeed,
 		private readonly \OCA\LearnCheck\Service\SettingsService $settings,
+		private readonly \OCA\LearnCheck\Service\PreferenceService $preferences,
 		private readonly LicenseService $licenseService,
 		private readonly IConfig $config,
 		private readonly \OCA\LearnCheck\ConfigTransfer\TransferReceiptStore $transferReceipts,
@@ -79,22 +80,49 @@ class PageController extends Controller
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function author(): TemplateResponse
+	public function practice(int $courseId): RedirectResponse
 	{
+		$query = [];
+		foreach (['size', 'mode', 'objective_id'] as $key) {
+			$value = $this->request->getParam($key);
+			if (is_scalar($value) && trim((string)$value) !== '') {
+				$query[$key] = (string)$value;
+			}
+		}
+		$query['practice'] = '1';
+		return new RedirectResponse($this->urlGenerator->linkToRoute('learncheck.page.course', ['courseId' => $courseId]) . '?' . http_build_query($query));
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function author(): TemplateResponse|RedirectResponse
+	{
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		if ($uid === '' || !$this->access->isAuthor($uid)) {
+			return new RedirectResponse($this->urlGenerator->linkToRoute('learncheck.page.denied'));
+		}
 		return $this->page('author', $this->l->t('Authoring'), 'author', 'authoring');
 	}
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function authorCourse(int $courseId): TemplateResponse
+	public function authorCourse(int $courseId): TemplateResponse|RedirectResponse
 	{
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		if ($uid === '' || !$this->access->isAuthor($uid)) {
+			return new RedirectResponse($this->urlGenerator->linkToRoute('learncheck.page.denied'));
+		}
 		return $this->page('author', $this->l->t('Edit course'), 'author-course', 'authoring', '', ['courseId' => $courseId]);
 	}
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function authorQuestion(int $questionId): TemplateResponse
+	public function authorQuestion(int $questionId): TemplateResponse|RedirectResponse
 	{
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		if ($uid === '' || !$this->access->isAuthor($uid)) {
+			return new RedirectResponse($this->urlGenerator->linkToRoute('learncheck.page.denied'));
+		}
 		return $this->page('author', $this->l->t('Edit question'), 'author-question', 'authoring', '', ['questionId' => $questionId]);
 	}
 
@@ -157,15 +185,23 @@ class PageController extends Controller
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function reports(): TemplateResponse
+	public function reports(): TemplateResponse|RedirectResponse
 	{
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		if ($uid === '' || !$this->access->isManager($uid)) {
+			return new RedirectResponse($this->urlGenerator->linkToRoute('learncheck.page.denied'));
+		}
 		return $this->page('reports', $this->l->t('Reports'), 'reports', 'reports');
 	}
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function settings(string $section = 'general'): TemplateResponse
+	public function settings(string $section = 'general'): TemplateResponse|RedirectResponse
 	{
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		if ($uid === '' || !$this->access->isAppAdmin($uid)) {
+			return new RedirectResponse($this->urlGenerator->linkToRoute('learncheck.page.denied'));
+		}
 		$sections = ['general', 'access', 'gamification', 'ai', 'privacy', 'integrations', 'transfer'];
 		if (!in_array($section, $sections, true)) {
 			$section = 'general';
@@ -252,11 +288,16 @@ class PageController extends Controller
 			$navGroups[] = ['label' => $this->l->t('Manage'), 'items' => $mgrItems];
 		}
 
+		$userPrefs = $uid !== '' ? $this->preferences->all($uid) : [];
 		$this->initialState->provideInitialState('boot', [
 			'apiBase' => '/api/v1',
 			'role' => $role,
 			'page' => $pageId,
 			'params' => $boot,
+			'preferences' => [
+				'accessibility_large_text' => $userPrefs['accessibility_large_text'] ?? '0',
+				'accessibility_reduced_motion' => $userPrefs['accessibility_reduced_motion'] ?? '0',
+			],
 			'gamification' => [
 				'gamification_enabled' => $this->settings->isGamificationEnabled(),
 				'streaks_enabled' => $this->settings->areStreaksEnabled(),

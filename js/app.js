@@ -419,6 +419,8 @@
 		};
 	}
 
+
+
 	/* ---------- field errors ---------- */
 
 	/**
@@ -802,6 +804,16 @@
 		return { apply: apply, reset: reset, params: readParams };
 	}
 
+
+	function applyAccessibilityPreferences() {
+		var prefs = (boot && boot.preferences) || {};
+		var root = document.documentElement;
+		if (!root || !root.classList) return;
+		root.classList.toggle('lrc-large-text', prefs.accessibility_large_text === '1');
+		root.classList.toggle('lrc-reduced-motion', prefs.accessibility_reduced_motion === '1');
+	}
+	applyAccessibilityPreferences();
+
 	/* ---------- field errors ---------- */
 	if (window.CheckFieldErrors) {
 		CheckFieldErrors.install({ prefix: 'lrc' });
@@ -837,6 +849,7 @@
 		inputDialog: inputDialog,
 		pageActions: pageActions,
 		initFilterPanel: initFilterPanel,
+		applyAccessibilityPreferences: applyAccessibilityPreferences,
 		markFieldError: markFieldError,
 		clearFieldError: clearFieldError
 	};

@@ -1,7 +1,7 @@
 <?php
 /** @var array $_ @var \OCP\IL10N $l */
 ?>
-<section class="lrc-course" aria-labelledby="lrc-page-title" data-course-id="<?php p((string)($_['boot']['courseId'] ?? '')); ?>">
+<section class="lrc-course lrc-page-header--sub" aria-labelledby="lrc-page-title" data-course-id="<?php p((string)($_['boot']['courseId'] ?? '')); ?>">
 	<div id="lrc-course-error" class="lrc-empty-state lrc-empty-state--error" hidden>
 		<h2 class="lrc-empty-state__title"><?php p($l->t('Course could not be loaded')); ?></h2>
 		<p class="lrc-empty-state__text"><?php p($l->t('Check your connection and try again.')); ?></p>
@@ -14,4 +14,5 @@
 	</ol>
 	<div id="lrc-course-readiness" class="lrc-card" hidden></div>
 <div id="lrc-objective-mastery" class="lrc-card" hidden></div>
+
 </section>

@@ -41,6 +41,7 @@ final class SchemaTableCatalog
 		'lrc_leaderoptin',
 		'lrc_ledger',
 		'lrc_media',
+		'lrc_miscon',
 		'lrc_modprog',
 		'lrc_module',
 		'lrc_objective',

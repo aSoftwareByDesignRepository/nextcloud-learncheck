@@ -115,6 +115,19 @@ final class PreferenceServiceTest extends TestCase
 		}
 	}
 
+	public function testUpdateValidatesEntirePayloadBeforeWritingAnyPreference(): void
+	{
+		$this->prefs->expects($this->never())->method('insert');
+		$this->prefs->expects($this->never())->method('update');
+		$this->prefs->expects($this->never())->method('findForUserKey');
+		try {
+			$this->s->update('u1', ['srs_engine' => 'fsrs', 'reminder_time' => '24:00']);
+			$this->fail('expected ValidationException');
+		} catch (ValidationException $e) {
+			$this->assertSame(['reminder_time' => 'HH:MM or empty'], $e->getFields());
+		}
+	}
+
 	public function testUpdateReturnsMergedState(): void
 	{
 		$this->prefs->method('findForUserKey')->willReturn(null);

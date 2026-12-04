@@ -15,6 +15,7 @@
 	var poolsCache = [];
 	var modulesCache = [];
 	var objectivesCache = [];
+	var misconceptionsCache = [];
 	var editorLibPromise = null;
 
 	/* ---------- lazy editor library ---------- */
@@ -542,6 +543,119 @@
 		});
 	}
 
+	/* ---------- misconceptions ---------- */
+
+	function objectiveSelect(selectedId) {
+		var sel = el('select', { class: 'lrc-select', name: 'objective_id' }, [
+			el('option', { value: '', text: t('No objective') })
+		]);
+		objectivesCache.forEach(function (o) {
+			sel.appendChild(el('option', {
+				value: String(o.id), text: o.title,
+				selected: parseInt(selectedId, 10) === parseInt(o.id, 10) ? 'selected' : null
+			}));
+		});
+		return sel;
+	}
+
+	function misconceptionDialog(misconception) {
+		var isEdit = !!misconception;
+		var code = el('input', { class: 'lrc-input', type: 'text', name: 'code', required: 'required', maxlength: '64' });
+		code.value = misconception ? misconception.code : '';
+		var title = el('input', { class: 'lrc-input', type: 'text', name: 'title', required: 'required', maxlength: '191' });
+		title.value = misconception ? misconception.title : '';
+		var description = el('textarea', { class: 'lrc-input', rows: '3', name: 'description', maxlength: '4000' });
+		description.value = misconception && misconception.description ? misconception.description : '';
+		var objective = objectiveSelect(misconception ? misconception.objective_id : null);
+		var body = el('div', { class: 'lrc-form' }, [
+			labeledField(t('Code'), code),
+			labeledField(t('Title'), title),
+			labeledField(t('Objective'), objective),
+			labeledField(t('Description'), description)
+		]);
+		LRC.openDialog({
+			title: isEdit ? t('Edit misconception') : t('New misconception'),
+			body: body,
+			submitLabel: isEdit ? t('Save') : t('Create misconception'),
+			onSubmit: function () {
+				if (code.value.trim() === '') {
+					LRC.markFieldError(code, t('Code required'));
+					return false;
+				}
+				if (title.value.trim() === '') {
+					LRC.markFieldError(title, t('Title required'));
+					return false;
+				}
+				var json = {
+					code: code.value.trim(),
+					title: title.value.trim(),
+					description: description.value.trim() || null,
+					objective_id: objective.value === '' ? null : parseInt(objective.value, 10)
+				};
+				var req = isEdit
+					? LRC.api('/misconceptions/' + misconception.id, {
+						method: 'PUT', json: Object.assign({ expected_revision: misconception.revision }, json)
+					})
+					: LRC.api('/courses/' + courseId + '/misconceptions', { method: 'POST', json: json });
+				return req.then(function () {
+					LRC.toast(isEdit ? t('Misconception saved.') : t('Misconception created.'), 'success');
+					load();
+				});
+			}
+		});
+	}
+
+	function toggleMisconception(misconception) {
+		LRC.api('/misconceptions/' + misconception.id, {
+			method: 'PUT',
+			json: { expected_revision: misconception.revision, active: !misconception.active }
+		}).then(function () {
+			LRC.toast(misconception.active ? t('Misconception archived.') : t('Misconception reactivated.'), 'success');
+			load();
+		}).catch(LRC.handleError);
+	}
+
+	function renderMisconceptions(rows) {
+		var host = document.getElementById('lrc-ac-misconceptions');
+		if (!host) return;
+		host.textContent = '';
+		if (!rows.length) {
+			host.appendChild(el('p', { class: 'lrc-field-hint', text: t('No misconception codes yet. Add one, then reference its code in distractor feedback.') }));
+			return;
+		}
+		rows.forEach(function (m) {
+			var objective = objectivesCache.filter(function (o) { return o.id === m.objective_id; })[0];
+			var edit = el('button', { class: 'lrc-btn lrc-btn--secondary lrc-btn--small', type: 'button', text: t('Edit') });
+			edit.addEventListener('click', function () { misconceptionDialog(m); });
+			var toggle = el('button', { class: 'lrc-btn lrc-btn--ghost lrc-btn--small', type: 'button', text: m.active ? t('Archive') : t('Reactivate'), 'data-action': m.active ? 'archive-misconception' : 'reactivate-misconception' });
+			toggle.addEventListener('click', function () { toggleMisconception(m); });
+			host.appendChild(el('div', { class: 'lrc-objective-row lrc-card', 'data-misconception-id': String(m.id), 'data-active': m.active ? '1' : '0' }, [
+				el('div', { class: 'lrc-objective-row__main' }, [
+					el('strong', { text: m.title }),
+					el('p', { class: 'lrc-field-hint', text: m.code + (objective ? ' · ' + objective.title : '') }),
+					el('div', { class: 'lrc-objective-row__meta' }, [
+						m.active ? LRC.badge('success', t('Active')) : LRC.badge('neutral', t('Archived'))
+					])
+				]),
+				el('div', { class: 'lrc-objective-row__actions' }, [edit, toggle])
+			]));
+		});
+	}
+
+	function loadMisconceptions() {
+		return LRC.api('/courses/' + courseId + '/misconceptions').then(function (r) {
+			misconceptionsCache = r.misconceptions || [];
+			renderMisconceptions(misconceptionsCache);
+		}).catch(function (e) {
+			var host = document.getElementById('lrc-ac-misconceptions');
+			if (host) {
+				host.textContent = '';
+				host.appendChild(el('p', { class: 'lrc-field-error', text: t('Misconceptions could not be loaded. Check your connection and try again.') }));
+			}
+			throw e;
+		});
+	}
+
 	/* ---------- blueprint validation ---------- */
 
 	function blueprintWarningText(code) {
@@ -862,6 +976,7 @@
 		LRC.api('/courses/' + courseId + '/objectives').then(function (r) {
 			objectivesCache = r.objectives || [];
 			renderObjectives(objectivesCache);
+			loadMisconceptions().catch(LRC.handleError);
 		}).catch(LRC.handleError);
 		LRC.api('/courses/' + courseId + '/pools').then(function (r) {
 			poolsCache = r.pools || [];
@@ -904,6 +1019,10 @@
 
 	document.getElementById('lrc-ac-objective-add').addEventListener('click', function () {
 		objectiveDialog(null);
+	});
+
+	document.getElementById('lrc-ac-misconception-add').addEventListener('click', function () {
+		misconceptionDialog(null);
 	});
 
 	document.getElementById('lrc-ac-pool-add').addEventListener('click', function () {

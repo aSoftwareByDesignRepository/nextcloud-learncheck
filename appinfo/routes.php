@@ -9,6 +9,7 @@ return [
 		['name' => 'page#dashboard', 'url' => '/dashboard', 'verb' => 'GET'],
 		['name' => 'page#library', 'url' => '/library', 'verb' => 'GET'],
 		['name' => 'page#course', 'url' => '/course/{courseId}', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'page#practice', 'url' => '/courses/{courseId}/practice', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'page#author', 'url' => '/author', 'verb' => 'GET'],
 		['name' => 'page#authorCourse', 'url' => '/author/course/{courseId}', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'page#authorQuestion', 'url' => '/author/question/{questionId}', 'verb' => 'GET', 'requirements' => ['questionId' => '\d+']],
@@ -78,6 +79,9 @@ return [
 		['name' => 'objectiveApi#delete', 'url' => '/api/v1/objectives/{objectiveId}', 'verb' => 'DELETE', 'requirements' => ['objectiveId' => '\d+']],
 		['name' => 'objectiveApi#replaceLinks', 'url' => '/api/v1/objectives/{objectiveId}/links', 'verb' => 'PUT', 'requirements' => ['objectiveId' => '\d+']],
 		['name' => 'objectiveApi#replacePrereqs', 'url' => '/api/v1/objectives/{objectiveId}/prereqs', 'verb' => 'PUT', 'requirements' => ['objectiveId' => '\d+']],
+		['name' => 'misconceptionApi#listForCourse', 'url' => '/api/v1/courses/{courseId}/misconceptions', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'misconceptionApi#create', 'url' => '/api/v1/courses/{courseId}/misconceptions', 'verb' => 'POST', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'misconceptionApi#update', 'url' => '/api/v1/misconceptions/{misconceptionId}', 'verb' => 'PUT', 'requirements' => ['misconceptionId' => '\d+']],
 		['name' => 'masteryApi#forCourse', 'url' => '/api/v1/courses/{courseId}/objective-mastery', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'blueprintApi#forCourse', 'url' => '/api/v1/courses/{courseId}/blueprint', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 
@@ -86,6 +90,7 @@ return [
 		['name' => 'learnApi#getAttempt', 'url' => '/api/v1/attempts/{attemptId}', 'verb' => 'GET', 'requirements' => ['attemptId' => '\d+']],
 		['name' => 'learnApi#respond', 'url' => '/api/v1/attempts/{attemptId}/responses', 'verb' => 'POST', 'requirements' => ['attemptId' => '\d+']],
 		['name' => 'learnApi#submit', 'url' => '/api/v1/attempts/{attemptId}/submit', 'verb' => 'POST', 'requirements' => ['attemptId' => '\d+']],
+		['name' => 'learnApi#learningHelp', 'url' => '/api/v1/responses/{responseId}/learning-help', 'verb' => 'POST', 'requirements' => ['responseId' => '\d+']],
 		['name' => 'learnApi#cardQueue', 'url' => '/api/v1/courses/{courseId}/cardqueue', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'learnApi#reviewCard', 'url' => '/api/v1/questions/{questionId}/review', 'verb' => 'POST', 'requirements' => ['questionId' => '\d+']],
 		['name' => 'learnApi#readiness', 'url' => '/api/v1/courses/{courseId}/readiness', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
@@ -109,6 +114,12 @@ return [
 		['name' => 'learningApi#submitDailyChallenge', 'url' => '/api/v1/courses/{courseId}/daily-challenge/submit', 'verb' => 'POST', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'learningApi#getPreferences', 'url' => '/api/v1/me/preferences', 'verb' => 'GET'],
 		['name' => 'learningApi#savePreferences', 'url' => '/api/v1/me/preferences', 'verb' => 'PUT'],
+
+		// ── Instructor learning heatmap (FM-10) ───────────────────────
+		['name' => 'heatmapApi#forCourse', 'url' => '/api/v1/courses/{courseId}/learning-heatmap', 'verb' => 'GET', 'requirements' => ['courseId' => '\\d+']],
+		['name' => 'heatmapApi#objectiveHeatmap', 'url' => '/api/v1/courses/{courseId}/objectives/heatmap', 'verb' => 'GET', 'requirements' => ['courseId' => '\\d+']],
+		['name' => 'heatmapApi#forAssignment', 'url' => '/api/v1/assignments/{assignmentId}/learning-heatmap', 'verb' => 'GET', 'requirements' => ['assignmentId' => '\\d+']],
+		['name' => 'heatmapApi#reteach', 'url' => '/api/v1/assignments/{assignmentId}/learning-heatmap/reteach', 'verb' => 'POST', 'requirements' => ['assignmentId' => '\\d+']],
 
 		// ── Reporting (R1–R7, §10.9c) ─────────────────────────────────
 		['name' => 'reportApi#transcript', 'url' => '/api/v1/me/transcript', 'verb' => 'GET'],

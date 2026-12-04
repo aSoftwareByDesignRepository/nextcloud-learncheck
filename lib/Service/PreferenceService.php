@@ -42,14 +42,18 @@ class PreferenceService
 	/** @param array<string,mixed> $values @return array<string,string> */
 	public function update(string $uid, array $values): array
 	{
+		$validated = [];
 		foreach ($values as $key => $value) {
 			if (!array_key_exists((string)$key, self::DEFAULTS)) {
 				throw new ValidationException(['preferences' => 'unknown preference: ' . (string)$key]);
 			}
-			$value = $this->validate((string)$key, $value);
-			$row = $this->prefs->findForUserKey($uid, (string)$key) ?? new Pref();
+			$validated[(string)$key] = $this->validate((string)$key, $value);
+		}
+
+		foreach ($validated as $key => $value) {
+			$row = $this->prefs->findForUserKey($uid, $key) ?? new Pref();
 			$row->setUserId($uid);
-			$row->setKey((string)$key);
+			$row->setKey($key);
 			$row->setValue($value);
 			$row->setUpdatedAt(new \DateTime());
 			if ($row->getId() === null) {

@@ -26,7 +26,7 @@ final class LearnCheckSchema
 		'lrc_obligation', 'lrc_completion', 'lrc_ledger', 'lrc_leaderoptin',
 		'lrc_pubshare', 'lrc_anonattempt', 'lrc_anonresp', 'lrc_import',
 		'lrc_aijob', 'lrc_aiusage', 'lrc_extgate', 'lrc_studyplan', 'lrc_daily', 'lrc_pref',
-		'lrc_seat', 'lrc_syncevent', 'lrc_objective', 'lrc_objlink', 'lrc_objprereq', 'lrc_objmast', 'lrc_bprint',
+		'lrc_seat', 'lrc_syncevent', 'lrc_objective', 'lrc_objlink', 'lrc_objprereq', 'lrc_objmast', 'lrc_bprint', 'lrc_miscon',
 	];
 
 	public static function apply(ISchemaWrapper $schema): bool
@@ -391,6 +391,26 @@ final class LearnCheckSchema
 			$t->addUniqueIndex(['user_id', 'objective_id'], 'lrc_objmast_uq');
 			$t->addIndex(['user_id', 'course_id', 'state'], 'lrc_objmast_user');
 			$t->addIndex(['course_id', 'objective_id'], 'lrc_objmast_course');
+			$changed = true;
+		}
+
+		// ── lrc_miscon (course misconception taxonomy, FM-07) ─────────
+		if (!$schema->hasTable('lrc_miscon')) {
+			$t = $schema->createTable('lrc_miscon');
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('course_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('code', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('title', Types::STRING, ['notnull' => true, 'length' => 191]);
+			$t->addColumn('description', Types::TEXT, ['notnull' => false]);
+			$t->addColumn('objective_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			$t->addColumn('revision', Types::INTEGER, ['notnull' => true, 'default' => 1, 'unsigned' => true]);
+			$t->addColumn('active', Types::SMALLINT, ['notnull' => true, 'default' => 1]);
+			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
+			$t->addColumn('updated_at', Types::DATETIME, ['notnull' => true]);
+			$t->setPrimaryKey(['id'], 'lrc_miscon_pk');
+			$t->addUniqueIndex(['course_id', 'code'], 'lrc_miscon_code_uq');
+			$t->addIndex(['course_id', 'active'], 'lrc_miscon_course');
+			$t->addIndex(['objective_id'], 'lrc_miscon_objective');
 			$changed = true;
 		}
 

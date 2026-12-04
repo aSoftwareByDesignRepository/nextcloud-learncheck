@@ -182,6 +182,63 @@
 		if (btn && !btn.disabled) btn.focus();
 	}
 
+	function appLink(path) {
+		if (!path) return '#';
+		var prefix = '/apps/learncheck';
+		if (String(path).indexOf(prefix) === 0) return LRC.appBase() + String(path).slice(prefix.length);
+		return path;
+	}
+
+	function remediationView(remediation) {
+		if (!remediation || !remediation.objective) return null;
+		var children = [
+			el('p', { class: 'lrc-callout__title', text: t('Targeted next step') }),
+			el('p', { text: remediation.objective.title || t('Review this objective') })
+		];
+		var actions = el('div', { class: 'lrc-actions' });
+		if (remediation.practice_deeplink) {
+			actions.appendChild(el('a', { class: 'lrc-btn lrc-btn--primary', href: appLink(remediation.practice_deeplink), text: t('Practice this objective'), 'data-remediation-action': 'practice' }));
+		}
+		if (remediation.lesson_module_id) {
+			actions.appendChild(el('a', { class: 'lrc-btn lrc-btn--ghost', href: LRC.appBase() + '/course/' + (remediation.course_id || '') + '#module-' + remediation.lesson_module_id, text: t('Open the lesson') }));
+		}
+		if (actions.children.length) children.push(actions);
+		return el('div', { class: 'lrc-callout lrc-callout--info lrc-remediation' }, children);
+	}
+
+	function optionFeedbackList(rows) {
+		if (!Array.isArray(rows) || !rows.length) return null;
+		var list = el('div', { class: 'lrc-option-feedback' });
+		rows.forEach(function (row) {
+			if (!row || (!row.feedback && !(row.misconception && row.misconception.title))) return;
+			var bits = [];
+			if (row.misconception && row.misconception.title) {
+				bits.push(el('p', { class: 'lrc-option-feedback__misconception', text: row.misconception.title }));
+			}
+			if (row.feedback) bits.push(el('p', { text: row.feedback }));
+			if (bits.length) list.appendChild(el('div', { class: 'lrc-option-feedback__item' }, bits));
+		});
+		return list.children.length ? list : null;
+	}
+
+	function learningHelpButton(responseId, source) {
+		if (!responseId) return null;
+		var btn = el('button', { class: 'lrc-btn lrc-btn--ghost lrc-btn--sm', type: 'button', text: t('I do not understand this explanation'), 'data-learning-help': source || 'immediate' });
+		btn.addEventListener('click', function () {
+			btn.disabled = true;
+			LRC.api('/responses/' + responseId + '/learning-help', { method: 'POST', json: { source: source || 'immediate' } })
+				.then(function () {
+					btn.textContent = t('Learning help noted');
+					LRC.toast(t('Learning help noted. Your answer history was not changed.'), 'success');
+				})
+				.catch(function (e) {
+					btn.disabled = false;
+					LRC.handleError(e);
+				});
+		});
+		return btn;
+	}
+
 	function feedbackView() {
 		var r = state.feedback;
 		if (!r) return null;
@@ -194,6 +251,14 @@
 		box.appendChild(el('p', { class: 'lrc-callout__title', text: title }));
 		if (r.explanation) box.appendChild(el('p', { text: r.explanation }));
 		if (r.mnemonic) box.appendChild(el('p', { class: 'lrc-hint', text: r.mnemonic }));
+		var optionFeedback = optionFeedbackList(r.option_feedback);
+		if (optionFeedback) box.appendChild(optionFeedback);
+		var remediation = remediationView(r.remediation);
+		if (remediation) box.appendChild(remediation);
+		if (!r.feedback_deferred) {
+			var help = learningHelpButton(r.response_id, 'immediate');
+			if (help) box.appendChild(el('div', { class: 'lrc-actions' }, [help]));
+		}
 		return box;
 	}
 
@@ -428,13 +493,17 @@
 	function finish() {
 		if (state.finishing) return;
 		state.finishing = true;
+		var learningDebrief = null;
 		LRC.api('/attempts/' + attemptId + '/submit', { method: 'POST', json: {} })
-			.then(function () { return LRC.api('/attempts/' + attemptId); })
+			.then(function (submitResult) {
+				learningDebrief = (submitResult && submitResult.learning_debrief) || null;
+				return LRC.api('/attempts/' + attemptId);
+			})
 			.then(function (r) {
 				state.finishing = false;
 				state.done = true;
 				stopTimer();
-				renderResult(r.attempt || {}, (r.attempt && r.attempt.questions) || [], null);
+				renderResult(r.attempt || {}, (r.attempt && r.attempt.questions) || [], null, learningDebrief);
 			})
 			.catch(function (e) {
 				state.finishing = false;
@@ -458,6 +527,24 @@
 		return el('div', { class: 'lrc-dl__row' }, [el('dt', { text: term }), el('dd', { text: value })]);
 	}
 
+	function selectedOptionFeedback(q) {
+		var options = (q.payload && q.payload.options) || [];
+		var answer = q.response ? q.response.payload : null;
+		var selected = {};
+		if (q.type === 'single') selected[String(answer)] = true;
+		else if (q.type === 'multi') (Array.isArray(answer) ? answer : []).forEach(function (id) { selected[String(id)] = true; });
+		else return [];
+		return options.filter(function (o) { return selected[String(o.id)] === true; }).map(function (o) {
+			return {
+				option_id: o.id,
+				selected: true,
+				correct: o.correct === true,
+				feedback: o.feedback || null,
+				misconception: o.misconception_code ? { code: o.misconception_code, title: o.misconception_code } : null
+			};
+		});
+	}
+
 	function reviewCard(q, i) {
 		var card = el('article', { class: 'lrc-card' });
 		var body = el('div', { class: 'lrc-card__body' });
@@ -475,11 +562,52 @@
 		} else {
 			body.appendChild(el('p', { class: 'lrc-hint', text: t('No explanation was provided for this question.') }));
 		}
+		var reviewFeedback = optionFeedbackList(selectedOptionFeedback(q));
+		if (reviewFeedback) body.appendChild(reviewFeedback);
+		if (q.response && q.response.id) {
+			var reviewHelp = learningHelpButton(q.response.id, 'debrief');
+			if (reviewHelp) body.appendChild(el('div', { class: 'lrc-actions' }, [reviewHelp]));
+		}
 		card.appendChild(body);
 		return card;
 	}
 
-	function renderResult(a, questions, reviewError) {
+	function learningDebriefView(debrief) {
+		if (!debrief || !debrief.next_action) return null;
+		var body = el('div', { class: 'lrc-card__body' }, [
+			el('h2', { class: 'lrc-card__title', text: t('Learning debrief') })
+		]);
+		var results = Array.isArray(debrief.objective_results) ? debrief.objective_results : [];
+		if (results.length) {
+			var list = el('div', { class: 'lrc-debrief__objectives' });
+			results.forEach(function (row) {
+				var bits = [el('h3', { class: 'lrc-card__title', text: row.title || t('Objective') })];
+				bits.push(el('p', { text: t('%s correct, %s incorrect', [String(row.correct || 0), String(row.incorrect || 0)]) }));
+				if (row.top_misconception && row.top_misconception.title) {
+					bits.push(el('p', { class: 'lrc-option-feedback__misconception', text: t('Most frequent misconception') + ': ' + row.top_misconception.title }));
+				}
+				list.appendChild(el('section', { class: 'lrc-debrief__objective' }, bits));
+			});
+			body.appendChild(list);
+		}
+		var action = debrief.next_action;
+		var labels = {
+			practice_objective: t('Practice this objective'),
+			open_lesson: t('Open the lesson'),
+			review_deferred_feedback: t('Review the feedback'),
+			continue_course: t('Continue the course')
+		};
+		if (action.type && action.type !== 'none' && action.deeplink) {
+			body.appendChild(el('div', { class: 'lrc-actions' }, [
+				el('a', { class: 'lrc-btn lrc-btn--primary', href: appLink(action.deeplink), text: labels[action.type] || t('Continue learning'), 'data-next-action': action.type })
+			]));
+		} else if (action.type === 'none') {
+			body.appendChild(el('p', { class: 'lrc-hint', text: t('No targeted practice is available yet. Continue with the course path.') }));
+		}
+		return el('section', { class: 'lrc-card lrc-learning-debrief', 'aria-label': t('Learning debrief') }, [body]);
+	}
+
+	function renderResult(a, questions, reviewError, learningDebrief) {
 		var qHost = document.getElementById('lrc-session-question');
 		var nav = document.getElementById('lrc-session-nav');
 		var res = document.getElementById('lrc-session-result');
@@ -496,6 +624,8 @@
 			el('a', { class: 'lrc-btn lrc-btn--secondary', href: a.course_id ? LRC.appBase() + '/course/' + a.course_id : LRC.appBase() + '/library', text: a.course_id ? t('Back to course') : t('Back to my courses') })
 		]);
 		res.appendChild(el('section', { class: 'lrc-card', 'aria-label': t('Session result') }, [summaryBody]));
+		var debriefView = learningDebriefView(learningDebrief);
+		if (debriefView) res.appendChild(debriefView);
 		if (reviewError) {
 			var err = el('div', { class: 'lrc-empty-state lrc-empty-state--error' }, [
 				el('h2', { class: 'lrc-empty-state__title', text: t('Review could not be loaded') }),

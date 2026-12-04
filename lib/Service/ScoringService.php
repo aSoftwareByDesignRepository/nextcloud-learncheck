@@ -180,7 +180,7 @@ final class ScoringService
 					if (!is_array($opt)) {
 						return $opt;
 					}
-					unset($opt['correct'], $opt['explanation']);
+					unset($opt['correct'], $opt['explanation'], $opt['feedback'], $opt['misconception_code']);
 					return $opt;
 				}, (array)($out['options'] ?? []));
 				break;
@@ -201,7 +201,7 @@ final class ScoringService
 				$out['items'] = $items;
 				break;
 		}
-		unset($out['correct'], $out['accepted'], $out['value'], $out['tolerance'], $out['similarity'], $out['correct_answer'], $out['answer_key'], $out['mnemonic'], $out['explanation']);
+		unset($out['correct'], $out['accepted'], $out['value'], $out['tolerance'], $out['similarity'], $out['correct_answer'], $out['answer_key'], $out['mnemonic'], $out['explanation'], $out['remediation']);
 		return $out;
 	}
 

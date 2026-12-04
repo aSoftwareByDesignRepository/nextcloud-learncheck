@@ -1,0 +1,298 @@
+// @ts-check
+/**
+ * Dashboard UX contracts: one dominant next action, honest deep links,
+ * collapsed optional practice, keyboard/a11y structure, responsive layout,
+ * and retryable loading failure. Selectors are structural where possible;
+ * user-facing labels intentionally pin the simplified information hierarchy.
+ */
+const { test, expect } = require('@playwright/test');
+const { AxeBuilder } = require('@axe-core/playwright');
+
+async function openDashboard(page) {
+	await page.goto('/apps/learncheck/dashboard');
+	await expect(page.locator('.lrc-home-hero')).toBeVisible();
+	await expect(page.locator('.lrc-home-hero__title')).not.toContainText('Loading', { timeout: 20000 });
+}
+
+
+async function applySimulatedTheme(page, themeId) {
+	await page.evaluate((id) => {
+		const body = document.body;
+		['theme--light', 'theme--dark', 'theme--dark-highcontrast', 'theme--light-highcontrast'].forEach((cls) => body.classList.remove(cls));
+		['data-theme-default', 'data-theme-light', 'data-theme-dark', 'data-theme-dark-highcontrast', 'data-theme-light-highcontrast'].forEach((attr) => body.removeAttribute(attr));
+		if (id === 'dark') {
+			body.classList.add('theme--dark');
+			body.setAttribute('data-theme-dark', 'true');
+			body.setAttribute('data-themes', 'dark');
+		} else if (id === 'light-highcontrast') {
+			body.classList.add('theme--light', 'theme--light-highcontrast');
+			body.setAttribute('data-theme-light-highcontrast', 'true');
+			body.setAttribute('data-themes', 'light-highcontrast');
+		} else if (id === 'dark-highcontrast') {
+			body.classList.add('theme--dark', 'theme--dark-highcontrast');
+			body.setAttribute('data-theme-dark-highcontrast', 'true');
+			body.setAttribute('data-themes', 'dark-highcontrast');
+		} else {
+			body.classList.add('theme--light');
+			body.setAttribute('data-theme-default', 'true');
+			body.setAttribute('data-themes', 'default');
+		}
+		document.documentElement.style.colorScheme = id.includes('dark') ? 'dark' : 'light';
+	}, themeId);
+	await page.waitForTimeout(120);
+}
+
+test.describe('dashboard user experience', () => {
+	test('uses one dominant next-action hierarchy before secondary information', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await openDashboard(page);
+
+		await expect(page.locator('.lrc-home-hero__eyebrow')).toHaveText(/Your next step|Welcome to LearnCheck|Your course|Well done/);
+		await expect(page.locator('.lrc-home-hero__actions .lrc-btn--primary')).toHaveCount(1);
+		await expect(page.locator('.lrc-progress-strip')).toBeVisible();
+		await expect(page.locator('#lrc-dashboard-due')).toBeVisible();
+		await expect(page.locator('#lrc-dashboard-courses')).toBeVisible();
+
+		const order = await page.evaluate(() => {
+			const hero = document.querySelector('#lrc-dashboard-hero');
+			const stats = document.querySelector('#lrc-dashboard-stats');
+			const grid = document.querySelector('.lrc-dashboard__grid');
+			const daily = document.querySelector('#lrc-daily-challenge');
+			const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+			return {
+				heroBeforeStats: follows(hero, stats),
+				statsBeforeCards: follows(stats, grid),
+				cardsBeforeDaily: follows(grid, daily),
+			};
+		});
+		expect(order).toEqual({ heroBeforeStats: true, statsBeforeCards: true, cardsBeforeDaily: true });
+
+		const ctaBox = await page.locator('.lrc-home-hero__actions .lrc-btn--primary').boundingBox();
+		expect(ctaBox.height).toBeGreaterThanOrEqual(44);
+		expect(ctaBox.width).toBeGreaterThanOrEqual(44);
+
+		const duplicateIds = await page.evaluate(() => {
+			const seen = new Set();
+			const duplicates = [];
+			document.querySelectorAll('#lrc-main-content [id]').forEach((node) => {
+				if (seen.has(node.id)) duplicates.push(node.id);
+				seen.add(node.id);
+			});
+			return duplicates;
+		});
+		expect(duplicateIds).toEqual([]);
+
+		const progress = page.locator('.lrc-home-hero [role="progressbar"]').first();
+		await expect(progress).toBeVisible();
+		const value = Number(await progress.getAttribute('aria-valuenow'));
+		expect(value).toBeGreaterThanOrEqual(0);
+		expect(value).toBeLessThanOrEqual(100);
+		await expect(progress).toHaveAttribute('aria-valuetext', `${value}%`);
+	});
+
+	test('primary next action reaches a real lesson, course step, or resumed session without a dead end', async ({ page }) => {
+		await openDashboard(page);
+		const primary = page.locator('.lrc-home-hero__actions .lrc-btn--primary');
+		const label = (await primary.innerText()).trim();
+		const href = await primary.getAttribute('href');
+
+		if (href) {
+			await primary.click();
+			if (href.includes('/session/')) {
+				await expect(page).toHaveURL(/\/apps\/learncheck\/session\/\d+/);
+				await expect(page.locator('#lrc-main-content')).toBeVisible();
+				return;
+			}
+			await expect(page).toHaveURL(/\/apps\/learncheck\/course\/\d+/);
+			const moduleId = new URL(page.url()).searchParams.get('module');
+			if (moduleId) {
+				const row = page.locator(`#lrc-module-${String(moduleId).replace(/[^0-9a-zA-Z_-]/g, "")}`);
+				await expect(row).toBeVisible();
+				if (/lesson/i.test(label)) {
+					await expect(row.locator('.lrc-lesson')).toBeVisible();
+					await expect(row.locator('[data-open]')).toHaveAttribute('aria-expanded', 'true');
+				} else {
+					const action = row.locator('[data-start], [data-ack]').first();
+					await expect(action).toBeFocused();
+				}
+			} else {
+				await expect(page.locator('#lrc-module-list')).toBeVisible();
+			}
+			return;
+		}
+
+		await primary.click();
+		await expect(page).toHaveURL(/\/apps\/learncheck\/session\/\d+/, { timeout: 15000 });
+		await expect(page.locator('#lrc-main-content')).toBeVisible();
+	});
+
+
+	test('due work uses human assignment and course labels and links to the visible course', async ({ page }) => {
+		await page.route('**/api/v1/me/stats', async (route) => {
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					xp: 20,
+					streak: 2,
+					ledger: [],
+					obligations: [{
+						assignment_id: 42,
+						assignment_title: 'Annual safety refresh',
+						course_id: 7,
+						course_title: 'Safety basics',
+						status: 'overdue',
+						window_due: '2026-02-03T12:00:00+00:00',
+					}],
+				}),
+			});
+		});
+		await openDashboard(page);
+		const row = page.locator('.lrc-due-row').first();
+		await expect(row).toBeVisible();
+		await expect(row).toContainText('Annual safety refresh');
+		await expect(row).toContainText('Safety basics');
+		await expect(row).toContainText('Overdue');
+		await expect(row).toHaveAttribute('href', /\/apps\/learncheck\/course\/7$/);
+	});
+
+	test('learner privacy opt-outs hide XP and streak without hiding required work count', async ({ page }) => {
+		await page.route('**/api/v1/me/preferences', async (route) => {
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ preferences: { xp_opt_out: '1', streaks_opt_out: '1' } }),
+			});
+		});
+		await openDashboard(page);
+		await expect(page.locator('.lrc-progress-strip')).toBeVisible();
+		await expect(page.locator('.lrc-progress-strip')).not.toContainText('XP earned');
+		await expect(page.locator('.lrc-progress-strip')).not.toContainText('day streak');
+		await expect(page.locator('.lrc-progress-strip')).toContainText('tasks due');
+	});
+
+	test('daily challenge is secondary, collapsed, and expands into labeled controls', async ({ page }) => {
+		await openDashboard(page);
+		const daily = page.locator('#lrc-daily-challenge');
+		if (await daily.evaluate((node) => node.hidden)) {
+			test.skip(true, 'No daily challenge is available for the selected course fixture');
+		}
+		await expect(daily).not.toHaveAttribute('open', '');
+		const summary = daily.locator('summary');
+		const summaryBox = await summary.boundingBox();
+		expect(summaryBox.height).toBeGreaterThanOrEqual(44);
+		await summary.click();
+		await expect(daily).toHaveJSProperty('open', true);
+
+		if (await daily.locator('.lrc-daily-form').count()) {
+			await expect(daily.locator('.lrc-daily-question').first()).toBeVisible();
+			await expect(daily.locator('.lrc-daily-question legend').first()).toBeVisible();
+			const unlabeled = await daily.locator('input, select, textarea, button').evaluateAll((nodes) => nodes.filter((node) => {
+				if (node.type === 'hidden') return false;
+				const id = node.getAttribute('id');
+				const hasLabel = (id && document.querySelector(`label[for="${CSS.escape(id)}"]`)) || node.closest('label');
+				return !hasLabel && !node.getAttribute('aria-label') && !node.getAttribute('aria-labelledby') && !node.textContent.trim();
+			}).length);
+			expect(unlabeled).toBe(0);
+		} else {
+			await expect(daily.locator('.lrc-home-positive')).toBeVisible();
+		}
+	});
+
+	test('retry control recovers from a dashboard data failure', async ({ page }) => {
+		let failStats = true;
+		await page.route('**/api/v1/me/stats', async (route) => {
+			if (failStats) {
+				await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'forced dashboard test failure' }) });
+				return;
+			}
+			await route.continue();
+		});
+		await page.goto('/apps/learncheck/dashboard');
+		await expect(page.locator('#lrc-dashboard-status-card')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+		failStats = false;
+		await page.getByRole('button', { name: 'Try again' }).click();
+		await expect(page.locator('.lrc-home-hero__title')).not.toContainText('Loading', { timeout: 20000 });
+		await expect(page.locator('#lrc-dashboard-status-card')).toBeHidden();
+	});
+
+	for (const viewport of [
+		{ width: 375, height: 812, name: 'mobile' },
+		{ width: 768, height: 900, name: 'tablet' },
+		{ width: 1440, height: 900, name: 'desktop' },
+	]) {
+		test(`has no horizontal overflow and keeps key touch targets usable on ${viewport.name}`, async ({ page }) => {
+			await page.setViewportSize({ width: viewport.width, height: viewport.height });
+			await openDashboard(page);
+			const metrics = await page.evaluate(() => ({
+				overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+				contentOverflow: document.querySelector('#app-content').scrollWidth - document.querySelector('#app-content').clientWidth,
+			}));
+			expect(metrics.overflow).toBeLessThanOrEqual(1);
+			expect(metrics.contentOverflow).toBeLessThanOrEqual(1);
+
+			const primaryBox = await page.locator('.lrc-home-hero__actions .lrc-btn--primary').boundingBox();
+			expect(primaryBox.height).toBeGreaterThanOrEqual(44);
+			if (await page.locator('.lrc-home-course-row').count()) {
+				const rowBox = await page.locator('.lrc-home-course-row').first().boundingBox();
+				expect(rowBox.height).toBeGreaterThanOrEqual(44);
+			}
+		});
+	}
+
+
+	test('dashboard tokens and WCAG scan survive light, dark, high-contrast, and custom accent themes', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await openDashboard(page);
+		for (const theme of ['light', 'dark', 'light-highcontrast', 'dark-highcontrast']) {
+			await applySimulatedTheme(page, theme);
+			const tokens = await page.evaluate(() => {
+				const hero = document.querySelector('.lrc-home-hero');
+				const text = getComputedStyle(hero).color;
+				const border = getComputedStyle(hero).borderInlineStartColor;
+				const progress = getComputedStyle(document.querySelector('.lrc-progress-bar__fill')).backgroundColor;
+				return { text, border, progress };
+			});
+			expect(tokens.text, `${theme} text color`).not.toMatch(/rgba\(0, 0, 0, 0\)/);
+			expect(tokens.border, `${theme} hero accent border`).not.toMatch(/rgba\(0, 0, 0, 0\)/);
+			expect(tokens.progress, `${theme} progress fill`).not.toMatch(/rgba\(0, 0, 0, 0\)/);
+			const results = await new AxeBuilder({ page })
+				.include('#lrc-main-content')
+				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+				.analyze();
+			expect(results.violations.map((v) => `${theme}/${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join('; ')}`)).toEqual([]);
+		}
+
+		// Native custom-accent inheritance is covered by the dedicated fresh-page test below.
+
+	});
+
+
+	test('primary actions follow a native custom accent color', async ({ page }) => {
+		await openDashboard(page);
+		const primary = page.locator('.lrc-home-hero__actions .lrc-btn--primary');
+		const originalAccent = await primary.evaluate((node) => getComputedStyle(node).backgroundColor);
+		await page.evaluate(() => {
+			for (const node of [document.documentElement, document.body, document.querySelector('#app-content')]) {
+				if (!node) continue;
+				node.style.setProperty('--color-primary-element', 'rgb(112, 48, 160)');
+				node.style.setProperty('--color-primary-element-text', 'rgb(255, 255, 255)');
+			}
+		});
+		await page.waitForTimeout(100);
+		const accent = await primary.evaluate((node) => getComputedStyle(node).backgroundColor);
+		expect(accent).not.toBe(originalAccent);
+		expect(accent).not.toMatch(/rgba\(0, 0, 0, 0\)/);
+	});
+
+	test('passes an automated WCAG scan inside the app content', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await openDashboard(page);
+		const results = await new AxeBuilder({ page })
+			.include('#lrc-main-content')
+			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+			.analyze();
+		expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join('; ')}`)).toEqual([]);
+	});
+});
