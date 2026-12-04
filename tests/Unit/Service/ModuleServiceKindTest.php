@@ -7,6 +7,7 @@ namespace OCA\LearnCheck\Tests\Unit\Service;
 use OCA\LearnCheck\Db\Module;
 use OCA\LearnCheck\Db\ModuleMapper;
 use OCA\LearnCheck\Db\ModprogMapper;
+use OCA\LearnCheck\Db\PoolMapper;
 use OCA\LearnCheck\Service\CourseService;
 use OCA\LearnCheck\Service\ModuleService;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -26,6 +27,7 @@ final class ModuleServiceKindTest extends TestCase
 			$this->modules,
 			$this->createMock(ModprogMapper::class),
 			$courses,
+			$this->createMock(PoolMapper::class),
 		);
 	}
 

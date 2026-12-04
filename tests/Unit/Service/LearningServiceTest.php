@@ -504,6 +504,23 @@ final class LearningServiceTest extends TestCase
 		}
 	}
 
+	public function testDailyChallengeGenerationExcludesManualReviewFreetext(): void
+	{
+		$questions = $this->seedActiveQuestions(6);
+		$questions[5]->setType('freetext');
+		$this->dailies->method('findForCourseDay')->willReturn(null);
+		$this->gamification->method('hasClientEntry')->willReturn(false);
+		$inserted = null;
+		$this->dailies->method('insert')->willReturnCallback(function (Daily $d) use (&$inserted) {
+			$inserted = $d;
+			return $d;
+		});
+		$this->s->dailyChallenge('u1', self::COURSE);
+		$ids = json_decode($inserted->getQuestionIds(), true);
+		$this->assertCount(5, $ids);
+		$this->assertNotContains(6, $ids, 'freetext requires review and cannot be auto-scored by the daily endpoint');
+	}
+
 	public function testDailyChallengeGenerationIsDeterministic(): void
 	{
 		// Same course+day must always pick the same ordered five — the seed

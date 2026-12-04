@@ -883,6 +883,10 @@ OC.L10N.register(
 	"removed from the list" : "removed from the list",
 	"set it on this instance" : "set it on this instance",
 	"undo via snapshot" : "undo via snapshot",
-	"will be skipped" : "will be skipped"
+	"will be skipped" : "will be skipped",
+	"target required (max 191 chars)" : "target required (max 191 chars)",
+	"unknown user" : "unknown user",
+	"unknown group" : "unknown group",
+	"pool must belong to this course" : "pool must belong to this course"
 	}
 );

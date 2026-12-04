@@ -70,10 +70,11 @@ class ReportingService
 			[$uid]
 		), 'course_id');
 		$examRows = $this->indexBy($this->query(
-			'SELECT m.course_id, MAX(a.score) AS best_score, AVG(a.score) AS avg_score, MAX(a.submitted_at) AS last_exam_at'
+			'SELECT m.course_id, MAX(ap.score) AS best_score, AVG(ap.score) AS avg_score, MAX(ap.submitted_at) AS last_exam_at'
 			. ' FROM *PREFIX*lrc_attempt a'
+			. ' JOIN *PREFIX*lrc_attempt_proj ap ON ap.attempt_id = a.id'
 			. ' JOIN *PREFIX*lrc_module m ON m.id = a.module_id'
-			. ' WHERE a.user_id = ? AND a.quiz_kind = \'exam\' AND a.state = \'submitted\' AND a.score IS NOT NULL'
+			. ' WHERE a.user_id = ? AND a.quiz_kind = \'exam\' AND ap.state = \'submitted\' AND ap.score IS NOT NULL'
 			. ' GROUP BY m.course_id',
 			[$uid]
 		), 'course_id');
@@ -124,8 +125,10 @@ class ReportingService
 			[$uid]
 		);
 		$attempts = $this->query(
-			'SELECT id, quiz_kind, pool_id, module_id, state, score, passed, started_at, submitted_at'
-			. ' FROM *PREFIX*lrc_attempt WHERE user_id = ? ORDER BY started_at',
+			'SELECT a.id, a.quiz_kind, a.pool_id, a.module_id, ap.state, ap.score, ap.passed, a.started_at, ap.submitted_at'
+			. ' FROM *PREFIX*lrc_attempt a'
+			. ' JOIN *PREFIX*lrc_attempt_proj ap ON ap.attempt_id = a.id'
+			. ' WHERE a.user_id = ? ORDER BY a.started_at',
 			[$uid]
 		);
 		$completions = $this->query(

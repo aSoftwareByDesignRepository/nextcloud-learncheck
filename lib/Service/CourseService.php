@@ -12,6 +12,7 @@ use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
 use OCP\IGroupManager;
+use OCP\IUserManager;
 
 /**
  * Course CRUD + visibility/sharing (§3.2): private | instance | shared.
@@ -23,6 +24,7 @@ class CourseService
 		private readonly CourseMapper $courses,
 		private readonly ShareMapper $shares,
 		private readonly IGroupManager $groupManager,
+		private readonly IUserManager $userManager,
 		private readonly AccessControlService $access,
 	) {
 	}
@@ -196,6 +198,15 @@ class CourseService
 		}
 		if (!in_array($role, ['view', 'author'], true)) {
 			throw new ValidationException(['role' => 'view|author']);
+		}
+		if ($targetId === '' || strlen($targetId) > 191) {
+			throw new ValidationException(['target_id' => 'target required (max 191 chars)']);
+		}
+		if ($targetType === 'user' && !$this->userManager->userExists($targetId)) {
+			throw new ValidationException(['target_id' => 'unknown user']);
+		}
+		if ($targetType === 'group' && !$this->groupManager->groupExists($targetId)) {
+			throw new ValidationException(['target_id' => 'unknown group']);
 		}
 		$share = new Share();
 		$share->setCourseId($courseId);

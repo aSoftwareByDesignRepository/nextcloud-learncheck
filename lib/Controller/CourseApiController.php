@@ -13,6 +13,7 @@ use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\IRequest;
 use OCP\IUserSession;
+use OCP\IDBConnection;
 
 /**
  * Content API: courses, shares, pools, questions, modules.
@@ -31,6 +32,7 @@ class CourseApiController extends ApiController
 		private readonly ModuleService $modules,
 		private readonly \OCA\LearnCheck\Service\MarkdownRenderer $markdown,
 		private readonly \OCA\LearnCheck\Service\SettingsService $settings,
+		private readonly IDBConnection $db,
 	) {
 		parent::__construct($request, $userSession, $access);
 	}
@@ -158,16 +160,45 @@ class CourseApiController extends ApiController
 			$content = (string)file_get_contents($upload['tmp_name']);
 		}
 		$dryRun = (bool)$this->request->getParam('dry_run', false);
-		$report = $this->questionImports->import($this->uid(), $poolId, $content, $dryRun);
-		$record = new \OCA\LearnCheck\Db\Import();
-		$record->setAdminUid($this->uid());
-		$record->setSource('csv-questions');
-		$record->setSourceHash(hash('sha256', $content));
-		$record->setDryRun($dryRun ? 1 : 0);
-		$record->setReportJson(json_encode($report, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-		$record->setCreatedAt(new \DateTime());
-		$this->imports->insert($record);
-		return $this->json(['report' => $report, 'import_id' => (int)$record->getId()], $dryRun ? 200 : 201);
+		if ($dryRun) {
+			$report = $this->questionImports->import($this->uid(), $poolId, $content, true);
+			return $this->json(['report' => $report], 200);
+		}
+
+		$sourceHash = hash('sha256', $content);
+		$existing = $this->imports->findBySourceHash($sourceHash);
+		if ($existing !== null && $existing->getSource() === 'csv-questions' && $existing->getDryRun() === 0) {
+			$decoded = json_decode((string)$existing->getReportJson(), true);
+			if (is_array($decoded)) {
+				return $this->json(['report' => $decoded, 'import_id' => (int)$existing->getId(), 'deduplicated' => true], 200);
+			}
+		}
+
+		$this->db->beginTransaction();
+		try {
+			$record = new \OCA\LearnCheck\Db\Import();
+			$record->setAdminUid($this->uid());
+			$record->setSource('csv-questions');
+			$record->setSourceHash($sourceHash);
+			$record->setDryRun(0);
+			$record->setCreatedAt(new \DateTime());
+			$record = $this->imports->insert($record);
+			$report = $this->questionImports->import($this->uid(), $poolId, $content, false);
+			$record->setReportJson(json_encode($report, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+			$this->imports->update($record);
+			$this->db->commit();
+		} catch (\Throwable $e) {
+			if ($this->db->inTransaction()) {
+				$this->db->rollBack();
+			}
+			$existing = $this->imports->findBySourceHash($sourceHash);
+			$decoded = $existing !== null ? json_decode((string)$existing->getReportJson(), true) : null;
+			if ($existing !== null && $existing->getSource() === 'csv-questions' && $existing->getDryRun() === 0 && is_array($decoded)) {
+				return $this->json(['report' => $decoded, 'import_id' => (int)$existing->getId(), 'deduplicated' => true], 200);
+			}
+			throw $e;
+		}
+		return $this->json(['report' => $report, 'import_id' => (int)$record->getId()], 201);
 	}
 
 	#[NoAdminRequired]

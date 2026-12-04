@@ -172,7 +172,10 @@ class LearningService
 		$day = $this->clock->dayFor($uid);
 		$daily = $this->dailies->findForCourseDay($courseId, $day);
 		if ($daily === null) {
-			$all = array_values($this->activeQuestions($courseId));
+			$all = array_values(array_filter(
+				$this->activeQuestions($courseId),
+				fn ($q) => $q->getType() !== 'freetext'
+			));
 			if (count($all) < 5) {
 				throw new DomainException('daily_unavailable', 'At least five active questions are required', 409);
 			}

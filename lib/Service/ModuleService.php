@@ -8,6 +8,7 @@ use OCA\LearnCheck\Db\Module;
 use OCA\LearnCheck\Db\ModuleMapper;
 use OCA\LearnCheck\Db\Modprog;
 use OCA\LearnCheck\Db\ModprogMapper;
+use OCA\LearnCheck\Db\PoolMapper;
 use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
@@ -25,6 +26,7 @@ class ModuleService
 		private readonly ModuleMapper $modules,
 		private readonly ModprogMapper $progress,
 		private readonly CourseService $courses,
+		private readonly PoolMapper $pools,
 	) {
 	}
 
@@ -52,9 +54,7 @@ class ModuleService
 		$payload = (array)($data['payload'] ?? []);
 		$this->validatePayload($kind, $payload);
 		$module->setPayloadJson(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-		if (isset($payload['pool_id'])) {
-			$module->setRefPoolId((int)$payload['pool_id']);
-		}
+		$this->bindPool($module, $courseId, $payload);
 		$module->setSourceRef(isset($data['source_ref']) ? (string)$data['source_ref'] : null);
 		$module->setCreatedAt(new \DateTime());
 		return $this->modules->insert($module);
@@ -80,6 +80,7 @@ class ModuleService
 			$payload = (array)$data['payload'];
 			$this->validatePayload($module->getKind(), $payload);
 			$module->setPayloadJson(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+			$this->bindPool($module, (int)$module->getCourseId(), $payload);
 		}
 		return $this->modules->update($module);
 	}
@@ -238,6 +239,19 @@ class ModuleService
 		$p->setStatus('locked');
 		$p->setDwellSeconds(0);
 		return $p;
+	}
+
+	private function bindPool(Module $module, int $courseId, array $payload): void
+	{
+		if (!isset($payload['pool_id'])) {
+			return;
+		}
+		$poolId = (int)$payload['pool_id'];
+		$pool = $this->pools->findById($poolId);
+		if ($pool === null || (int)$pool->getCourseId() !== $courseId) {
+			throw new ValidationException(['payload.pool_id' => 'pool must belong to this course']);
+		}
+		$module->setRefPoolId($poolId);
 	}
 
 	private function nextPosition(int $courseId): int

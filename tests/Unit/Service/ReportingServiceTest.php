@@ -102,6 +102,7 @@ final class ReportingServiceTest extends TestCase
 	private AssignmentAuthorizationService $assignmentAuth;
 	private IDBConnection $db;
 	private array $sqlRows = [];
+	private array $sqlLog = [];
 
 	protected function setUp(): void
 	{
@@ -111,6 +112,7 @@ final class ReportingServiceTest extends TestCase
 		$this->db = $this->createMock(IDBConnection::class);
 		$this->sqlRows = [];
 		$this->db->method('executeQuery')->willReturnCallback(function (string $sql) {
+			$this->sqlLog[] = $sql;
 			foreach ($this->sqlRows as [$needle, $rows]) {
 				if (str_contains($sql, $needle)) {
 					return new ReportingArrayResult($rows);
@@ -272,6 +274,26 @@ final class ReportingServiceTest extends TestCase
 		$r = $this->service()->complianceSnapshot('manager', 7, '2026-02-15');
 		$this->assertSame('done', $r['rows'][0]['status_as_of']);
 		$this->assertSame('assignment:7@2026-02-15', $r['scope']);
+	}
+
+	public function testTranscriptReadsExamStateFromProjectionTable(): void
+	{
+		$this->service()->transcript('alice');
+		$examSql = '';
+		foreach ($this->sqlLog as $sql) {
+			if (str_contains($sql, 'best_score')) {
+				$examSql = $sql;
+			}
+		}
+		$this->assertNotSame('', $examSql);
+		$this->assertStringContainsString('lrc_attempt_proj ap', $examSql);
+		$this->assertStringContainsString('ap.state', $examSql);
+		$this->assertStringNotContainsString('a.score', $examSql, 'attempt fact rows no longer carry mutable score state');
+		$this->assertStringNotContainsString(
+			'SELECT id, quiz_kind, pool_id, module_id, state, score, passed, started_at, submitted_at FROM oc_lrc_attempt',
+			implode("\n", $this->sqlLog),
+			'per-user transcript attempts must join the mutable projection'
+		);
 	}
 
 	public function testCsvLinesAreFormulaSafeAndHandleLargeRowCountsIncrementally(): void

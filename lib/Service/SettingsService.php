@@ -418,6 +418,64 @@ class SettingsService
 	 */
 	public function saveToggles(array $params, ?string $uid = null): void
 	{
+		$coerceBool = static function (mixed $raw): ?bool {
+			if (is_bool($raw)) {
+				return $raw;
+			}
+			if (is_int($raw) && ($raw === 0 || $raw === 1)) {
+				return $raw === 1;
+			}
+			if (is_string($raw)) {
+				$v = strtolower(trim($raw));
+				if (in_array($v, ['1', 'true', 'yes', 'on'], true)) {
+					return true;
+				}
+				if (in_array($v, ['0', 'false', 'no', 'off'], true)) {
+					return false;
+				}
+			}
+			return null;
+		};
+		$errors = [];
+		$boolValues = [];
+		foreach ([
+			'gamification_enabled', 'streaks_enabled', 'xp_badges_enabled',
+			'leaderboards_enabled', 'offline_sync_allowed', 'ai_master_enabled',
+			'ai_feat_draft', 'ai_feat_improve', 'ai_feat_review_assist',
+			'ai_feat_summary', 'public_shares_enabled', 'allow_external_media',
+			'seed_demo',
+		] as $param) {
+			if (array_key_exists($param, $params)) {
+				$v = $coerceBool($params[$param]);
+				if ($v === null) {
+					$errors[$param] = 'Must be a boolean value';
+				} else {
+					$boolValues[$param] = $v;
+				}
+			}
+		}
+		$intValues = [];
+		foreach ([
+			'ai_user_daily_cap', 'ai_instance_daily_budget', 'media_max_mb',
+			'response_retention_months', 'anon_retention_months', 'pack_max_questions',
+			'exam_grace_seconds', 'flag_daily_cap',
+		] as $param) {
+			if (array_key_exists($param, $params)) {
+				$raw = $params[$param];
+				$valid = is_int($raw) || (is_string($raw) && preg_match('/^\d+$/', trim($raw)) === 1);
+				if (!$valid || (int)$raw < 0) {
+					$errors[$param] = 'Must be a non-negative whole number';
+				} else {
+					$intValues[$param] = (int)$raw;
+				}
+			}
+		}
+		if (array_key_exists('editor_default', $params) && !in_array($params['editor_default'], ['rich', 'markdown'], true)) {
+			$errors['editor_default'] = 'Must be rich or markdown';
+		}
+		if ($errors !== []) {
+			throw new \OCA\LearnCheck\Exception\ValidationException($errors);
+		}
 		// Enable-acknowledgement gate (§12.5.3): turning the AI master
 		// switch ON without a recorded ack requires ai_acknowledge=1 in
 		// the same request — the ack is persisted with uid + timestamp +
@@ -455,11 +513,8 @@ class SettingsService
 			'seed_demo' => self::KEY_SEED_DEMO,
 		];
 		foreach ($bools as $param => $key) {
-			if (array_key_exists($param, $params)) {
-				$raw = $params[$param];
-				$val = is_string($raw)
-					? in_array(strtolower($raw), ['1', 'true', 'yes', 'on'], true)
-					: (bool)$raw;
+			if (array_key_exists($param, $boolValues)) {
+				$val = $boolValues[$param];
 				if ($key === self::KEY_PUBLIC_SHARES) {
 					$wasEnabled = $this->arePublicSharesEnabled();
 					if ($wasEnabled && !$val) {
@@ -482,12 +537,12 @@ class SettingsService
 			'flag_daily_cap' => self::KEY_FLAG_DAILY_CAP,
 		];
 		foreach ($ints as $param => $key) {
-			if (array_key_exists($param, $params) && is_numeric($params[$param])) {
-				$this->setInt($key, max(0, (int)$params[$param]));
+			if (array_key_exists($param, $intValues)) {
+				$this->setInt($key, $intValues[$param]);
 			}
 		}
 		if (array_key_exists('editor_default', $params)) {
-			$this->set(self::KEY_EDITOR_DEFAULT, $params['editor_default'] === 'markdown' ? 'markdown' : 'rich');
+			$this->set(self::KEY_EDITOR_DEFAULT, (string)$params['editor_default']);
 		}
 	}
 }

@@ -882,6 +882,10 @@
 		"removed from the list": "aus der Liste entfernt",
 		"set it on this instance": "auf dieser Instanz setzen",
 		"undo via snapshot": "per Snapshot rückgängig machen",
-		"will be skipped": "wird übersprungen"
+		"will be skipped": "wird übersprungen",
+		"target required (max 191 chars)": "Ziel erforderlich (maximal 191 Zeichen)",
+		"unknown user": "unbekannter Benutzer",
+		"unknown group": "unbekannte Gruppe",
+		"pool must belong to this course": "Der Pool muss zu diesem Kurs gehören"
 	}
 }
