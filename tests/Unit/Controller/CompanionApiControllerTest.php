@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\LearnCheck\Tests\Unit\Controller;
+
+use OCA\LearnCheck\Controller\CompanionApiController;
+use OCA\LearnCheck\Db\Cardstate;
+use OCA\LearnCheck\Db\Question;
+use OCA\LearnCheck\Db\ResponseMapper;
+use OCA\LearnCheck\Db\SynceventMapper;
+use OCA\LearnCheck\Service\AccessControlService;
+use OCA\LearnCheck\Service\AttemptService;
+use OCA\LearnCheck\Service\CardStateService;
+use OCA\LearnCheck\Service\CourseService;
+use OCA\LearnCheck\Service\GamificationService;
+use OCA\LearnCheck\Service\LicenseService;
+use OCA\LearnCheck\Service\ModuleService;
+use OCA\LearnCheck\Service\ObligationService;
+use OCA\LearnCheck\Service\PreferenceService;
+use OCA\LearnCheck\Service\QuestionService;
+use OCA\LearnCheck\Service\SettingsService;
+use OCP\IDBConnection;
+use OCP\IRequest;
+use OCP\IUser;
+use OCP\IUserSession;
+use Test\TestCase;
+
+final class CompanionApiControllerTest extends TestCase
+{
+	public function testSyncForwardsOccurredAtToGamificationAndCardstate(): void
+	{
+		$occurred = new \DateTimeImmutable('2026-01-03T10:15:00+00:00');
+		$events = [[
+			'question_id' => 5,
+			'correct' => true,
+			'client_uuid' => 'cu-companion-1',
+			'answer' => 'a',
+			'occurred_at' => $occurred->format('c'),
+		]];
+		$request = $this->createMock(IRequest::class);
+		$request->method('getParam')->willReturnMap([
+			['events', [], $events],
+		]);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('learner1');
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+
+		$question = new Question();
+		$question->setType('single');
+		$questions = $this->createMock(QuestionService::class);
+		$questions->method('requireQuestion')->with('learner1', 5)->willReturn($question);
+
+		$syncEvents = $this->createMock(SynceventMapper::class);
+		$syncEvents->method('claim')->willReturn(true);
+		$responses = $this->createMock(ResponseMapper::class);
+		$responses->method('insert')->willReturnArgument(0);
+
+		$gamificationArgs = null;
+		$gamification = $this->createMock(GamificationService::class);
+		$gamification->expects($this->once())
+			->method('recordReviewClaimed')
+			->willReturnCallback(function (...$args) use (&$gamificationArgs) {
+				$gamificationArgs = $args;
+				return true;
+			});
+
+		$cardArgs = null;
+		$cards = $this->createMock(CardStateService::class);
+		$cards->expects($this->once())
+			->method('applyResult')
+			->willReturnCallback(function (...$args) use (&$cardArgs) {
+				$cardArgs = $args;
+				return new Cardstate();
+			});
+
+		$db = $this->createMock(IDBConnection::class);
+		$db->method('inTransaction')->willReturn(true);
+
+		$controller = new CompanionApiController(
+			$request,
+			$session,
+			$this->createMock(AccessControlService::class),
+			$this->createMock(CourseService::class),
+			$questions,
+			$cards,
+			$this->createMock(AttemptService::class),
+			$gamification,
+			$this->createMock(ObligationService::class),
+			$this->createMock(ModuleService::class),
+			$this->createMock(LicenseService::class),
+			$this->createMock(SettingsService::class),
+			$syncEvents,
+			$responses,
+			$this->createMock(PreferenceService::class),
+			$db,
+		);
+
+		$data = $controller->sync()->getData();
+		$this->assertSame(1, $data['applied']);
+		$this->assertSame(0, $data['deduped']);
+		$this->assertSame('learner1', $gamificationArgs[0]);
+		$this->assertSame(5, $gamificationArgs[1]);
+		$this->assertTrue($gamificationArgs[2]);
+		$this->assertSame('cu-companion-1', $gamificationArgs[4]);
+		$this->assertSame($occurred->format('c'), $gamificationArgs[5]['occurred_at']);
+		$this->assertInstanceOf(\DateTimeInterface::class, $gamificationArgs[6]);
+		$this->assertSame($occurred->format('c'), $gamificationArgs[6]->format('c'));
+		$this->assertInstanceOf(\DateTimeInterface::class, $cardArgs[3]);
+		$this->assertSame($occurred->format('c'), $cardArgs[3]->format('c'));
+	}
+}

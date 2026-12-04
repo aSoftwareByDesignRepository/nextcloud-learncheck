@@ -29,7 +29,12 @@ final class GamificationServiceTest extends TestCase
 		$this->optins = $this->createMock(LeaderoptinMapper::class);
 		$this->settings = $this->createMock(SettingsService::class);
 		$this->clock = $this->createMock(UserClock::class);
-		$this->clock->method('dayFor')->willReturn('2026-01-05');
+		$this->clock->method('dayFor')->willReturnCallback(function (string $uid, ?\DateTimeInterface $at = null): string {
+			if ($at !== null) {
+				return \DateTimeImmutable::createFromInterface($at)->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d');
+			}
+			return '2026-01-05';
+		});
 		$this->clock->method('timezoneFor')->willReturn(new \DateTimeZone('UTC'));
 		$this->s = new GamificationService(
 			$this->ledger,
@@ -231,6 +236,134 @@ final class GamificationServiceTest extends TestCase
 		$this->ledger->method('findByClientUuid')->willReturn(null);
 		$this->ledger->method('insert')->willThrowException($this->uniqueViolation());
 		$this->assertFalse($this->s->recordReviewClaimed('u1', 5, false, 9, 'cu-race'));
+	}
+
+	public function testRecordReviewClaimedUsesOccurredAtUserLocalDay(): void
+	{
+		$this->ledger->method('findByClientUuid')->willReturn(null);
+		$this->ledger->method('findForUser')->willReturn([]);
+		$this->ledger->method('countKindForUser')->willReturn(0);
+		$this->ledger->method('daysForUser')->willReturn([]);
+		$this->ledger->method('xpSumForUserDay')->willReturn(0);
+		$inserted = null;
+		$this->ledger->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function (Ledger $e) use (&$inserted) {
+				$inserted = $e;
+				return $e;
+			});
+
+		$this->assertTrue($this->s->recordReviewClaimed(
+			'u1',
+			5,
+			true,
+			9,
+			'cu-delayed',
+			null,
+			new \DateTimeImmutable('2026-01-03T23:30:00+00:00')
+		));
+		$this->assertSame('2026-01-03', $inserted->getDay());
+	}
+
+	public function testDelayedReviewConsumesFreezesForMissedEventDays(): void
+	{
+		$prior = new Ledger();
+		$prior->setKind('review');
+		$prior->setDay('2026-01-01');
+		$this->ledger->method('findForUser')->willReturn([$prior]);
+		$this->ledger->method('countKindForUser')->willReturnCallback(
+			fn (string $uid, string $kind): int => $kind === 'freeze_earned' ? 2 : 0
+		);
+		$this->ledger->method('findByClientUuid')->willReturn(null);
+		$this->ledger->method('daysForUser')->willReturn([]);
+		$this->ledger->method('xpSumForUserDay')->willReturn(0);
+		$inserted = [];
+		$this->ledger->expects($this->exactly(3))
+			->method('insert')
+			->willReturnCallback(function (Ledger $e) use (&$inserted) {
+				$inserted[] = [$e->getKind(), $e->getDay(), $e->getPoints()];
+				return $e;
+			});
+
+		$this->assertTrue($this->s->recordReviewClaimed(
+			'u1',
+			5,
+			true,
+			9,
+			'cu-delayed-gap',
+			null,
+			new \DateTimeImmutable('2026-01-04T10:00:00+00:00')
+		));
+		$this->assertSame([
+			['freeze_used', '2026-01-02', 0],
+			['freeze_used', '2026-01-03', 0],
+			['review', '2026-01-04', 2],
+		], $inserted);
+	}
+
+	public function testFreezeGapUsesLatestRealActivityDayNotInsertionOrder(): void
+	{
+		$olderSyncedFirst = new Ledger();
+		$olderSyncedFirst->setKind('review');
+		$olderSyncedFirst->setDay('2026-01-01');
+		$latestReal = new Ledger();
+		$latestReal->setKind('review');
+		$latestReal->setDay('2026-01-03');
+		$this->ledger->method('findForUser')->willReturn([$olderSyncedFirst, $latestReal]);
+		$this->ledger->method('countKindForUser')->willReturnCallback(
+			fn (string $uid, string $kind): int => $kind === 'freeze_earned' ? 2 : 0
+		);
+		$this->ledger->method('findByClientUuid')->willReturn(null);
+		$this->ledger->method('daysForUser')->willReturn([]);
+		$this->ledger->method('xpSumForUserDay')->willReturn(0);
+		$kinds = [];
+		$this->ledger->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function (Ledger $e) use (&$kinds) {
+				$kinds[] = $e->getKind();
+				return $e;
+			});
+
+		$this->assertTrue($this->s->recordReviewClaimed(
+			'u1',
+			5,
+			true,
+			9,
+			'cu-contiguous',
+			null,
+			new \DateTimeImmutable('2026-01-04T10:00:00+00:00')
+		));
+		$this->assertSame(['review'], $kinds);
+	}
+
+	public function testDelayedReviewDailyGoalUsesEventDayNotSyncDay(): void
+	{
+		$this->ledger->method('findForUser')->willReturn([]);
+		$this->ledger->method('countKindForUser')->willReturn(0);
+		$this->ledger->method('findByClientUuid')->willReturn(null);
+		$this->ledger->method('daysForUser')->willReturn([]);
+		$this->ledger->method('xpSumForUserDay')->willReturn(99);
+		$inserted = [];
+		$this->ledger->expects($this->exactly(2))
+			->method('insert')
+			->willReturnCallback(function (Ledger $e) use (&$inserted) {
+				$inserted[] = [$e->getKind(), $e->getDay()];
+				return $e;
+			});
+
+		$this->assertTrue($this->s->recordReviewClaimed(
+			'u1',
+			5,
+			true,
+			9,
+			'cu-delayed-goal',
+			null,
+			new \DateTimeImmutable('2026-01-03T10:00:00+00:00')
+		));
+		$this->assertSame([
+			['review', '2026-01-03'],
+			['daily_goal', '2026-01-03'],
+		], $inserted);
 	}
 
 	// ── awardClaimed (atomic claim for daily-challenge gating) ─────

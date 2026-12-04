@@ -134,10 +134,12 @@ class GamificationService
 	}
 
 	/** A card review keeps the streak alive (kind 'review', 1–2 pts). */
-	public function recordReview(string $uid, int $questionId, bool $correct, ?int $courseId = null, ?string $clientUuid = null): void
+	public function recordReview(string $uid, int $questionId, bool $correct, ?int $courseId = null, ?string $clientUuid = null, ?\DateTimeInterface $occurredAt = null): void
 	{
-		$entry = $this->award($uid, 'review', $correct ? 2 : 1, $courseId, $clientUuid);
-		$this->postReviewProgress($uid, $courseId);
+		$activityDay = $this->clock->dayFor($uid, $occurredAt);
+		$this->consumeFreezesForGap($uid, $activityDay);
+		$entry = $this->award($uid, 'review', $correct ? 2 : 1, $courseId, $clientUuid, null, $activityDay);
+		$this->postReviewProgress($uid, $courseId, $activityDay);
 	}
 
 	/**
@@ -146,7 +148,7 @@ class GamificationService
 	 * side effects again). The ledger unique index is the claim ticket,
 	 * so concurrent replays of the same event apply exactly once.
 	 */
-	public function recordReviewClaimed(string $uid, int $questionId, bool $correct, ?int $courseId, string $clientUuid, ?array $payload = null): bool
+	public function recordReviewClaimed(string $uid, int $questionId, bool $correct, ?int $courseId, string $clientUuid, ?array $payload = null, ?\DateTimeInterface $occurredAt = null): bool
 	{
 		if ($clientUuid === '') {
 			return false;
@@ -154,7 +156,8 @@ class GamificationService
 		if ($this->ledger->findByClientUuid($uid, $clientUuid) !== null) {
 			return false;
 		}
-		$this->consumeFreezesForGap($uid);
+		$activityDay = $this->clock->dayFor($uid, $occurredAt);
+		$this->consumeFreezesForGap($uid, $activityDay);
 		$entry = new Ledger();
 		$entry->setUserId($uid);
 		$entry->setKind('review');
@@ -163,11 +166,11 @@ class GamificationService
 		$entry->setCourseId($courseId);
 		$entry->setClientUuid($clientUuid);
 		$entry->setPayload(json_encode(array_merge(['question_id' => $questionId], $payload ?? []), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-		$entry->setDay($this->clock->dayFor($uid));
+		$entry->setDay($activityDay);
 		$entry->setCreatedAt(new \DateTime());
 		try {
 			$this->ledger->insert($entry);
-			$this->postReviewProgress($uid, $courseId);
+			$this->postReviewProgress($uid, $courseId, $activityDay);
 			return true;
 		} catch (\Throwable $e) {
 			if ($this->isUniqueViolation($e)) {
@@ -317,12 +320,12 @@ class GamificationService
 		];
 	}
 
-	public function awardBadge(string $uid, string $badge, ?int $courseId = null): void
+	public function awardBadge(string $uid, string $badge, ?int $courseId = null, ?string $day = null): void
 	{
 		if (!preg_match('/^[a-z0-9_]{3,40}$/', $badge)) {
 			throw new ValidationException(['badge' => 'invalid badge id']);
 		}
-		$this->award($uid, 'badge', 0, $courseId, 'srv:badge:' . substr(hash('sha256', $uid . '|' . $badge), 0, 32), json_encode(['badge' => $badge]));
+		$this->award($uid, 'badge', 0, $courseId, 'srv:badge:' . substr(hash('sha256', $uid . '|' . $badge), 0, 32), json_encode(['badge' => $badge]), $day);
 	}
 
 	/** Earned minus consumed streak freezes, capped at two held. */
@@ -333,44 +336,56 @@ class GamificationService
 		return ['earned' => $earned, 'used' => $used, 'available' => max(0, min(2, $earned - $used))];
 	}
 
-	private function postReviewProgress(string $uid, ?int $courseId): void
+	private function postReviewProgress(string $uid, ?int $courseId, string $activityDay): void
 	{
 		$streak = $this->streak($uid);
 		if ($streak > 0 && $streak % 7 === 0) {
 			$status = $this->freezeStatus($uid);
 			if ($status['available'] < 2) {
-				$this->award($uid, 'freeze_earned', 0, $courseId, 'srv:freeze-earned:' . substr(hash('sha256', $uid . '|' . $streak), 0, 32), json_encode(['streak' => $streak]));
+				$this->award($uid, 'freeze_earned', 0, $courseId, 'srv:freeze-earned:' . substr(hash('sha256', $uid . '|' . $streak), 0, 32), json_encode(['streak' => $streak]), $activityDay);
 			}
-			$this->awardBadge($uid, 'streak_7', $courseId);
+			$this->awardBadge($uid, 'streak_7', $courseId, $activityDay);
 		}
-		$day = $this->clock->dayFor($uid);
 		$goal = max(1, (int)$this->pref($uid, 'daily_goal'));
-		if ($this->ledger->xpSumForUserDay($uid, $day) >= $goal) {
-			$this->award($uid, 'daily_goal', 5, $courseId, 'srv:dailygoal:' . substr(hash('sha256', $uid . '|' . $day), 0, 32));
+		if ($this->ledger->xpSumForUserDay($uid, $activityDay) >= $goal) {
+			$this->award($uid, 'daily_goal', 5, $courseId, 'srv:dailygoal:' . substr(hash('sha256', $uid . '|' . $activityDay), 0, 32), null, $activityDay);
 		}
 	}
 
-	/** Consume at most one freeze for the first missed day before new activity. */
-	private function consumeFreezesForGap(string $uid): void
+	/**
+	 * Consume held freezes for missed user-local days before a new activity.
+	 * Ledger ids are insertion-ordered, not event-ordered: a delayed offline
+	 * event can be older than rows synced before it, so the gap calculation
+	 * must use the maximum real activity day rather than the newest row id.
+	 */
+	private function consumeFreezesForGap(string $uid, string $activityDay): void
 	{
 		$latest = null;
 		foreach ($this->ledger->findForUser($uid, 500) as $entry) {
-			if (!in_array($entry->getKind(), ['freeze_earned', 'freeze_used'], true)) {
-				$latest = $entry->getDay();
-				break;
+			if (in_array($entry->getKind(), ['freeze_earned', 'freeze_used'], true)) {
+				continue;
+			}
+			$day = (string)$entry->getDay();
+			if ($latest === null || $day > $latest) {
+				$latest = $day;
 			}
 		}
-		if ($latest === null || $this->freezeStatus($uid)['available'] < 1) {
+		$available = $this->freezeStatus($uid)['available'];
+		if ($latest === null || $available < 1) {
 			return;
 		}
 		$tz = $this->clock->timezoneFor($uid);
 		$last = \DateTimeImmutable::createFromFormat('!Y-m-d', $latest, $tz);
-		$yesterday = (new \DateTimeImmutable('today', $tz))->modify('-1 day');
-		if (!$last || $last >= $yesterday) {
+		$activity = \DateTimeImmutable::createFromFormat('!Y-m-d', $activityDay, $tz);
+		if (!$last || !$activity) {
 			return;
 		}
 		$missed = $last->modify('+1 day');
-		$this->award($uid, 'freeze_used', 0, null, 'srv:freeze-used:' . substr(hash('sha256', $uid . '|' . $missed->format('Y-m-d')), 0, 32), json_encode(['missed_day' => $missed->format('Y-m-d')]), $missed->format('Y-m-d'));
+		while ($missed < $activity && $available > 0) {
+			$this->award($uid, 'freeze_used', 0, null, 'srv:freeze-used:' . substr(hash('sha256', $uid . '|' . $missed->format('Y-m-d')), 0, 32), json_encode(['missed_day' => $missed->format('Y-m-d')]), $missed->format('Y-m-d'));
+			$available--;
+			$missed = $missed->modify('+1 day');
+		}
 	}
 
 	private function pref(string $uid, string $key): string

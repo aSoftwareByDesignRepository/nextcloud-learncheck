@@ -316,7 +316,7 @@ class CompanionApiController extends Controller
 				// The ledger remains a gamification effect, not the sync claim. Its
 				// unique client_uuid is a second backstop for events written by older
 				// servers before lrc_syncevent existed.
-				if (!$this->gamification->recordReviewClaimed($uid, $qid, $correct, null, $uuid, array_filter(['confidence' => $confidence, 'occurred_at' => $occurredAt?->format('c')], fn ($v) => $v !== null))) {
+				if (!$this->gamification->recordReviewClaimed($uid, $qid, $correct, null, $uuid, array_filter(['confidence' => $confidence, 'occurred_at' => $occurredAt?->format('c')], fn ($v) => $v !== null), $occurredAt)) {
 					// A legacy pre-syncevent ledger row means the older server already
 					// applied this client event. Do not commit a second response fact.
 					if ($this->db->inTransaction()) {
