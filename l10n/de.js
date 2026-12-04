@@ -1032,6 +1032,13 @@ OC.L10N.register(
 	"valid JSON object required" : "Gültiges JSON-Objekt erforderlich",
 	"waiver_reason must be at most 500 characters" : "waiver_reason darf höchstens 500 Zeichen lang sein",
 	"weight must be 1–5" : "Gewicht muss 1–5 sein",
-	"will be skipped" : "wird übersprungen"
+	"will be skipped" : "wird übersprungen",
+	"exam modules cannot seed practice plans" : "Prüfungsmodule dürfen nicht als Grundlage für Übungspläne dienen",
+	"guided|normal|challenge" : "guided|normal|challenge",
+	"integer 1..100" : "Ganzzahl 1..100",
+	"objective in this course expected" : "Lernziel in diesem Kurs erwartet",
+	"positive integer expected" : "Positive Ganzzahl erwartet",
+	"practice pool in this course expected" : "Übungspool in diesem Kurs erwartet",
+	"quiz module in this course expected" : "Quizmodul in diesem Kurs erwartet"
 	}
 );

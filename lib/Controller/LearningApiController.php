@@ -7,6 +7,7 @@ namespace OCA\LearnCheck\Controller;
 use OCA\LearnCheck\Service\AccessControlService;
 use OCA\LearnCheck\Service\LearningService;
 use OCA\LearnCheck\Service\PreferenceService;
+use OCA\LearnCheck\Service\SessionPlanService;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\IRequest;
@@ -21,8 +22,25 @@ class LearningApiController extends ApiController
 		AccessControlService $access,
 		private readonly LearningService $learning,
 		private readonly PreferenceService $preferences,
+		private readonly SessionPlanService $sessionPlans,
 	) {
 		parent::__construct($request, $userSession, $access);
+	}
+
+	#[NoAdminRequired]
+	public function sessionPlan(int $courseId): JSONResponse
+	{
+		$plan = $this->sessionPlans->planForUser(
+			$this->uid(),
+			$courseId,
+			$this->intParam('size', 10) ?? 10,
+			$this->strParam('mode', 'normal'),
+			$this->intParam('module_id'),
+			$this->intParam('pool_id'),
+			$this->intParam('objective_id'),
+			$this->boolParam('include_prereqs', false),
+		);
+		return $this->json(['session_plan' => $plan]);
 	}
 
 	#[NoAdminRequired]

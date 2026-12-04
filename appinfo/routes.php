@@ -98,6 +98,7 @@ return [
 		['name' => 'certificateApi#pdf', 'url' => '/api/v1/certificates/{certId}/pdf', 'verb' => 'GET', 'requirements' => ['certId' => 'LRC-[0-9A-F]{16}']],
 
 		// ── v1.1 learning science + preferences ───────────────────────
+		['name' => 'learningApi#sessionPlan', 'url' => '/api/v1/courses/{courseId}/learning/session-plan', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'learningApi#summary', 'url' => '/api/v1/courses/{courseId}/learning/summary', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'learningApi#weakSpots', 'url' => '/api/v1/courses/{courseId}/weak-spots', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'learningApi#calibration', 'url' => '/api/v1/courses/{courseId}/calibration', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],

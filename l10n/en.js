@@ -1032,6 +1032,13 @@ OC.L10N.register(
 	"valid JSON object required" : "valid JSON object required",
 	"waiver_reason must be at most 500 characters" : "waiver_reason must be at most 500 characters",
 	"weight must be 1–5" : "weight must be 1–5",
-	"will be skipped" : "will be skipped"
+	"will be skipped" : "will be skipped",
+	"exam modules cannot seed practice plans" : "exam modules cannot seed practice plans",
+	"guided|normal|challenge" : "guided|normal|challenge",
+	"integer 1..100" : "integer 1..100",
+	"objective in this course expected" : "objective in this course expected",
+	"positive integer expected" : "positive integer expected",
+	"practice pool in this course expected" : "practice pool in this course expected",
+	"quiz module in this course expected" : "quiz module in this course expected"
 	}
 );
