@@ -244,4 +244,65 @@ final class AttemptServiceTest extends TestCase
 		$this->expectException(\RuntimeException::class);
 		$this->s->respond('u1', 7, 11, 'x');
 	}
+
+	// ── recall-first metadata (FM-05) ───────────────────────────────
+
+	public function testRespondPersistsNormalizedRecallMetadata(): void
+	{
+		$a = $this->ownAttempt();
+		$a->setQuizKind('practice');
+		$snap = $this->snapFor(11, 'single', ['options' => [['id' => 'x', 'correct' => true]]]);
+		$this->snaps->method('findByAttempt')->willReturn([$snap]);
+		$this->responses->method('findByAttemptQuestion')->willReturn(null);
+		$this->scoring->method('score')->willReturn(['correct' => true, 'needs_review' => false, 'auto_scored' => true, 'matched_rule' => null]);
+		$this->responses->method('insert')->willReturnArgument(0);
+		$r = $this->s->respond('u1', 7, 11, 'x', null, 2, 1200, [
+			'mode' => 'typed_recall',
+			'committed' => true,
+			'options_revealed' => true,
+			'recall_text' => 'private scratch',
+		]);
+		$this->assertSame(
+			['mode' => 'typed_recall', 'committed' => true, 'options_revealed' => true],
+			json_decode((string)$r->getRecall(), true)
+		);
+		$this->assertStringNotContainsString('private scratch', (string)$r->getRecall());
+		$this->assertSame(2, $r->getConfidence());
+	}
+
+	public function testRespondRejectsRecallOnExam(): void
+	{
+		$this->ownAttempt();
+		$snap = $this->snapFor(11, 'single', ['options' => [['id' => 'x', 'correct' => true]]]);
+		$this->snaps->method('findByAttempt')->willReturn([$snap]);
+		$this->responses->method('findByAttemptQuestion')->willReturn(null);
+		$this->expectException(\OCA\LearnCheck\Exception\ValidationException::class);
+		$this->s->respond('u1', 7, 11, 'x', null, null, null, [
+			'mode' => 'mental_commit',
+			'committed' => true,
+			'options_revealed' => true,
+		]);
+	}
+
+	public function testRespondRejectsOutOfRangeConfidence(): void
+	{
+		$this->ownAttempt();
+		$this->expectException(\OCA\LearnCheck\Exception\ValidationException::class);
+		$this->s->respond('u1', 7, 11, 'x', null, 3);
+	}
+
+	public function testConfidenceIsImmutableAfterFirstSubmission(): void
+	{
+		$this->ownAttempt();
+		$snap = $this->snapFor(11, 'single', ['options' => [['id' => 'x', 'correct' => true]]]);
+		$this->snaps->method('findByAttempt')->willReturn([$snap]);
+		$existing = new Response();
+		$existing->setConfidence(0);
+		$this->responses->method('findByAttemptQuestion')->willReturn($existing);
+
+		$r = $this->s->respond('u1', 7, 11, 'x', null, 2);
+
+		$this->assertSame($existing, $r);
+		$this->assertSame(0, $r->getConfidence());
+	}
 }

@@ -886,6 +886,18 @@
 		"target required (max 191 chars)": "Ziel erforderlich (maximal 191 Zeichen)",
 		"unknown user": "unbekannter Benutzer",
 		"unknown group": "unbekannte Gruppe",
-		"pool must belong to this course": "Der Pool muss zu diesem Kurs gehören"
+		"pool must belong to this course": "Der Pool muss zu diesem Kurs gehören",
+		"How confident are you?": "Wie sicher bist du?",
+		"Optional — skip if you prefer.": "Optional — überspringen, wenn du möchtest.",
+		"Guessing": "Geraten",
+		"Unsure": "Unsicher",
+		"Sure": "Sicher",
+		"Commit to an answer before seeing the options": "Festlegen, bevor die Antwortoptionen erscheinen",
+		"Say or type your answer first. The options stay hidden until you are ready.": "Sage oder tippe zuerst deine Antwort. Die Optionen bleiben verborgen, bis du bereit bist.",
+		"Optional: type your recall attempt": "Optional: Erinnerungsversuch eintippen",
+		"Your recall attempt (optional)": "Dein Erinnerungsversuch (optional)",
+		"I have an answer": "Ich habe eine Antwort",
+		"Show options without committing": "Optionen ohne Festlegung zeigen",
+		"Options revealed": "Optionen eingeblendet"
 	}
 }

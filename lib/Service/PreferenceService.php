@@ -26,6 +26,7 @@ class PreferenceService
 		'reminder_time' => '',
 		'accessibility_large_text' => '0',
 		'accessibility_reduced_motion' => '0',
+		'confidence_capture' => '1',
 	];
 
 	public function __construct(private readonly PrefMapper $prefs)
@@ -75,7 +76,7 @@ class PreferenceService
 			'editor_mode' => in_array($value, ['guided', 'expert'], true) ? $value : throw new ValidationException(['editor_mode' => 'guided|expert']),
 			'srs_engine' => in_array($value, ['leitner', 'fsrs'], true) ? $value : throw new ValidationException(['srs_engine' => 'leitner|fsrs']),
 			'daily_goal' => (string)max(1, min(200, (int)$value)),
-			'gamification_off', 'streaks_opt_out', 'xp_opt_out', 'leaderboard_opt_out', 'accessibility_large_text', 'accessibility_reduced_motion' => in_array($value, ['1', 'true', 'yes', 'on'], true) ? '1' : '0',
+			'gamification_off', 'streaks_opt_out', 'xp_opt_out', 'leaderboard_opt_out', 'accessibility_large_text', 'accessibility_reduced_motion', 'confidence_capture' => in_array($value, ['1', 'true', 'yes', 'on'], true) ? '1' : '0',
 			'reminder_time' => $value === '' || preg_match('/^([01]\\d|2[0-3]):[0-5]\\d$/', $value) ? $value : throw new ValidationException(['reminder_time' => 'HH:MM or empty']),
 			default => throw new ValidationException(['preferences' => 'unknown preference']),
 		};

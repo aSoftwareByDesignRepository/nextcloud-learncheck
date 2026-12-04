@@ -758,6 +758,64 @@ a.lrc-course-card:hover, a.lrc-course-card:focus-visible {
 	gap: var(--lrc-space-2, 8px);
 }
 
+/* ---------- recall-first gate (FM-05) ---------- */
+.lrc-recall {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-3, 12px);
+	padding: var(--lrc-space-4, 16px);
+	border: 1px solid var(--lrc-border, var(--color-border));
+	border-radius: var(--lrc-radius-md, 12px);
+	background: var(--lrc-bg-soft, var(--color-background-dark));
+}
+.lrc-recall__title {
+	margin: 0;
+	font-size: var(--lrc-fs-lg, 1.125rem);
+	font-weight: 600;
+}
+.lrc-recall__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-2, 8px);
+}
+
+/* ---------- optional confidence chips (FM-06) ---------- */
+.lrc-confidence {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-2, 8px);
+}
+.lrc-confidence__legend {
+	font-weight: 600;
+	padding: 0;
+}
+.lrc-confidence__row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lrc-space-2, 8px);
+}
+.lrc-confidence__chip {
+	min-height: 44px;
+	padding: var(--lrc-space-2, 8px) var(--lrc-space-4, 16px);
+	border: 1px solid var(--lrc-control-border, var(--color-border-maxcontrast));
+	border-radius: var(--lrc-radius-pill, 999px);
+	background: var(--lrc-bg-card, var(--color-main-background));
+	cursor: pointer;
+}
+.lrc-confidence__chip:hover { background: var(--lrc-bg-hover, var(--color-background-hover)); }
+.lrc-confidence__chip.is-selected {
+	border-color: var(--color-primary-element);
+	background: color-mix(in srgb, var(--color-primary-element) 12%, var(--color-main-background));
+	font-weight: 600;
+}
+.lrc-confidence__chip:focus-visible {
+	outline: 2px solid var(--color-primary-element);
+	outline-offset: 2px;
+}
+
 /* ---------- flashcards ---------- */
 .lrc-fc-progress {
 	font-size: var(--lrc-fs-sm, 0.875rem);

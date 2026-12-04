@@ -52,6 +52,16 @@ final class PreferenceServiceTest extends TestCase
 		$this->assertSame('', $this->s->get('u1', 'does_not_exist'));
 	}
 
+	public function testConfidenceCapturePreferenceDefaultsOnAndAcceptsOff(): void
+	{
+		$this->assertSame('1', PreferenceService::DEFAULTS['confidence_capture']);
+		$this->prefs->method('findForUserKey')->willReturn(null);
+		$this->prefs->method('insert')->willReturnArgument(0);
+		$this->prefs->method('valuesForUser')->willReturn(['confidence_capture' => '0']);
+		$result = $this->s->update('u1', ['confidence_capture' => '0']);
+		$this->assertSame('0', $result['confidence_capture']);
+	}
+
 	// ── update() persistence shape ────────────────────────────────
 
 	public function testUpdateInsertsNewRowForFirstWrite(): void

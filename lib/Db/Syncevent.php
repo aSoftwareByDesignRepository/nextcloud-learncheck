@@ -18,6 +18,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setCorrect(int $v)
  * @method ?int getConfidence()
  * @method void setConfidence(?int $v)
+ * @method ?string getRecall()
+ * @method void setRecall(?string $v)
  * @method ?string getPayload()
  * @method void setPayload(?string $v)
  * @method \DateTime getOccurredAt()
@@ -33,6 +35,7 @@ class Syncevent extends Entity
 	protected ?int $questionId = null;
 	protected ?int $correct = null;
 	protected ?int $confidence = null;
+	protected ?string $recall = null;
 	protected ?string $payload = null;
 	protected ?\DateTime $occurredAt = null;
 	protected ?string $clientUuid = null;
@@ -44,6 +47,7 @@ class Syncevent extends Entity
 		$this->addType('questionId', 'integer');
 		$this->addType('correct', 'integer');
 		$this->addType('confidence', 'integer');
+		$this->addType('recall', 'string');
 		$this->addType('payload', 'string');
 		$this->addType('occurredAt', 'datetime');
 		$this->addType('clientUuid', 'string');

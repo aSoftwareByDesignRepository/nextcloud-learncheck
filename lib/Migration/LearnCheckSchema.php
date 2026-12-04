@@ -284,6 +284,7 @@ final class LearnCheckSchema
 			$t->addColumn('responded_at', Types::DATETIME, ['notnull' => true]);
 			$t->addColumn('client_uuid', Types::STRING, ['notnull' => false, 'length' => 64]);
 			$t->addColumn('confidence', Types::SMALLINT, ['notnull' => false, 'unsigned' => true]);
+			$t->addColumn('recall', Types::TEXT, ['notnull' => false]);
 			$t->addColumn('elapsed_ms', Types::INTEGER, ['notnull' => false, 'unsigned' => true]);
 			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
 			$t->setPrimaryKey(['id'], 'lrc_response_pk');
@@ -297,6 +298,7 @@ final class LearnCheckSchema
 			$t = $schema->getTable('lrc_response');
 			foreach ([
 				'confidence' => [Types::SMALLINT, ['notnull' => false, 'unsigned' => true]],
+				'recall' => [Types::TEXT, ['notnull' => false]],
 				'elapsed_ms' => [Types::INTEGER, ['notnull' => false, 'unsigned' => true]],
 			] as $col => [$type, $opts]) {
 				if (!$t->hasColumn($col)) {
@@ -321,6 +323,7 @@ final class LearnCheckSchema
 			$t->addColumn('question_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
 			$t->addColumn('correct', Types::SMALLINT, ['notnull' => true, 'default' => 0]);
 			$t->addColumn('confidence', Types::SMALLINT, ['notnull' => false, 'unsigned' => true]);
+			$t->addColumn('recall', Types::TEXT, ['notnull' => false]);
 			$t->addColumn('payload', Types::TEXT, ['notnull' => false]);
 			$t->addColumn('occurred_at', Types::DATETIME, ['notnull' => true]);
 			$t->addColumn('client_uuid', Types::STRING, ['notnull' => true, 'length' => 64]);
@@ -330,6 +333,12 @@ final class LearnCheckSchema
 			$t->addIndex(['user_id', 'occurred_at'], 'lrc_sync_user_time');
 			$t->addIndex(['question_id'], 'lrc_sync_question');
 			$changed = true;
+		} else {
+			$t = $schema->getTable('lrc_syncevent');
+			if (!$t->hasColumn('recall')) {
+				$t->addColumn('recall', Types::TEXT, ['notnull' => false]);
+				$changed = true;
+			}
 		}
 
 		// ── lrc_review ──────────────────────────────────────────────

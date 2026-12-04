@@ -827,4 +827,43 @@ final class LearningServiceTest extends TestCase
 		$this->plans->method('findForUserCourse')->with('u1', self::COURSE)->willReturn($plan);
 		$this->assertSame($plan, $this->s->planFor('u1', self::COURSE));
 	}
+
+	public function testStudyPlanOutComputesOnTrackFromDueQueue(): void
+	{
+		$plan = new Studyplan();
+		$plan->setActive(1);
+		$plan->setCourseId(self::COURSE);
+		$plan->setTargetDate($this->todayPlus('+30 days'));
+		$plan->setDailyTarget(10);
+		$this->cards->method('dueQueue')->with('u1', self::COURSE, 500)->willReturn(array_fill(0, 5, new \stdClass()));
+		$out = $this->s->studyPlanOut($plan, 'u1');
+		$this->assertSame(5, $out['remaining_due']);
+		$this->assertTrue($out['on_track']);
+	}
+
+	public function testStudyPlanOutBehindWhenDueExceedsRemainingCapacity(): void
+	{
+		$plan = new Studyplan();
+		$plan->setActive(1);
+		$plan->setCourseId(self::COURSE);
+		$plan->setTargetDate($this->todayPlus('+0 days'));
+		$plan->setDailyTarget(10);
+		$this->cards->method('dueQueue')->willReturn(array_fill(0, 11, new \stdClass()));
+		$out = $this->s->studyPlanOut($plan, 'u1');
+		$this->assertSame(11, $out['remaining_due']);
+		$this->assertFalse($out['on_track']);
+	}
+
+	public function testStudyPlanOutOmitsOnTrackWithoutUidProbe(): void
+	{
+		$plan = new Studyplan();
+		$plan->setActive(1);
+		$plan->setCourseId(self::COURSE);
+		$plan->setTargetDate($this->todayPlus('+5 days'));
+		$plan->setDailyTarget(10);
+		$this->cards->expects($this->never())->method('dueQueue');
+		$out = $this->s->studyPlanOut($plan);
+		$this->assertNull($out['remaining_due']);
+		$this->assertNull($out['on_track']);
+	}
 }

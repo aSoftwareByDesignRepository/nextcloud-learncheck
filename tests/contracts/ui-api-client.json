@@ -239,6 +239,232 @@
       ],
       "mobile": null,
       "mobileReason": "license keys are applied by org admins in the web UI; the companion only consumes the licensed state via bootstrap"
+    },
+    {
+      "id": "response-confidence",
+      "param": "confidence",
+      "description": "Practice responses may carry optional pre-feedback confidence 0/1/2; omitted/skipped stays NULL and is never inferred as medium. Web and mobile send the same numeric semantics.",
+      "errorCodes": [
+        "validation_failed"
+      ],
+      "server": [
+        {
+          "file": "lib/Controller/LearnApiController.php",
+          "needles": [
+            "confidence",
+            "intParam('confidence')"
+          ]
+        },
+        {
+          "file": "lib/Service/AttemptService.php",
+          "needles": [
+            "confidence",
+            "setConfidence"
+          ]
+        }
+      ],
+      "web": [
+        {
+          "file": "js/pages/session.js",
+          "needles": [
+            "confidence",
+            "confidence_enabled"
+          ]
+        }
+      ],
+      "mobile": [
+        {
+          "file": "src/screens/SessionScreen.tsx",
+          "needles": [
+            "confidence",
+            "session.confidenceLabel"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "response-recall",
+      "param": "recall",
+      "description": "Recall-first practice sends mode/committed/options_revealed with the answer; raw recall_text is never persisted, and exams reject recall metadata.",
+      "errorCodes": [
+        "validation_failed"
+      ],
+      "server": [
+        {
+          "file": "lib/Service/AttemptService.php",
+          "needles": [
+            "recall",
+            "RecallMetadata"
+          ]
+        },
+        {
+          "file": "lib/Controller/CompanionApiController.php",
+          "needles": [
+            "recall",
+            "RecallMetadata"
+          ]
+        }
+      ],
+      "web": [
+        {
+          "file": "js/pages/session.js",
+          "needles": [
+            "recall",
+            "recall_first"
+          ]
+        }
+      ],
+      "mobile": [
+        {
+          "file": "src/screens/SessionScreen.tsx",
+          "needles": [
+            "recall_first",
+            "recall:"
+          ]
+        },
+        {
+          "file": "src/types.ts",
+          "needles": [
+            "RecallMetadata"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "study-plan",
+      "param": "study_plan",
+      "description": "GET/PUT/DELETE /api/v1/courses/{id}/study-plan round-trips one active plan (target_date, daily_target); the companion Today surface creates, saves and deletes it through the same endpoint.",
+      "errorCodes": [
+        "validation_failed"
+      ],
+      "server": [
+        {
+          "file": "lib/Controller/LearningApiController.php",
+          "needles": [
+            "getStudyPlan",
+            "saveStudyPlan",
+            "deleteStudyPlan",
+            "study_plan"
+          ]
+        },
+        {
+          "file": "lib/Service/LearningService.php",
+          "needles": [
+            "saveStudyPlan",
+            "studyPlanOut",
+            "target_date",
+            "daily_target"
+          ]
+        }
+      ],
+      "web": null,
+      "mobile": [
+        {
+          "file": "src/api/client.ts",
+          "needles": [
+            "studyPlan",
+            "saveStudyPlan",
+            "deleteStudyPlan",
+            "study-plan"
+          ]
+        },
+        {
+          "file": "src/screens/TodayScreen.tsx",
+          "needles": [
+            "saveStudyPlan",
+            "deleteStudyPlan",
+            "study_plan"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "daily-challenge",
+      "param": "daily_challenge",
+      "description": "GET /daily-challenge and POST /daily-challenge/submit are surfaced in the companion; answers are keyed by question id and the server keeps exactly-once daily rewards.",
+      "errorCodes": [
+        "daily_unavailable",
+        "validation_failed"
+      ],
+      "server": [
+        {
+          "file": "lib/Controller/LearningApiController.php",
+          "needles": [
+            "dailyChallenge",
+            "submitDailyChallenge",
+            "daily_challenge"
+          ]
+        },
+        {
+          "file": "lib/Service/LearningService.php",
+          "needles": [
+            "daily_unavailable",
+            "hasClientEntry",
+            "submitDailyChallenge"
+          ]
+        }
+      ],
+      "web": null,
+      "mobile": [
+        {
+          "file": "src/api/client.ts",
+          "needles": [
+            "dailyChallenge",
+            "submitDailyChallenge",
+            "daily-challenge/submit"
+          ]
+        },
+        {
+          "file": "src/screens/DailyChallengeScreen.tsx",
+          "needles": [
+            "dailyChallenge",
+            "submitDailyChallenge",
+            "isDailyUnavailable"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "weak-spots-calibration",
+      "param": "weak_spots",
+      "description": "GET /weak-spots and /calibration expose learner-safe weak-question evidence and confidence buckets; Today surfaces both without inventing data when empty.",
+      "errorCodes": [],
+      "server": [
+        {
+          "file": "lib/Controller/LearningApiController.php",
+          "needles": [
+            "weakSpots",
+            "calibration"
+          ]
+        },
+        {
+          "file": "lib/Service/LearningService.php",
+          "needles": [
+            "weakSpots",
+            "calibration_gap",
+            "avg_confidence"
+          ]
+        }
+      ],
+      "web": null,
+      "mobile": [
+        {
+          "file": "src/api/client.ts",
+          "needles": [
+            "weakSpots",
+            "calibration",
+            "weak-spots"
+          ]
+        },
+        {
+          "file": "src/screens/TodayScreen.tsx",
+          "needles": [
+            "weakSpots",
+            "calibration",
+            "weak_spots"
+          ]
+        }
+      ]
     }
   ]
 }

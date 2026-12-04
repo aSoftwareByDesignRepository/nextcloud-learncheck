@@ -8,7 +8,9 @@
 	var state = {
 		questions: [], idx: 0, done: false, answered: false, answering: false,
 		feedback: null, finishing: false, timerIv: null, announced: {},
-		questionStartedAt: Date.now(), loadError: null
+		questionStartedAt: Date.now(), loadError: null,
+		confidence: null, recall: null, recallRevealed: false,
+		confidenceEnabled: false, recallFirst: false
 	};
 
 	function text(v) {
@@ -195,6 +197,77 @@
 		return box;
 	}
 
+	function confidenceView() {
+		if (!state.confidenceEnabled) return null;
+		var fs = el('fieldset', { class: 'lrc-confidence' });
+		fs.appendChild(el('legend', { class: 'lrc-confidence__legend', text: t('How confident are you?') }));
+		fs.appendChild(el('p', { class: 'lrc-hint', text: t('Optional — skip if you prefer.') }));
+		var row = el('div', { class: 'lrc-confidence__row' });
+		[
+			[0, t('Guessing')],
+			[1, t('Unsure')],
+			[2, t('Sure')]
+		].forEach(function (pair) {
+			var value = pair[0];
+			var selected = state.confidence === value;
+			var btn = el('button', {
+				class: 'lrc-confidence__chip' + (selected ? ' is-selected' : ''),
+				type: 'button',
+				'aria-pressed': selected ? 'true' : 'false',
+				text: pair[1]
+			});
+			btn.addEventListener('click', function () {
+				state.confidence = state.confidence === value ? null : value;
+				Array.prototype.forEach.call(row.children, function (chip, i) {
+					var on = state.confidence === [0, 1, 2][i];
+					chip.classList.toggle('is-selected', on);
+					chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+				});
+			});
+			row.appendChild(btn);
+		});
+		fs.appendChild(row);
+		return fs;
+	}
+
+	function recallPanel(q) {
+		var sid = 'lrc-recall-' + state.idx;
+		var section = el('section', { class: 'lrc-recall', 'aria-labelledby': sid });
+		section.appendChild(el('h3', { class: 'lrc-recall__title', id: sid, text: t('Commit to an answer before seeing the options') }));
+		section.appendChild(el('p', { class: 'lrc-hint', text: t('Say or type your answer first. The options stay hidden until you are ready.') }));
+		var inputId = sid + '-text';
+		section.appendChild(el('label', { class: 'lrc-label', 'for': inputId, text: t('Optional: type your recall attempt') }));
+		var input = el('input', {
+			class: 'lrc-input', id: inputId, type: 'text', autocomplete: 'off',
+			placeholder: t('Your recall attempt (optional)')
+		});
+		section.appendChild(input);
+		var actions = el('div', { class: 'lrc-recall__actions' });
+		var commit = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('I have an answer') });
+		commit.addEventListener('click', function () {
+			var typed = text(input.value).trim();
+			// Raw typed recall is never sent or persisted for non-freetext
+			// questions (FM-05): only the mode/commit flags travel.
+			state.recall = {
+				mode: typed !== '' ? 'typed_recall' : 'mental_commit',
+				committed: true,
+				options_revealed: true
+			};
+			state.recallRevealed = true;
+			render();
+		});
+		var reveal = el('button', { class: 'lrc-btn lrc-btn--ghost', type: 'button', text: t('Show options without committing') });
+		reveal.addEventListener('click', function () {
+			state.recall = { mode: 'reveal_without_commit', committed: false, options_revealed: true };
+			state.recallRevealed = true;
+			render();
+		});
+		actions.appendChild(commit);
+		actions.appendChild(reveal);
+		section.appendChild(actions);
+		return section;
+	}
+
 	function render() {
 		var qHost = document.getElementById('lrc-session-question');
 		var nav = document.getElementById('lrc-session-nav');
@@ -215,13 +288,30 @@
 		status.textContent = t('Question') + ' ' + (state.idx + 1) + ' / ' + state.questions.length;
 		var heading = el('h2', { class: 'lrc-question__stem', text: q.stem, tabindex: '-1' });
 		qHost.appendChild(heading);
-		var form = el('form', { class: 'lrc-question__form', id: 'lrc-session-form' });
-		form.addEventListener('submit', function (ev) { ev.preventDefault(); submitAnswer(); });
-		if (q.type === 'single' || q.type === 'multi' || q.type === 'truefalse') form.appendChild(buildChoices(q));
-		else if (q.type === 'numeric' || q.type === 'freetext') form.appendChild(buildTextAnswer(q));
-		else if (q.type === 'ordering') form.appendChild(buildOrdering(q));
-		else form.appendChild(el('p', { class: 'lrc-callout lrc-callout--warning', text: t('This question type is not supported here.') }));
-		qHost.appendChild(form);
+		var recallGate = q.recall_first === true && !state.recallRevealed && !state.answered;
+		if (recallGate) {
+			qHost.appendChild(recallPanel(q));
+		} else {
+			var form = el('form', { class: 'lrc-question__form', id: 'lrc-session-form' });
+			form.addEventListener('submit', function (ev) { ev.preventDefault(); submitAnswer(); });
+			var confidence = confidenceView();
+			if (confidence) form.appendChild(confidence);
+			if (q.type === 'single' || q.type === 'multi' || q.type === 'truefalse') form.appendChild(buildChoices(q));
+			else if (q.type === 'numeric' || q.type === 'freetext') form.appendChild(buildTextAnswer(q));
+			else if (q.type === 'ordering') form.appendChild(buildOrdering(q));
+			else form.appendChild(el('p', { class: 'lrc-callout lrc-callout--warning', text: t('This question type is not supported here.') }));
+			qHost.appendChild(form);
+			if (q.recall_first === true && state.recallRevealed && !state.answered) {
+				qHost.appendChild(el('p', {
+					class: 'lrc-sr-only', role: 'status', 'aria-live': 'polite',
+					text: t('Options revealed')
+				}));
+				setTimeout(function () {
+					var first = form.querySelector('input, textarea, .lrc-ordering__item button');
+					if (first) first.focus();
+				}, 0);
+			}
+		}
 		var fb = feedbackView();
 		if (fb) qHost.appendChild(fb);
 
@@ -234,7 +324,7 @@
 		flagBtn.addEventListener('click', function () { reportQuestion(q, flagBtn); });
 		nav.appendChild(flagBtn);
 
-		if (!state.answered) {
+		if (!state.answered && !recallGate) {
 			if (q.type !== 'single' && q.type !== 'truefalse') {
 				var check = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'submit', form: 'lrc-session-form', text: t('Check answer'), disabled: state.answering });
 				nav.appendChild(check);
@@ -247,7 +337,9 @@
 			next.addEventListener('click', function () {
 				if (last) finish();
 				else {
-					state.idx++; state.answered = false; state.feedback = null; state.questionStartedAt = Date.now(); render();
+					state.idx++; state.answered = false; state.feedback = null; state.questionStartedAt = Date.now();
+					state.confidence = null; state.recall = null; state.recallRevealed = false;
+					render();
 				}
 			});
 			nav.appendChild(next);
@@ -292,14 +384,17 @@
 		state.answering = true;
 		clearValidation();
 		setControlsDisabled(true);
+		var payload = {
+			question_id: q.question_id,
+			answer: collected.answer,
+			client_uuid: q._uuid,
+			elapsed_ms: Math.max(0, Date.now() - state.questionStartedAt)
+		};
+		if (state.confidence !== null) payload.confidence = state.confidence;
+		if (state.recall) payload.recall = state.recall;
 		LRC.api('/attempts/' + attemptId + '/responses', {
 			method: 'POST',
-			json: {
-				question_id: q.question_id,
-				answer: collected.answer,
-				client_uuid: q._uuid,
-				elapsed_ms: Math.max(0, Date.now() - state.questionStartedAt)
-			}
+			json: payload
 		}).then(function (r) {
 			state.answering = false;
 			state.answered = true;
@@ -461,6 +556,8 @@
 		LRC.api('/attempts/' + attemptId).then(function (r) {
 			var a = r.attempt || {};
 			state.questions = a.questions || [];
+			state.confidenceEnabled = a.confidence_enabled === true;
+			state.recallFirst = a.recall_first === true;
 			if (a.deadline_at && !a.submitted) startTimer(a.deadline_at);
 			if (a.submitted) {
 				state.done = true;

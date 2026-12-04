@@ -261,17 +261,28 @@ class LearningService
 		return ['completed' => true, 'correct' => $correct, 'total' => $total, 'results' => $results];
 	}
 
-	public function studyPlanOut(?Studyplan $plan): ?array
+	public function studyPlanOut(?Studyplan $plan, ?string $uid = null): ?array
 	{
 		if ($plan === null || $plan->getActive() !== 1) {
 			return null;
 		}
 		$target = \DateTimeImmutable::createFromFormat('!Y-m-d', $plan->getTargetDate());
 		$daysLeft = $target === false ? null : max(0, (int)(new \DateTimeImmutable('today'))->diff($target)->format('%r%a'));
+		$remainingDue = null;
+		$onTrack = null;
+		if ($uid !== null && $plan->getCourseId() !== null) {
+			// Honest v1 signal: today's outstanding due cards vs the plan's
+			// remaining capacity. It is a heuristic, never a certification.
+			$remainingDue = count($this->cards->dueQueue($uid, (int)$plan->getCourseId(), 500));
+			$capacity = $plan->getDailyTarget() * max(1, $daysLeft ?? 1);
+			$onTrack = $remainingDue <= $capacity;
+		}
 		return [
 			'target_date' => $plan->getTargetDate(),
 			'daily_target' => $plan->getDailyTarget(),
 			'days_left' => $daysLeft,
+			'remaining_due' => $remainingDue,
+			'on_track' => $onTrack,
 		];
 	}
 

@@ -32,7 +32,7 @@ class LearningApiController extends ApiController
 		return $this->json([
 			'weak_spots' => $this->learning->weakSpots($uid, $courseId, 5),
 			'calibration' => $this->learning->calibration($uid, $courseId),
-			'study_plan' => $this->learning->studyPlanOut($this->learning->planFor($uid, $courseId)),
+			'study_plan' => $this->learning->studyPlanOut($this->learning->planFor($uid, $courseId), $uid),
 		]);
 	}
 
@@ -51,7 +51,7 @@ class LearningApiController extends ApiController
 	#[NoAdminRequired]
 	public function getStudyPlan(int $courseId): JSONResponse
 	{
-		return $this->json(['study_plan' => $this->learning->studyPlanOut($this->learning->planFor($this->uid(), $courseId))]);
+		return $this->json(['study_plan' => $this->learning->studyPlanOut($this->learning->planFor($this->uid(), $courseId), $this->uid())]);
 	}
 
 	#[NoAdminRequired]
@@ -63,7 +63,7 @@ class LearningApiController extends ApiController
 			(string)$this->request->getParam('target_date', ''),
 			(int)$this->request->getParam('daily_target', 0)
 		);
-		return $this->json(['study_plan' => $this->learning->studyPlanOut($plan)]);
+		return $this->json(['study_plan' => $this->learning->studyPlanOut($plan, $this->uid())]);
 	}
 
 	#[NoAdminRequired]

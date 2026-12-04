@@ -12,8 +12,10 @@ use OCA\LearnCheck\Service\GamificationService;
 use OCA\LearnCheck\Service\ModuleService;
 use OCA\LearnCheck\Service\CourseService;
 use OCA\LearnCheck\Service\ObligationService;
+use OCA\LearnCheck\Service\PreferenceService;
 use OCA\LearnCheck\Service\QuestionService;
 use OCA\LearnCheck\Service\ScoringService;
+use OCA\LearnCheck\Support\RecallMetadata;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\IRequest;
@@ -37,6 +39,7 @@ class LearnApiController extends ApiController
 		private readonly ObligationService $obligations,
 		private readonly QuestionService $questions,
 		private readonly ScoringService $scoring,
+		private readonly PreferenceService $preferences,
 	) {
 		parent::__construct($request, $userSession, $access);
 	}
@@ -67,13 +70,18 @@ class LearnApiController extends ApiController
 			throw new \OCA\LearnCheck\Exception\ValidationException(['elapsed_ms' => '0..3600000']);
 		}
 		$questionId = $this->intParam('question_id') ?? 0;
+		$recall = $this->request->getParam('recall');
+		if ($recall !== null && !is_array($recall)) {
+			throw new \OCA\LearnCheck\Exception\ValidationException(['recall' => 'recall must be an object']);
+		}
 		$r = $this->attempts->respond(
 			$this->uid(), $attemptId,
 			$questionId,
 			$this->request->getParam('answer'),
 			($uuid = (string)$this->request->getParam('client_uuid', '')) !== '' ? $uuid : null,
 			$confidence,
-			$elapsedMs
+			$elapsedMs,
+			is_array($recall) ? $recall : null
 		);
 		$attempt = $this->attempts->requireVisibleAttempt($this->uid(), $attemptId);
 		$question = $this->questions->requireQuestion($this->uid(), $questionId);
@@ -126,6 +134,7 @@ class LearnApiController extends ApiController
 				'payload' => $this->scoring->learnerPayload($q->getType(), json_decode($q->getPayload(), true) ?: [], 'card:' . $this->uid() . ':' . $q->getId()),
 				'box' => $cs->getBox(),
 				'due_at' => $cs->getDueAt()->format('c'),
+				'recall_first' => $this->attempts->recallFirstForQuestion($q),
 			];
 		}
 		return $this->json(['queue' => $queue, 'count' => count($queue)]);
@@ -227,6 +236,9 @@ class LearnApiController extends ApiController
 			'passed' => $a->getPassed() === null ? null : $a->getPassed() === 1,
 			'submitted' => $a->getSubmittedAt() !== null,
 			'deadline_at' => $a->getExpiresAt()?->format('c'),
+			'recall_first' => $a->getQuizKind() === 'practice' && $this->attempts->recallFirstFor($a),
+			'confidence_enabled' => $a->getQuizKind() === 'practice'
+				&& $this->preferences->get($this->uid(), 'confidence_capture') === '1',
 		];
 		if ($withQuestions) {
 			$out['questions'] = $a->getSubmittedAt() === null

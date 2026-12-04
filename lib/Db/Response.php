@@ -27,6 +27,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setClientUuid(?string $v)
  * @method ?int getConfidence()
  * @method void setConfidence(?int $v)
+ * @method ?string getRecall()
+ * @method void setRecall(?string $v)
  * @method ?int getElapsedMs()
  * @method void setElapsedMs(?int $v)
  * @method ?\DateTime getCreatedAt()
@@ -44,6 +46,7 @@ class Response extends Entity
 	protected ?\DateTime $respondedAt = null;
 	protected ?string $clientUuid = null;
 	protected ?int $confidence = null;
+	protected ?string $recall = null;
 	protected ?int $elapsedMs = null;
 	protected ?\DateTime $createdAt = null;
 
@@ -59,6 +62,7 @@ class Response extends Entity
 		$this->addType('respondedAt', 'datetime');
 		$this->addType('clientUuid', 'string');
 		$this->addType('confidence', 'integer');
+		$this->addType('recall', 'string');
 		$this->addType('elapsedMs', 'integer');
 		$this->addType('createdAt', 'datetime');
 	}

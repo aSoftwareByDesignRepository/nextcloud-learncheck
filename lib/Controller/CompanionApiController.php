@@ -17,10 +17,12 @@ use OCA\LearnCheck\Service\GamificationService;
 use OCA\LearnCheck\Service\LicenseService;
 use OCA\LearnCheck\Service\ModuleService;
 use OCA\LearnCheck\Service\ObligationService;
+use OCA\LearnCheck\Service\PreferenceService;
 use OCA\LearnCheck\Service\QuestionService;
 use OCA\LearnCheck\Service\SettingsService;
 use OCA\LearnCheck\Exception\CompanionUnauthorizedException;
 use OCA\LearnCheck\Exception\LicenseException;
+use OCA\LearnCheck\Support\RecallMetadata;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -52,6 +54,7 @@ class CompanionApiController extends Controller
 		private readonly SettingsService $settings,
 		private readonly SynceventMapper $syncevents,
 		private readonly ResponseMapper $responses,
+		private readonly PreferenceService $preferences,
 		private readonly IDBConnection $db,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -74,7 +77,7 @@ class CompanionApiController extends Controller
 			'capabilities' => [
 				'exams_offline' => false,
 				'leaderboards_offline' => false,
-				'confidence' => true,
+				'confidence' => $this->preferences->get($uid, 'confidence_capture') === '1',
 				'fsrs' => true,
 				'daily_challenge' => true,
 				'study_plans' => true,
@@ -126,6 +129,7 @@ class CompanionApiController extends Controller
 					'stem' => $q->getStem(),
 					'payload' => $payload,
 					'explanation' => $q->getExplanation(),
+					'recall_first' => (int)$pool->getRecallFirst() === 1 && RecallMetadata::supports((string)$q->getType()),
 				];
 			}
 		}
@@ -178,7 +182,7 @@ class CompanionApiController extends Controller
 			'capabilities' => [
 				'exams_offline' => false,
 				'leaderboards_offline' => false,
-				'confidence' => true,
+				'confidence' => $this->preferences->get($uid, 'confidence_capture') === '1',
 				'fsrs' => true,
 				'daily_challenge' => true,
 				'study_plans' => true,
@@ -249,11 +253,19 @@ class CompanionApiController extends Controller
 			// deduped, or permanently dead (course gone). The client drops
 			// consumed uuids from its outbox; nothing retries silently.
 			$consumed[] = $uuid;
+			$question = null;
 			try {
-				$this->questions->requireQuestion($uid, $qid);
+				$question = $this->questions->requireQuestion($uid, $qid);
 			} catch (\Throwable) {
 				$skipped++;
 				continue; // course no longer visible — event dies here, once
+			}
+			$recallRaw = array_key_exists('recall', $ev) ? $ev['recall'] : null;
+			try {
+				$recall = RecallMetadata::normalize($recallRaw, (string)$question->getType(), false);
+			} catch (\OCA\LearnCheck\Exception\ValidationException) {
+				$skipped++;
+				continue;
 			}
 			// Idempotency: lrc_syncevent is the dedicated append-only claim and
 			// synchronized response fact. Claim + all side effects share one DB
@@ -262,6 +274,7 @@ class CompanionApiController extends Controller
 			$eventPayload = array_filter([
 				'answer' => $answer,
 				'confidence' => $confidence,
+				'recall' => $recall,
 				'occurred_at' => $occurredAt?->format('c'),
 			], fn ($v) => $v !== null);
 			$eventJson = json_encode($eventPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -276,6 +289,7 @@ class CompanionApiController extends Controller
 				$claim->setQuestionId($qid);
 				$claim->setCorrect($correct ? 1 : 0);
 				$claim->setConfidence($confidence);
+				$claim->setRecall($recall === null ? null : json_encode($recall, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 				$claim->setPayload($eventJson);
 				$claim->setOccurredAt($occurredAt !== null ? new \DateTime($occurredAt->format('c')) : new \DateTime());
 				$claim->setClientUuid($uuid);
@@ -296,6 +310,7 @@ class CompanionApiController extends Controller
 				$response->setRespondedAt($occurredAt !== null ? new \DateTime($occurredAt->format('c')) : new \DateTime());
 				$response->setClientUuid($uuid);
 				$response->setConfidence($confidence);
+				$response->setRecall($recall === null ? null : json_encode($recall, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 				$this->responses->insert($response);
 
 				// The ledger remains a gamification effect, not the sync claim. Its

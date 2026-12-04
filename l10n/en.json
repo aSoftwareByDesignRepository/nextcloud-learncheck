@@ -886,6 +886,18 @@
 		"target required (max 191 chars)": "target required (max 191 chars)",
 		"unknown user": "unknown user",
 		"unknown group": "unknown group",
-		"pool must belong to this course": "pool must belong to this course"
+		"pool must belong to this course": "pool must belong to this course",
+		"How confident are you?": "How confident are you?",
+		"Optional — skip if you prefer.": "Optional — skip if you prefer.",
+		"Guessing": "Guessing",
+		"Unsure": "Unsure",
+		"Sure": "Sure",
+		"Commit to an answer before seeing the options": "Commit to an answer before seeing the options",
+		"Say or type your answer first. The options stay hidden until you are ready.": "Say or type your answer first. The options stay hidden until you are ready.",
+		"Optional: type your recall attempt": "Optional: type your recall attempt",
+		"Your recall attempt (optional)": "Your recall attempt (optional)",
+		"I have an answer": "I have an answer",
+		"Show options without committing": "Show options without committing",
+		"Options revealed": "Options revealed"
 	}
 }

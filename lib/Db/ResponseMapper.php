@@ -114,7 +114,7 @@ class ResponseMapper extends LrcMapper
 		$qb = $this->db->getQueryBuilder();
 		foreach ([
 			'id', 'attempt_id', 'question_id', 'user_id', 'payload', 'auto_scored',
-			'responded_at', 'client_uuid', 'confidence', 'elapsed_ms', 'created_at',
+			'responded_at', 'client_uuid', 'confidence', 'recall', 'elapsed_ms', 'created_at',
 		] as $column) {
 			$qb->selectAlias('r.' . $column, $column);
 		}

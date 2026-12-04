@@ -22,6 +22,7 @@ use OCA\LearnCheck\Db\ReviewMapper;
 use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
+use OCA\LearnCheck\Support\RecallMetadata;
 use OCP\IDBConnection;
 
 /**
@@ -164,11 +165,14 @@ class AttemptService
 	}
 
 	/** Record an answer; idempotent per (attempt, question). */
-	public function respond(string $uid, int $attemptId, int $questionId, mixed $answer, ?string $clientUuid = null, ?int $confidence = null, ?int $elapsedMs = null): Response
+	public function respond(string $uid, int $attemptId, int $questionId, mixed $answer, ?string $clientUuid = null, ?int $confidence = null, ?int $elapsedMs = null, ?array $recall = null): Response
 	{
 		$attempt = $this->requireOwn($uid, $attemptId);
 		if ($attempt->getSubmittedAt() !== null) {
 			throw new DomainException('attempt_closed', 'Attempt already submitted', 409);
+		}
+		if ($confidence !== null && ($confidence < 0 || $confidence > 2)) {
+			throw new ValidationException(['confidence' => '0..2 (low, medium, high)']);
 		}
 		// Edge 12: in-flight answers land inside the submit grace window
 		// (default +120s past expires_at) — server downtime must not eat
@@ -184,6 +188,7 @@ class AttemptService
 		}
 		$snapshot = json_decode($snap->getSnapshotJson(), true) ?: [];
 		$result = $this->scoring->score((string)$snapshot['type'], (array)$snapshot['payload'], $answer);
+		$recallMeta = RecallMetadata::normalize($recall, (string)($snapshot['type'] ?? ''), $attempt->getQuizKind() === 'exam');
 
 		$response = new Response();
 		$response->setAttemptId($attemptId);
@@ -195,6 +200,7 @@ class AttemptService
 		$response->setAutoScored($result['auto_scored'] ? 1 : 0);
 		$response->setClientUuid($clientUuid);
 		$response->setConfidence($confidence);
+		$response->setRecall($recallMeta === null ? null : json_encode($recallMeta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 		$response->setElapsedMs($elapsedMs !== null ? max(0, min(3600000, $elapsedMs)) : null);
 		$response->setRespondedAt(new \DateTime());
 		$response->setCreatedAt(new \DateTime());
@@ -378,6 +384,7 @@ class AttemptService
 	public function snapshots(Attempt $attempt): array
 	{
 		$out = [];
+		$recallFirst = $this->recallFirstFor($attempt);
 		foreach ($this->snaps->findByAttempt((int)$attempt->getId()) as $snap) {
 			$data = json_decode($snap->getSnapshotJson(), true) ?: [];
 			$type = (string)($data['type'] ?? '');
@@ -392,9 +399,31 @@ class AttemptService
 				'type' => $data['type'] ?? null,
 				'stem' => $data['stem'] ?? null,
 				'payload' => $payload,
+				// Recall-first is a practice-only affordance. Unsupported types
+				// fall back to normal rendering instead of hiding their content.
+				'recall_first' => $recallFirst && RecallMetadata::supports($type),
 			];
 		}
 		return $out;
+	}
+
+	/** True only for a practice attempt whose pool opted into recall-first. */
+	public function recallFirstFor(Attempt $attempt): bool
+	{
+		if ($attempt->getQuizKind() !== 'practice' || $attempt->getPoolId() === null) {
+			return false;
+		}
+		$pool = $this->pools->findById((int)$attempt->getPoolId());
+		return $pool !== null && (int)$pool->getRecallFirst() === 1;
+	}
+
+	/** Recall-first eligibility for a question reached outside an attempt (cards). */
+	public function recallFirstForQuestion(object $question): bool
+	{
+		$pool = $this->pools->findById((int)$question->getPoolId());
+		return $pool !== null
+			&& (int)$pool->getRecallFirst() === 1
+			&& RecallMetadata::supports((string)$question->getType());
 	}
 
 	/**
@@ -433,6 +462,7 @@ class AttemptService
 						'correct' => $response->getCorrect(),
 						'needs_review' => $response->getNeedsReview() === 1,
 						'confidence' => $response->getConfidence(),
+						'recall' => $response->getRecall() !== null ? json_decode((string)$response->getRecall(), true) : null,
 						'elapsed_ms' => $response->getElapsedMs(),
 					];
 				}
