@@ -62,6 +62,15 @@ class SynceventMapper extends LrcMapper
 		}
 	}
 
+	public function countByPool(int $poolId): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('e.id'))->from($this->getTableName(), 'e')
+			->innerJoin('e', 'lrc_question', 'q', 'e.question_id = q.id')
+			->where($qb->expr()->eq('q.pool_id', $qb->createNamedParameter($poolId, IQueryBuilder::PARAM_INT)));
+		return (int)$qb->executeQuery()->fetchOne();
+	}
+
 	/** @return list<Syncevent> newest first */
 	public function findForUser(string $uid, int $limit = 1000): array
 	{

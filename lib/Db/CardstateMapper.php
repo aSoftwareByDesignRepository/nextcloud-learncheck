@@ -45,6 +45,15 @@ class CardstateMapper extends LrcMapper
 		}
 	}
 
+	public function countByPool(int $poolId): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('c.id'))->from($this->getTableName(), 'c')
+			->innerJoin('c', 'lrc_question', 'q', 'c.question_id = q.id')
+			->where($qb->expr()->eq('q.pool_id', $qb->createNamedParameter($poolId, IQueryBuilder::PARAM_INT)));
+		return (int)$qb->executeQuery()->fetchOne();
+	}
+
 	/** Due cards for a user, optionally scoped to one course, oldest first. */
 	public function findDue(string $uid, string $dayStartIso, ?int $courseId = null, int $limit = 100): array
 	{

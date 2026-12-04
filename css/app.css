@@ -1078,6 +1078,13 @@ a.lrc-course-card:hover, a.lrc-course-card:focus-visible {
 	margin-bottom: var(--lrc-space-3, 12px);
 }
 
+.lrc-pool__actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--lrc-space-2, 8px);
+}
+
 .lrc-question-row__stem {
 	flex: 1 1 auto;
 	min-width: 0;

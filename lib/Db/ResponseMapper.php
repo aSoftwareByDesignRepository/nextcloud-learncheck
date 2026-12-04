@@ -67,6 +67,15 @@ class ResponseMapper extends LrcMapper
 		}
 	}
 
+	public function countByPool(int $poolId): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('r.id'))->from($this->getTableName(), 'r')
+			->innerJoin('r', 'lrc_question', 'q', 'r.question_id = q.id')
+			->where($qb->expr()->eq('q.pool_id', $qb->createNamedParameter($poolId, IQueryBuilder::PARAM_INT)));
+		return (int)$qb->executeQuery()->fetchOne();
+	}
+
 	/** Count effective correctness: review verdict wins over immutable auto-score. */
 	public function countCorrectByAttempt(int $attemptId): int
 	{

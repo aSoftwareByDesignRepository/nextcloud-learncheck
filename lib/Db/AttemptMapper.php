@@ -119,6 +119,14 @@ class AttemptMapper extends LrcMapper
 		return $this->findEntities($qb);
 	}
 
+	public function countByPool(int $poolId): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('id'))->from($this->getTableName())
+			->where($qb->expr()->eq('pool_id', $qb->createNamedParameter($poolId, IQueryBuilder::PARAM_INT)));
+		return (int)$qb->executeQuery()->fetchOne();
+	}
+
 	public function countForCourse(int $courseId): int
 	{
 		$qb = $this->db->getQueryBuilder();

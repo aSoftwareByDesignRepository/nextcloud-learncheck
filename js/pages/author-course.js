@@ -258,7 +258,7 @@
 			return;
 		}
 		modules.forEach(function (m, idx) {
-			var edit = el('button', { class: 'lrc-btn lrc-btn--secondary lrc-btn--small', type: 'button', text: t('Edit') });
+			var edit = el('button', { class: 'lrc-btn lrc-btn--secondary lrc-btn--small', type: 'button', 'data-action': 'edit-module', text: t('Edit') });
 			edit.addEventListener('click', function () { moduleDialog(m); });
 
 			var up = el('button', {
@@ -274,7 +274,7 @@
 			});
 			down.addEventListener('click', function () { moveModule(modules, idx, 1); });
 
-			var del = el('button', { class: 'lrc-btn lrc-btn--danger lrc-btn--small', type: 'button', text: t('Delete') });
+			var del = el('button', { class: 'lrc-btn lrc-btn--danger lrc-btn--small', type: 'button', 'data-action': 'delete-module', text: t('Delete') });
 			del.addEventListener('click', function () {
 				LRC.confirmDialog(t('Delete this module?'), t('Learner progress on this module is lost.'))
 					.then(function (ok) {
@@ -316,19 +316,111 @@
 		return row;
 	}
 
+	function poolDialog(p) {
+		var title = el('input', { class: 'lrc-input', type: 'text', name: 'title', required: 'required', maxlength: '200' });
+		title.value = p.title || '';
+		var description = el('textarea', { class: 'lrc-input', rows: '3', name: 'description', maxlength: '4000' });
+		description.value = p.description || '';
+		var feedback = el('select', { class: 'lrc-select', name: 'feedback' }, [
+			el('option', { value: 'immediate', text: t('Immediate') }),
+			el('option', { value: 'deferred', text: t('Deferred') })
+		]);
+		feedback.value = p.feedback === 'deferred' ? 'deferred' : 'immediate';
+		var recall = el('input', { type: 'checkbox', name: 'recall_first', class: 'lrc-switch-field__input' });
+		recall.checked = !!p.recall_first;
+		var recallId = 'lrc-pool-recall-' + p.id;
+		recall.id = recallId;
+		var cap = el('input', { class: 'lrc-input', type: 'number', name: 'session_cap', min: '1', step: '1' });
+		cap.value = p.session_cap ? String(p.session_cap) : '';
+
+		var body = el('div', { class: 'lrc-form' });
+		body.appendChild(labeledField(t('Title'), title));
+		body.appendChild(labeledField(t('Description'), description));
+		body.appendChild(labeledField(t('Feedback'), feedback));
+		body.appendChild(el('div', { class: 'lrc-field' }, [
+			el('div', { class: 'lrc-switch-field' }, [
+				recall,
+				el('label', { 'for': recallId, class: 'lrc-switch-field__label' }, [
+					el('span', { class: 'lrc-switch-field__track', 'aria-hidden': 'true' }),
+					el('span', { class: 'lrc-switch-field__text', text: t('Recall first') })
+				])
+			])
+		]));
+		body.appendChild(labeledField(t('Session cap'), cap));
+
+		LRC.openDialog({
+			title: t('Edit pool'),
+			body: body,
+			submitLabel: t('Save'),
+			onSubmit: function () {
+				var titleVal = title.value.trim();
+				if (titleVal === '') {
+					LRC.markFieldError(title, t('Title required'));
+					return false;
+				}
+				var capVal = cap.value.trim();
+				var capNum = null;
+				if (capVal !== '') {
+					capNum = parseInt(capVal, 10);
+					if (isNaN(capNum) || capNum < 1) {
+						LRC.markFieldError(cap, t('Must be at least 1'));
+						return false;
+					}
+				}
+				return LRC.api('/pools/' + p.id, {
+					method: 'PUT',
+					json: {
+						title: titleVal,
+						description: description.value,
+						feedback: feedback.value,
+						recall_first: recall.checked ? 1 : 0,
+						session_cap: capNum
+					}
+				}).then(function () {
+					LRC.toast(t('Pool saved.'), 'success');
+					load();
+				});
+			}
+		});
+	}
+
+	function deletePool(p) {
+		LRC.confirmDialog(
+			t('Delete this pool?'),
+			t('Unused pools and their questions are removed. Pools bound to modules, shares, flags, or learner history cannot be deleted.')
+		).then(function (ok) {
+			if (!ok) return;
+			LRC.api('/pools/' + p.id, { method: 'DELETE' })
+				.then(function () {
+					LRC.toast(t('Pool deleted.'), 'success');
+					load();
+				})
+				.catch(function (e) {
+					if (e && e.code === 'pool_in_use') {
+						e.message = t('This pool is in use and cannot be deleted.') + ' ' + t('Remove it from modules and retire shares first. Existing learner history cannot be deleted.');
+					}
+					LRC.handleError(e);
+				});
+		});
+	}
+
 	function renderPools(pools) {
 		var host = document.getElementById('lrc-ac-pools');
 		host.textContent = '';
 		pools.forEach(function (p) {
 			var addQ = el('button', {
-				class: 'lrc-btn lrc-btn--primary lrc-btn--small', type: 'button',
+				class: 'lrc-btn lrc-btn--primary lrc-btn--small', type: 'button', 'data-action': 'add-question',
 				text: t('Add question')
 			});
 			addQ.addEventListener('click', function () { questionDialog(p.id, null); });
-			var card = el('div', { class: 'lrc-card' }, [
+			var edit = el('button', { class: 'lrc-btn lrc-btn--secondary lrc-btn--small', type: 'button', 'data-action': 'edit-pool', text: t('Edit') });
+			edit.addEventListener('click', function () { poolDialog(p); });
+			var del = el('button', { class: 'lrc-btn lrc-btn--danger lrc-btn--small', type: 'button', 'data-action': 'delete-pool', text: t('Delete') });
+			del.addEventListener('click', function () { deletePool(p); });
+			var card = el('div', { class: 'lrc-card', 'data-pool-id': String(p.id) }, [
 				el('div', { class: 'lrc-pool__head' }, [
 					el('strong', { text: p.title }),
-					addQ
+					el('span', { class: 'lrc-pool__actions' }, [addQ, edit, del])
 				])
 			]);
 			var qHost = el('div', { class: 'lrc-pool__questions' });

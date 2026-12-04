@@ -216,7 +216,7 @@ class PageController extends Controller
 	 */
 	private function page(string $pageId, string $title, string $template, string $icon, string $help = '', array $boot = [], array $templateParams = []): TemplateResponse
 	{
-		AssetRegistrar::register($pageId === 'denied' ? '' : $pageId);
+		AssetRegistrar::register($pageId === 'denied' ? '' : $template);
 		$uid = $this->userSession->getUser()?->getUID() ?? '';
 		$role = $uid !== '' ? $this->access->roleOf($uid) : 'none';
 

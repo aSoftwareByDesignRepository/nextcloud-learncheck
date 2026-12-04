@@ -60,6 +60,14 @@ class PubshareMapper extends LrcMapper
 		);
 	}
 
+	public function countByPool(int $poolId): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('id'))->from($this->getTableName())
+			->where($qb->expr()->eq('pool_id', $qb->createNamedParameter($poolId, IQueryBuilder::PARAM_INT)));
+		return (int)$qb->executeQuery()->fetchOne();
+	}
+
 	public function findByPool(int $poolId): array
 	{
 		$qb = $this->db->getQueryBuilder();

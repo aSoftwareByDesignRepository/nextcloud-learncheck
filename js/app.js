@@ -72,7 +72,7 @@
 	function ApiError(payload, status) {
 		this.code = (payload && (payload.error_code || payload.error)) || 'SERVER_ERROR';
 		this.error = this.code;
-		this.message = (payload && payload.message) || t('Unexpected error');
+		this.message = (payload && (payload.message || (payload.error && payload.error.message))) || t('Unexpected error');
 		this.fields = (payload && payload.fields) || {};
 		this.status = status || 0;
 	}

@@ -45,6 +45,15 @@ class QflagMapper extends LrcMapper
 		}
 	}
 
+	public function countByPool(int $poolId): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('f.id'))->from($this->getTableName(), 'f')
+			->innerJoin('f', 'lrc_question', 'q', 'f.question_id = q.id')
+			->where($qb->expr()->eq('q.pool_id', $qb->createNamedParameter($poolId, IQueryBuilder::PARAM_INT)));
+		return (int)$qb->executeQuery()->fetchOne();
+	}
+
 	public function findOpenByCourse(int $courseId): array
 	{
 		$qb = $this->db->getQueryBuilder();

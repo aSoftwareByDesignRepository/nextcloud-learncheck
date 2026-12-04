@@ -53,6 +53,14 @@ class ModuleMapper extends LrcMapper
 		}
 	}
 
+	public function countByRefPool(int $poolId): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('id'))->from($this->getTableName())
+			->where($qb->expr()->eq('ref_pool_id', $qb->createNamedParameter($poolId, IQueryBuilder::PARAM_INT)));
+		return (int)$qb->executeQuery()->fetchOne();
+	}
+
 	/** Required modules earlier in the sequence — for the sequential gate. */
 	public function findRequiredBefore(int $courseId, int $position): array
 	{

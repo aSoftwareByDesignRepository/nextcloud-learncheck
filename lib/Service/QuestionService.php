@@ -40,18 +40,69 @@ class QuestionService
 		$pool->setTitle($title);
 		$pool->setDescription(isset($data['description']) ? (string)$data['description'] : null);
 		if (isset($data['recall_first'])) {
-			$pool->setRecallFirst((int)(bool)$data['recall_first']);
+			$pool->setRecallFirst((int)$this->boolInput($data['recall_first']));
 		}
-		if (isset($data['feedback']) && in_array($data['feedback'], ['immediate', 'deferred'], true)) {
-			$pool->setFeedback($data['feedback']);
+		if (isset($data['feedback'])) {
+			if (!in_array($data['feedback'], ['immediate', 'deferred'], true)) {
+				throw new ValidationException(['feedback' => 'immediate|deferred']);
+			}
+			$pool->setFeedback((string)$data['feedback']);
 		}
 		if (isset($data['session_cap'])) {
-			$pool->setSessionCap($data['session_cap'] === null ? null : max(1, (int)$data['session_cap']));
+			$pool->setSessionCap($this->sessionCapInput($data['session_cap']));
 		}
 		$pool->setSourceRef(isset($data['source_ref']) ? (string)$data['source_ref'] : null);
 		$pool->setCreatedAt(new \DateTime());
 		$pool->setUpdatedAt(new \DateTime());
 		return $this->pools->insert($pool);
+	}
+
+	public function updatePool(string $uid, int $poolId, array $data): Pool
+	{
+		$pool = $this->requirePool($uid, $poolId, true);
+		if (array_key_exists('title', $data)) {
+			$title = trim((string)$data['title']);
+			if ($title === '') {
+				throw new ValidationException(['title' => 'title required']);
+			}
+			$pool->setTitle($title);
+		}
+		if (array_key_exists('description', $data)) {
+			$pool->setDescription($data['description'] === null ? null : (string)$data['description']);
+		}
+		if (array_key_exists('recall_first', $data)) {
+			$pool->setRecallFirst((int)$this->boolInput($data['recall_first']));
+		}
+		if (array_key_exists('feedback', $data)) {
+			if (!in_array($data['feedback'], ['immediate', 'deferred'], true)) {
+				throw new ValidationException(['feedback' => 'immediate|deferred']);
+			}
+			$pool->setFeedback((string)$data['feedback']);
+		}
+		if (array_key_exists('session_cap', $data)) {
+			$pool->setSessionCap($this->sessionCapInput($data['session_cap']));
+		}
+		$pool->setUpdatedAt(new \DateTime());
+		return $this->pools->update($pool);
+	}
+
+	private function boolInput(mixed $value): bool
+	{
+		if (is_string($value)) {
+			return in_array(strtolower(trim($value)), ['1', 'true', 'yes', 'on'], true);
+		}
+		return (bool)$value;
+	}
+
+	private function sessionCapInput(mixed $value): ?int
+	{
+		if ($value === null || $value === '') {
+			return null;
+		}
+		if (!is_numeric($value) || (int)$value < 1) {
+			throw new ValidationException(['session_cap' => 'Must be at least 1']);
+		}
+		return (int)$value;
 	}
 
 	/** @return list<Pool> pools visible to the user via the course */

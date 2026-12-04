@@ -473,7 +473,7 @@
 		"Export pool health (CSV)": "Poolzustand exportieren (CSV)",
 		"Export registry (CSV)": "Exportregister (CSV)",
 		"FSRS-lite": "FSRS-lite",
-		"Feedback & organisation": "Feedback & Organisation",
+		"Feedback & organisation": "Rückmeldung & Organisation",
 		"Finish": "Abschließen",
 		"Finish and review": "Beenden und überprüfen",
 		"Flashcard actions": "Flashcard-Aktionen",
@@ -904,6 +904,19 @@
 		"Your recall attempt (optional)": "Dein Erinnerungsversuch (optional)",
 		"I have an answer": "Ich habe eine Antwort",
 		"Show options without committing": "Optionen ohne Festlegung zeigen",
-		"Options revealed": "Optionen eingeblendet"
+		"Options revealed": "Optionen eingeblendet",
+		"Description": "Beschreibung",
+		"Feedback": "Rückmeldung",
+		"Immediate": "Sofort",
+		"Deferred": "Verzögert",
+		"Recall first": "Zuerst selbst erinnern",
+		"Session cap": "Sitzungslimit",
+		"Edit pool": "Fragenpool bearbeiten",
+		"Pool saved.": "Fragenpool gespeichert.",
+		"Pool deleted.": "Fragenpool gelöscht.",
+		"Delete this pool?": "Diesen Fragenpool löschen?",
+		"Unused pools and their questions are removed. Pools bound to modules, shares, flags, or learner history cannot be deleted.": "Ungenutzte Fragenpools und ihre Fragen werden entfernt. Fragenpools, die an Module, Freigaben, Markierungen oder Lernverläufe gebunden sind, können nicht gelöscht werden.",
+		"This pool is in use and cannot be deleted.": "Dieser Fragenpool wird verwendet und kann nicht gelöscht werden.",
+		"Remove it from modules and retire shares first. Existing learner history cannot be deleted.": "Entfernen Sie ihn zuerst aus Modulen und deaktivieren Sie Freigaben. Vorhandene Lernverläufe können nicht gelöscht werden."
 	}
 }

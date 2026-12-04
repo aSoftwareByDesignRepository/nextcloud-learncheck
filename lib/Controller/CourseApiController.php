@@ -32,6 +32,7 @@ class CourseApiController extends ApiController
 		private readonly ModuleService $modules,
 		private readonly \OCA\LearnCheck\Service\MarkdownRenderer $markdown,
 		private readonly \OCA\LearnCheck\Service\SettingsService $settings,
+		private readonly \OCA\LearnCheck\Service\PoolMaintenanceService $poolMaintenance,
 		private readonly IDBConnection $db,
 	) {
 		parent::__construct($request, $userSession, $access);
@@ -122,7 +123,7 @@ class CourseApiController extends ApiController
 		$this->courses->requireVisible($this->uid(), $courseId);
 		$out = [];
 		foreach ($this->questions->poolsForCourse($this->uid(), $courseId) as $p) {
-			$out[] = ['id' => $p->getId(), 'title' => $p->getTitle(), 'feedback' => $p->getFeedback()];
+			$out[] = $this->poolOut($p);
 		}
 		return $this->json(['pools' => $out]);
 	}
@@ -131,7 +132,21 @@ class CourseApiController extends ApiController
 	public function createPool(int $courseId): JSONResponse
 	{
 		$p = $this->questions->createPool($this->uid(), $courseId, $this->request->getParams());
-		return $this->json(['pool' => ['id' => $p->getId(), 'title' => $p->getTitle(), 'feedback' => $p->getFeedback()]], 201);
+		return $this->json(['pool' => $this->poolOut($p)], 201);
+	}
+
+	#[NoAdminRequired]
+	public function updatePool(int $poolId): JSONResponse
+	{
+		$p = $this->questions->updatePool($this->uid(), $poolId, $this->request->getParams());
+		return $this->json(['pool' => $this->poolOut($p)]);
+	}
+
+	#[NoAdminRequired]
+	public function deletePool(int $poolId): JSONResponse
+	{
+		$this->poolMaintenance->deletePool($this->uid(), $poolId);
+		return $this->json(['ok' => true]);
 	}
 
 	#[NoAdminRequired]
@@ -306,6 +321,19 @@ class CourseApiController extends ApiController
 			'adaptive_practice' => $c->getAdaptivePractice() === 1,
 			'gamification_off' => $c->getGamificationOff() === 1,
 			'leaderboard_on' => $c->getLeaderboardOn() === 1,
+		];
+	}
+
+	private function poolOut($p): array
+	{
+		return [
+			'id' => $p->getId(),
+			'course_id' => $p->getCourseId(),
+			'title' => $p->getTitle(),
+			'description' => $p->getDescription(),
+			'recall_first' => $p->getRecallFirst() === 1,
+			'feedback' => $p->getFeedback(),
+			'session_cap' => $p->getSessionCap(),
 		];
 	}
 

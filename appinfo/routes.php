@@ -44,6 +44,8 @@ return [
 		// ── Pools + questions ─────────────────────────────────────────
 		['name' => 'courseApi#listPools', 'url' => '/api/v1/courses/{courseId}/pools', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'courseApi#createPool', 'url' => '/api/v1/courses/{courseId}/pools', 'verb' => 'POST', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'courseApi#updatePool', 'url' => '/api/v1/pools/{poolId}', 'verb' => 'PUT', 'requirements' => ['poolId' => '\d+']],
+		['name' => 'courseApi#deletePool', 'url' => '/api/v1/pools/{poolId}', 'verb' => 'DELETE', 'requirements' => ['poolId' => '\d+']],
 		['name' => 'courseApi#listQuestions', 'url' => '/api/v1/pools/{poolId}/questions', 'verb' => 'GET', 'requirements' => ['poolId' => '\d+']],
 		['name' => 'courseApi#createQuestion', 'url' => '/api/v1/pools/{poolId}/questions', 'verb' => 'POST', 'requirements' => ['poolId' => '\d+']],
 		['name' => 'courseApi#importQuestions', 'url' => '/api/v1/pools/{poolId}/questions/import', 'verb' => 'POST', 'requirements' => ['poolId' => '\d+']],

@@ -905,6 +905,19 @@ OC.L10N.register(
 	"Your recall attempt (optional)" : "Your recall attempt (optional)",
 	"I have an answer" : "I have an answer",
 	"Show options without committing" : "Show options without committing",
-	"Options revealed" : "Options revealed"
+	"Options revealed" : "Options revealed",
+	"Description" : "Description",
+	"Feedback" : "Feedback",
+	"Immediate" : "Immediate",
+	"Deferred" : "Deferred",
+	"Recall first" : "Recall first",
+	"Session cap" : "Session cap",
+	"Edit pool" : "Edit pool",
+	"Pool saved." : "Pool saved.",
+	"Pool deleted." : "Pool deleted.",
+	"Delete this pool?" : "Delete this pool?",
+	"Unused pools and their questions are removed. Pools bound to modules, shares, flags, or learner history cannot be deleted." : "Unused pools and their questions are removed. Pools bound to modules, shares, flags, or learner history cannot be deleted.",
+	"This pool is in use and cannot be deleted." : "This pool is in use and cannot be deleted.",
+	"Remove it from modules and retire shares first. Existing learner history cannot be deleted." : "Remove it from modules and retire shares first. Existing learner history cannot be deleted."
 	}
 );
