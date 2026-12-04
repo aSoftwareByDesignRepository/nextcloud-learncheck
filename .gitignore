@@ -8,3 +8,7 @@ dist/
 build/
 *.log
 .DS_Store
+
+# e2e local credentials (never commit)
+tests/e2e/.env
+.auth/

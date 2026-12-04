@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('@playwright/test');
+
+function loadDotEnv(filePath) {
+	if (!fs.existsSync(filePath)) {
+		return;
+	}
+	for (const line of fs.readFileSync(filePath, 'utf8').split('\n')) {
+		const trimmed = line.trim();
+		if (trimmed === '' || trimmed.startsWith('#')) {
+			continue;
+		}
+		const eq = trimmed.indexOf('=');
+		if (eq === -1) {
+			continue;
+		}
+		const key = trimmed.slice(0, eq).trim();
+		let value = trimmed.slice(eq + 1).trim();
+		if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+			value = value.slice(1, -1);
+		}
+		if (process.env[key] === undefined) {
+			process.env[key] = value;
+		}
+	}
+}
+
+loadDotEnv(path.join(__dirname, '.env'));
+
+module.exports = async function globalSetup() {
+	const { acquireSharedInstanceLock } = await import('./shared-instance-lock.mjs')
+	await acquireSharedInstanceLock('learncheck')
+	const { resetE2eUserState } = await import('../../../_shared/e2e/reset-e2e-user-state.mjs')
+	resetE2eUserState()
+	const user = process.env.E2E_USER;
+	const pass = process.env.E2E_PASS || process.env.E2E_PASSWORD;
+	if (!user || !pass) {
+		console.warn('[learncheck:e2e] Skipping auth setup: set E2E_USER and E2E_PASS in e2e/.env');
+		return;
+	}
+
+	const base = (process.env.E2E_BASE || process.env.BASE_URL || 'http://localhost:8081').replace(/\/$/, '');
+	const loginUrl = process.env.E2E_LOGIN_URL || `${base}/index.php/login`;
+	const outputPath = process.env.E2E_STORAGE_STATE
+		? path.resolve(process.env.E2E_STORAGE_STATE)
+		: path.resolve(__dirname, '..', '.auth', 'storage-state.json');
+
+	fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+
+	const browser = await chromium.launch({ headless: true });
+	const context = await browser.newContext();
+	const page = await context.newPage();
+	await page.goto(loginUrl, { waitUntil: 'domcontentloaded' });
+
+	const accountField = page.locator('input#user, input[name="user"]').first();
+	const passwordField = page.locator('input#password, input[name="password"]').first();
+	try {
+		await accountField.waitFor({ state: 'visible', timeout: 30_000 });
+	} catch {
+		await browser.close();
+		console.warn('[learncheck:e2e] Login form not ready — tests may skip.');
+		return;
+	}
+	const loginHeading = page.getByRole('heading', { name: /log in to nextcloud|bei nextcloud anmelden/i });
+	let loggedIn = false;
+	for (let attempt = 0; attempt < 2 && !loggedIn; attempt++) {
+		if (attempt > 0) {
+			// NC bruteforce throttling can delay a correct login by seconds;
+			// wait briefly, then re-submit if the form is still up.
+			await page.waitForTimeout(5000);
+			if (!(await loginHeading.isVisible({ timeout: 2000 }).catch(() => false))) {
+				loggedIn = true;
+				break;
+			}
+			await accountField.fill(user);
+			await passwordField.fill(pass);
+		} else {
+			await accountField.fill(user);
+			await passwordField.fill(pass);
+		}
+		await page.locator('button[type="submit"], input[type="submit"]').first().click();
+		try {
+			await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 30_000 });
+			loggedIn = true;
+		} catch {
+			// Redirect raced the timeout — verify actual state via the login form.
+			loggedIn = !(await loginHeading.isVisible({ timeout: 3000 }).catch(() => false));
+		}
+	}
+	if (!loggedIn) {
+		await browser.close();
+		console.warn('[learncheck:e2e] Login failed — check credentials.');
+		return;
+	}
+	// Post-login page may still be settling; give it a moment for cookies/session.
+	await page.waitForLoadState('domcontentloaded').catch(() => {});
+
+	await context.storageState({ path: outputPath });
+	await browser.close();
+	process.env.E2E_STORAGE_STATE = outputPath;
+	console.log('[learncheck:e2e] storage state written:', outputPath);
+};
