@@ -78,15 +78,83 @@
 		});
 	}
 
+	function masteryBadge(state) {
+		var map = {
+			not_started: ['neutral', t('Not started')],
+			building: ['warn', t('Building')],
+			needs_review: ['error', t('Needs review')],
+			secure: ['success', t('Secure')],
+			decaying: ['warn', t('Decaying')]
+		};
+		var row = map[state] || map.building;
+		return el('span', { class: 'lrc-badge lrc-badge--' + row[0] }, [
+			el('span', { class: 'lrc-badge__dot', 'aria-hidden': 'true' }),
+			document.createTextNode(row[1])
+		]);
+	}
+
+	function uncertaintyText(item) {
+		var count = item.evidence_count || 0;
+		if (count === 0) return t('No evidence yet — practice before relying on this estimate.');
+		if ((item.uncertainty || 0) >= 0.5) return t('Very uncertain — based on only %s evidence answer(s).', [count]);
+		if ((item.uncertainty || 0) >= 0.25) return t('Still uncertain — based on %s evidence answer(s).', [count]);
+		return t('Based on %s evidence answer(s).', [count]);
+	}
+
+	function renderMastery(host, mastery) {
+		host.hidden = true;
+		host.textContent = '';
+		var items = (mastery && mastery.objectives) || [];
+		if (!items.length) return;
+		host.hidden = false;
+		host.appendChild(el('h2', { class: 'lrc-section-title', text: t('Objective mastery') }));
+		host.appendChild(el('p', { class: 'lrc-muted', text: t('These estimates show current evidence, not a guaranteed exam result.') }));
+		var byId = {};
+		items.forEach(function (item) { byId[item.objective_id] = item; });
+		var list = el('ol', { class: 'lrc-module-list lrc-mastery-list' });
+		items.forEach(function (item) {
+			var children = [
+				el('div', { class: 'lrc-module__title' }, [
+					el('span', { text: item.title }),
+					el('p', { class: 'lrc-hint', text: item.learner_statement || '' })
+				]),
+				masteryBadge(item.state)
+			];
+			if (item.archived) {
+				children.push(el('span', { class: 'lrc-badge lrc-badge--neutral', text: t('Archived') }));
+			}
+			if (item.mastery_score !== null && item.mastery_score !== undefined) {
+				children.push(el('strong', { text: item.mastery_score + '%' }));
+			}
+			children.push(el('span', { class: 'lrc-muted', text: uncertaintyText(item) }));
+			var weakNames = (item.weak_prereq_objective_ids || []).map(function (id) {
+				return byId[id] ? byId[id].title : '#' + id;
+			});
+			if (weakNames.length) {
+				children.push(el('p', { class: 'lrc-hint', text: t('First strengthen %s before “%s”.', [weakNames.join(', '), item.title]) }));
+			}
+			if (item.remediation && item.remediation.lesson_module_id) {
+				children.push(el('p', { class: 'lrc-hint', text: t('Review the linked lesson, then practise this objective again.') }));
+			}
+			list.appendChild(el('li', { class: 'lrc-module lrc-mastery-item', 'data-objective-id': item.objective_id }, children));
+		});
+		host.appendChild(list);
+		var unmapped = mastery.unmapped_coverage || {};
+		if ((unmapped.response_count || 0) > 0) {
+			host.appendChild(el('p', { class: 'lrc-muted', text: t('%s evidence answer(s) are not linked to objectives yet and are not counted above.', [unmapped.response_count]) }));
+		}
+	}
+
 	function load() {
 		var errorBox = document.getElementById('lrc-course-error');
 		if (errorBox) errorBox.hidden = true;
 		Promise.all([
 			LRC.api('/courses/' + courseId),
 			LRC.api('/courses/' + courseId + '/modules'),
-			LRC.api('/courses/' + courseId + '/readiness')
+			LRC.api('/courses/' + courseId + '/readiness'),
+			LRC.api('/courses/' + courseId + '/objective-mastery')
 		]).then(function (res) {
-			var course = res[0].course || {}, modules = res[1].modules || [], readiness = res[2].readiness || {};
+			var course = res[0].course || {}, modules = res[1].modules || [], readiness = res[2].readiness || {}, mastery = res[3] || {};
 			var summary = document.getElementById('lrc-course-summary');
 			summary.textContent = '';
 			if (course.description) summary.appendChild(el('p', { text: course.description }));
@@ -116,6 +184,7 @@
 			r.textContent = readiness.score === null || readiness.score === undefined
 				? t('Readiness: not enough data yet') + seenText
 				: t('Readiness') + ': ' + readiness.score + '%' + seenText;
+			renderMastery(document.getElementById('lrc-objective-mastery'), mastery);
 			wireActions(list);
 		}).catch(function (e) {
 			var box = document.getElementById('lrc-course-error');

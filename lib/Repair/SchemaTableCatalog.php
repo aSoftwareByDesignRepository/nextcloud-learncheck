@@ -44,6 +44,7 @@ final class SchemaTableCatalog
 		'lrc_module',
 		'lrc_objective',
 		'lrc_objlink',
+		'lrc_objmast',
 		'lrc_objprereq',
 		'lrc_obligation',
 		'lrc_pool',

@@ -26,7 +26,7 @@ final class LearnCheckSchema
 		'lrc_obligation', 'lrc_completion', 'lrc_ledger', 'lrc_leaderoptin',
 		'lrc_pubshare', 'lrc_anonattempt', 'lrc_anonresp', 'lrc_import',
 		'lrc_aijob', 'lrc_aiusage', 'lrc_extgate', 'lrc_studyplan', 'lrc_daily', 'lrc_pref',
-		'lrc_seat', 'lrc_syncevent', 'lrc_objective', 'lrc_objlink', 'lrc_objprereq',
+		'lrc_seat', 'lrc_syncevent', 'lrc_objective', 'lrc_objlink', 'lrc_objprereq', 'lrc_objmast',
 	];
 
 	public static function apply(ISchemaWrapper $schema): bool
@@ -365,6 +365,32 @@ final class LearnCheckSchema
 			$t->setPrimaryKey(['id'], 'lrc_objprereq_pk');
 			$t->addUniqueIndex(['objective_id', 'prereq_objective_id'], 'lrc_objprereq_uq');
 			$t->addIndex(['course_id', 'prereq_objective_id'], 'lrc_objprereq_course');
+			$changed = true;
+		}
+
+
+		// ── lrc_objmast (deterministic objective mastery projection, FM-03) ──
+		if (!$schema->hasTable('lrc_objmast')) {
+			$t = $schema->createTable('lrc_objmast');
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('course_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('objective_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('algorithm_version', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => 'objmast_v1']);
+			$t->addColumn('mastery_score', Types::FLOAT, ['notnull' => false]);
+			$t->addColumn('evidence_count', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('weighted_correct', Types::FLOAT, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('weighted_total', Types::FLOAT, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('uncertainty', Types::FLOAT, ['notnull' => true, 'default' => 1]);
+			$t->addColumn('state', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => 'not_started']);
+			$t->addColumn('last_evidence_at', Types::DATETIME, ['notnull' => false]);
+			$t->addColumn('projection_stale', Types::SMALLINT, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
+			$t->addColumn('updated_at', Types::DATETIME, ['notnull' => true]);
+			$t->setPrimaryKey(['id'], 'lrc_objmast_pk');
+			$t->addUniqueIndex(['user_id', 'objective_id'], 'lrc_objmast_uq');
+			$t->addIndex(['user_id', 'course_id', 'state'], 'lrc_objmast_user');
+			$t->addIndex(['course_id', 'objective_id'], 'lrc_objmast_course');
 			$changed = true;
 		}
 

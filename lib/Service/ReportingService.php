@@ -707,6 +707,7 @@ class ReportingService
 			$snaps = $this->query("SELECT * FROM *PREFIX*lrc_attsnap WHERE attempt_id IN ({$in})", $attemptIds);
 		}
 		$byUser = [
+			'objective_mastery' => ['lrc_objmast', 'user_id'],
 			'module_progress' => ['lrc_modprog', 'user_id'],
 			'card_states' => ['lrc_cardstate', 'user_id'],
 			'xp_ledger' => ['lrc_ledger', 'user_id'],

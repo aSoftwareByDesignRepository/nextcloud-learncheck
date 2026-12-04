@@ -17,6 +17,7 @@ class ErasureService
 {
 	/** Tables wiped by user_id equality, child-first order. */
 	private const WIPE_TABLES = [
+		'lrc_objmast' => 'user_id',
 		'lrc_modprog' => 'user_id',
 		'lrc_cardstate' => 'user_id',
 		'lrc_ledger' => 'user_id',

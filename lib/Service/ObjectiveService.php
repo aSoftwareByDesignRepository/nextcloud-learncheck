@@ -586,9 +586,10 @@ class ObjectiveService
 
 	private function evidenceCount(int $objectiveId): int
 	{
-		// FM-03 introduces the objective-mastery evidence table and wires this
-		// count at the same time. Until then no objective-evidence rows can exist.
-		return 0;
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('id'))->from('lrc_objmast')
+			->where($qb->expr()->eq('objective_id', $qb->createNamedParameter($objectiveId, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)));
+		return (int)$qb->executeQuery()->fetchOne();
 	}
 
 	private function conflict(): DomainException

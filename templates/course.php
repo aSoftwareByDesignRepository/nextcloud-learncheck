@@ -13,4 +13,5 @@
 		<li class="lrc-loading" role="status"><?php p($l->t('Loading…')); ?></li>
 	</ol>
 	<div id="lrc-course-readiness" class="lrc-card" hidden></div>
+<div id="lrc-objective-mastery" class="lrc-card" hidden></div>
 </section>

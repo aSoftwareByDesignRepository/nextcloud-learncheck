@@ -204,6 +204,7 @@ final class TransferManifest extends AbstractTransferManifest
 			'lrc_aiusage' => ['class' => 'internal'],
 			'lrc_syncevent' => ['class' => 'internal'],
 			'lrc_daily' => ['class' => 'derived'],
+			'lrc_objmast' => ['class' => 'derived'],
 			'lrc_media' => ['class' => 'internal'],
 			'lrc_pubshare' => ['class' => 'internal'],
 			'lrc_anonattempt' => ['class' => 'internal'],
