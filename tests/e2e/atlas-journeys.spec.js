@@ -291,11 +291,20 @@ test.describe('ATLAS happy-path journeys', () => {
 			expect(envelope.app).toBe('learncheck');
 			expect(raw.length).toBeGreaterThan(500);
 
-			const previewResponse = adminPage.waitForResponse((response) =>
+			await adminPage.locator('#lrc-transfer-file').setInputFiles(downloadPath);
+			const wrongPreviewResponse = adminPage.waitForResponse((response) =>
 				response.url().includes('/apps/learncheck/api/admin/transfer/preview')
 				&& response.request().method() === 'POST',
 			{ timeout: 30_000 });
-			await adminPage.locator('#lrc-transfer-file').setInputFiles(downloadPath);
+			await adminPage.locator('#lrc-transfer-import-passphrase').fill(`${passphrase}-wrong`);
+			expect((await wrongPreviewResponse).status()).toBe(422);
+			await expect(adminPage.locator('#lrc-transfer-report')).toBeHidden();
+
+			const previewResponse = adminPage.waitForResponse((response) =>
+				response.url().includes('/apps/learncheck/api/admin/transfer/preview')
+				&& response.request().method() === 'POST'
+				&& response.status() === 200,
+			{ timeout: 30_000 });
 			await adminPage.locator('#lrc-transfer-import-passphrase').fill(passphrase);
 			expect((await previewResponse).status()).toBe(200);
 			await expect(adminPage.locator('#lrc-transfer-report')).toBeVisible();
