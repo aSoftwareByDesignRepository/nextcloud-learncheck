@@ -82,7 +82,16 @@ module.exports = async function globalSetup() {
 			await accountField.fill(user);
 			await passwordField.fill(pass);
 		}
-		await page.locator('button[type="submit"], input[type="submit"]').first().click();
+		const submitButton = page.locator('button[type="submit"], input[type="submit"]').first();
+		// NC ≥28 renders the login button disabled until Vue hydrates and the
+		// input events settle; clicking before the enabled flip retries forever.
+		await submitButton.waitFor({ state: 'visible', timeout: 15000 });
+		await page.waitForFunction(
+			(el) => el && !el.disabled,
+			await submitButton.elementHandle(),
+			{ timeout: 15000 },
+		);
+		await submitButton.click();
 		try {
 			await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 30_000 });
 			loggedIn = true;

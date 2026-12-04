@@ -12,3 +12,6 @@ build/
 # e2e local credentials (never commit)
 tests/e2e/.env
 .auth/
+test-results/
+playwright-report/
+blob-report/
