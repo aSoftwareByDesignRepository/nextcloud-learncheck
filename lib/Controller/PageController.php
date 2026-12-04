@@ -121,15 +121,23 @@ class PageController extends Controller
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function reviewQueue(): TemplateResponse
+	public function reviewQueue(): TemplateResponse|RedirectResponse
 	{
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		if ($uid === '' || !$this->access->isAuthor($uid)) {
+			return new RedirectResponse($this->urlGenerator->linkToRoute('learncheck.page.denied'));
+		}
 		return $this->page('review', $this->l->t('Review queue'), 'review', 'review');
 	}
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function assignments(): TemplateResponse
+	public function assignments(): TemplateResponse|RedirectResponse
 	{
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		if ($uid === '' || !$this->access->isManager($uid)) {
+			return new RedirectResponse($this->urlGenerator->linkToRoute('learncheck.page.denied'));
+		}
 		return $this->page('assignments', $this->l->t('Assignments'), 'assignments', 'assignments');
 	}
 
@@ -221,7 +229,7 @@ class PageController extends Controller
 		$navGroups = [['label' => $this->l->t('Learn'), 'items' => $learnItems]];
 
 		$authorItems = [];
-		if (in_array($role, ['author', 'admin'], true)) {
+		if (in_array($role, ['author', 'manager', 'admin'], true)) {
 			$authorItems[] = ['id' => 'author', 'label' => $this->l->t('Authoring'), 'hint' => $this->l->t('Create content'), 'href' => $this->urlGenerator->linkToRoute('learncheck.page.author'), 'icon' => 'authoring', 'active' => $pageId === 'author'];
 			$authorItems[] = ['id' => 'review', 'label' => $this->l->t('Review queue'), 'hint' => $this->l->t('Pending answers'), 'href' => $this->urlGenerator->linkToRoute('learncheck.page.reviewQueue'), 'icon' => 'review', 'active' => $pageId === 'review'];
 		}

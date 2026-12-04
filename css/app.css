@@ -702,18 +702,53 @@ a.lrc-course-card:hover, a.lrc-course-card:focus-visible {
 	border-color: var(--color-primary-element);
 	background: color-mix(in srgb, var(--color-primary-element) 8%, var(--color-main-background));
 }
-.lrc-option input { flex: 0 0 auto; }
+#content.app-learncheck #app-content .lrc-option input[type]:not(.lrc-switch-field__input) {
+	flex: 0 0 auto;
+	width: 24px;
+	height: 24px;
+	min-width: 24px;
+	min-height: 24px;
+	max-width: 24px;
+	max-height: 24px;
+	margin: 0;
+	-webkit-appearance: none;
+	appearance: none;
+	display: inline-grid;
+	place-content: center;
+	background: var(--color-main-background);
+	border: 2px solid var(--lrc-control-border, var(--color-border-maxcontrast));
+}
+.lrc-option input[type="radio"] { border-radius: 50%; }
+.lrc-option input[type="checkbox"] { border-radius: var(--lrc-radius-sm, 6px); }
+.lrc-option input:checked { border-color: var(--color-primary-element); }
+.lrc-option input::before { content: ''; }
+.lrc-option input[type="radio"]:checked::before {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--color-primary-element);
+}
+.lrc-option input[type="checkbox"]:checked::before {
+	width: 10px;
+	height: 5px;
+	margin-block-start: -3px;
+	border-inline-start: 3px solid var(--color-primary-element);
+	border-block-end: 3px solid var(--color-primary-element);
+	transform: rotate(-45deg);
+}
 
 /* ---------- ordering questions ---------- */
 .lrc-ordering {
-	list-style: none;
+	list-style: decimal inside;
 	margin: 0;
 	padding: 0;
 	display: flex;
 	flex-direction: column;
 	gap: var(--lrc-space-2, 8px);
+	counter-reset: lrc-ordering;
 }
 .lrc-ordering__item {
+	counter-increment: lrc-ordering;
 	display: flex;
 	align-items: center;
 	min-height: 44px;
@@ -724,7 +759,7 @@ a.lrc-course-card:hover, a.lrc-course-card:focus-visible {
 	cursor: grab;
 }
 .lrc-ordering__item::before {
-	content: '\2261'; /* ≡ drag affordance */
+	content: counter(lrc-ordering) '. \2261'; /* ordinal + ≡ drag affordance */
 	margin-inline-end: var(--lrc-space-3, 12px);
 	color: var(--lrc-muted, var(--color-text-maxcontrast));
 }

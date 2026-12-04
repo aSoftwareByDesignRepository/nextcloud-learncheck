@@ -259,7 +259,8 @@ class CourseService
 	/** @return list<string> */
 	private function groupIdsOf(string $uid): array
 	{
-		return $this->groupManager->getUserGroupIds($uid);
+		$user = $this->userManager->get($uid);
+		return $user !== null ? array_values($this->groupManager->getUserGroupIds($user)) : [];
 	}
 
 	/** @param list<Course> $in @return list<Course> */

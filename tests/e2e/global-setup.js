@@ -108,6 +108,25 @@ module.exports = async function globalSetup() {
 	// Post-login page may still be settling; give it a moment for cookies/session.
 	await page.waitForLoadState('domcontentloaded').catch(() => {});
 
+	// Nextcloud's first-run wizard is instance chrome, not app UI. Left enabled
+	// for a fresh fixture user it steals focus and intercepts pointer events,
+	// poisoning every navigation/focus contract before the app under test even
+	// runs. Dismiss it through the platform endpoint for this fixture account.
+	const wizardDismissed = await page.evaluate(async () => {
+		const token = (typeof window.OC !== 'undefined' && window.OC.requestToken)
+			|| document.querySelector('head[data-requesttoken]')?.getAttribute('data-requesttoken')
+			|| '';
+		const res = await fetch('/apps/firstrunwizard/wizard', {
+			method: 'DELETE',
+			credentials: 'same-origin',
+			headers: { requesttoken: token, 'OCS-APIRequest': 'true' },
+		});
+		return res.status;
+	}).catch(() => 0);
+	if (wizardDismissed !== 200) {
+		console.warn('[learncheck:e2e] first-run wizard dismissal returned', wizardDismissed);
+	}
+
 	await context.storageState({ path: outputPath });
 	await browser.close();
 	process.env.E2E_STORAGE_STATE = outputPath;

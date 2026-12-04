@@ -15,9 +15,14 @@
 		return s;
 	}
 	function boolField(labelText, name, value) {
-		var input = el('input', { id: 'lrc-pref-' + name, name: name, type: 'checkbox' });
+		var id = 'lrc-pref-' + name;
+		var input = el('input', { id: id, name: name, type: 'checkbox', class: 'lrc-switch-field__input' });
 		input.checked = value === '1';
-		return labeled(labelText, input);
+		var label = el('label', { class: 'lrc-switch-field__label', 'for': id }, [
+			el('span', { class: 'lrc-switch-field__track', 'aria-hidden': 'true' }),
+			el('span', { class: 'lrc-switch-field__text', text: labelText })
+		]);
+		return el('div', { class: 'lrc-switch-field' }, [input, label]);
 	}
 	function errorState(msg) {
 		root.textContent = '';
