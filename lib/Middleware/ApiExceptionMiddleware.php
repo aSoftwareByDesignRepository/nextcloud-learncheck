@@ -41,17 +41,22 @@ class ApiExceptionMiddleware extends Middleware
 		$l = $this->l10nFactory->get('learncheck');
 
 		if ($exception instanceof DomainException) {
+			$message = $l->t($exception->getMessage());
+			$fields = [];
+			foreach ($exception->getFields() as $field => $fieldMessage) {
+				$fields[$field] = $l->t($fieldMessage);
+			}
 			$body = [
 				'ok' => false,
 				'error' => [
 					'code' => $exception->getErrorCode(),
-					'message' => $exception->getMessage(),
+					'message' => $message,
 				],
 				'error_code' => $exception->getErrorCode(),
 			];
-			if ($exception->getFields() !== []) {
-				$body['error']['fields'] = $exception->getFields();
-				$body['fields'] = $exception->getFields();
+			if ($fields !== []) {
+				$body['error']['fields'] = $fields;
+				$body['fields'] = $fields;
 			}
 			return new JSONResponse($body, $exception->getHttpStatus());
 		}
