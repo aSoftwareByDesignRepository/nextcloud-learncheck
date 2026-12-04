@@ -2,8 +2,10 @@
 	'use strict';
 	if (!window.LRC) return;
 	var el = LRC.el, t = LRC.t;
-	var section = document.querySelector('.lrc-settings').dataset.section;
+	var settingsSurface = document.querySelector('.lrc-settings');
 	var root = document.getElementById('lrc-settings-root');
+	if (!settingsSurface || !root) return;
+	var section = settingsSurface.dataset.section;
 
 	function field(label, name, type, value) {
 		var wrap = el('div', { class: 'lrc-field' });

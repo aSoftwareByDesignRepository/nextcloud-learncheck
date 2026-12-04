@@ -100,6 +100,71 @@ class Application extends App implements IBootstrap
 				$c->get(IRootFolder::class),
 			);
 		});
+
+		// ── Config & data transfer (test → production) ──────────────────
+		$context->registerService(\OCA\LearnCheck\ConfigTransfer\TransferManifest::class, fn () => new \OCA\LearnCheck\ConfigTransfer\TransferManifest());
+		$context->registerService(\OCA\LearnCheck\ConfigTransfer\TransferHooks::class, function ($c): \OCA\LearnCheck\ConfigTransfer\TransferHooks {
+			return new \OCA\LearnCheck\ConfigTransfer\TransferHooks(
+				$c->get(AccessControlService::class),
+				$c->get(UpgradeBackupService::class),
+				$c->get(LoggerInterface::class),
+			);
+		});
+		$context->registerService(\OCA\LearnCheck\ConfigTransfer\TransferPendingStore::class, function ($c): \OCA\LearnCheck\ConfigTransfer\TransferPendingStore {
+			return new \OCA\LearnCheck\ConfigTransfer\TransferPendingStore(
+				$c->get(IRootFolder::class),
+				$c->get(IConfig::class),
+				'learncheck',
+				$c->get(LoggerInterface::class),
+			);
+		});
+		$context->registerService(\OCA\LearnCheck\ConfigTransfer\TransferReceiptStore::class, function ($c): \OCA\LearnCheck\ConfigTransfer\TransferReceiptStore {
+			return new \OCA\LearnCheck\ConfigTransfer\TransferReceiptStore(
+				$c->get(IConfig::class),
+				'learncheck',
+			);
+		});
+		$context->registerService(\OCA\LearnCheck\ConfigTransfer\TransferService::class, function ($c): \OCA\LearnCheck\ConfigTransfer\TransferService {
+			return new \OCA\LearnCheck\ConfigTransfer\TransferService(
+				$c->get(IDBConnection::class),
+				$c->get(IConfig::class),
+				$c->get(\OCP\IUserManager::class),
+				$c->get(IGroupManager::class),
+				$c->get(IRootFolder::class),
+				$c->get(IAppManager::class),
+				$c->get(ILockingProvider::class),
+				$c->get(\OCP\IURLGenerator::class),
+				$c->get(LoggerInterface::class),
+				$c->get(\OCA\LearnCheck\ConfigTransfer\TransferManifest::class),
+				$c->get(\OCA\LearnCheck\ConfigTransfer\TransferHooks::class),
+				$c->get(\OCA\LearnCheck\ConfigTransfer\TransferPendingStore::class),
+				$c->get(\OCA\LearnCheck\ConfigTransfer\TransferReceiptStore::class),
+				'learncheck',
+				$c->get(\OCP\IAppConfig::class),
+			);
+		});
+		$context->registerService(\OCA\LearnCheck\BackgroundJob\TransferApplyJob::class, function ($c): \OCA\LearnCheck\BackgroundJob\TransferApplyJob {
+			return new \OCA\LearnCheck\BackgroundJob\TransferApplyJob(
+				$c->get(\OCP\AppFramework\Utility\ITimeFactory::class),
+				$c->get(\OCA\LearnCheck\ConfigTransfer\TransferService::class),
+				$c->get(ILockingProvider::class),
+				$c->get(\OCP\BackgroundJob\IJobList::class),
+				$c->get(LoggerInterface::class),
+			);
+		});
+		$context->registerService(\OCA\LearnCheck\Controller\TransferApiController::class, function ($c): \OCA\LearnCheck\Controller\TransferApiController {
+			return new \OCA\LearnCheck\Controller\TransferApiController(
+				'learncheck',
+				$c->get(\OCP\IRequest::class),
+				$c->get(\OCA\LearnCheck\ConfigTransfer\TransferHooks::class),
+				$c->get(\OCA\LearnCheck\ConfigTransfer\TransferService::class),
+				$c->get(\OCP\BackgroundJob\IJobList::class),
+				$c->get(\OCP\Security\Bruteforce\IThrottler::class),
+				$c->get(IGroupManager::class),
+				$c->get(\OCP\IUserSession::class),
+				$c->get(\OCP\L10N\IFactory::class),
+			);
+		});
 	}
 
 	public function boot(IBootContext $context): void

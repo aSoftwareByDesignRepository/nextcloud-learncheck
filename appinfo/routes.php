@@ -147,6 +147,13 @@ return [
 		['name' => 'shareApi#list', 'url' => '/api/v1/pools/{poolId}/shares', 'verb' => 'GET', 'requirements' => ['poolId' => '\d+']],
 		['name' => 'shareApi#revoke', 'url' => '/api/v1/shares/{shareId}/revoke', 'verb' => 'POST', 'requirements' => ['shareId' => '\d+']],
 
+		// ── Config & data transfer (test → production) ──────────────────
+		['name' => 'transfer_api#status', 'url' => '/api/admin/transfer/status', 'verb' => 'GET'],
+		['name' => 'transfer_api#export', 'url' => '/api/admin/transfer/export', 'verb' => 'POST'],
+		['name' => 'transfer_api#preview', 'url' => '/api/admin/transfer/preview', 'verb' => 'POST'],
+		['name' => 'transfer_api#apply', 'url' => '/api/admin/transfer/apply', 'verb' => 'POST'],
+		['name' => 'transfer_api#reconcile', 'url' => '/api/admin/transfer/reconcile', 'verb' => 'POST'],
+
 		// ── Settings / license ────────────────────────────────────────
 		['name' => 'settingsApi#get', 'url' => '/api/v1/settings', 'verb' => 'GET'],
 		['name' => 'settingsApi#saveAccess', 'url' => '/api/v1/settings/access', 'verb' => 'POST'],

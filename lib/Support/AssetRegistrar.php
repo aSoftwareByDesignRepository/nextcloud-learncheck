@@ -81,6 +81,15 @@ final class AssetRegistrar
 		if ($pageScript === 'license' && is_file(__DIR__ . '/../../js/common/license-page.js')) {
 			Util::addScript(Application::APP_ID, 'common/license-page');
 		}
+		if ($pageScript === 'settings' && is_file(__DIR__ . '/../../css/common/transfer.css')) {
+			Util::addStyle(Application::APP_ID, 'common/transfer');
+		}
+		if ($pageScript === 'settings' && is_file(__DIR__ . '/../../js/transfer-bridge.js')) {
+			Util::addScript(Application::APP_ID, 'transfer-bridge');
+		}
+		if ($pageScript === 'settings' && is_file(__DIR__ . '/../../js/transfer.js')) {
+			Util::addScript(Application::APP_ID, 'transfer');
+		}
 		if ($pageScript !== '') {
 			Util::addScript(Application::APP_ID, 'pages/' . $pageScript);
 		}

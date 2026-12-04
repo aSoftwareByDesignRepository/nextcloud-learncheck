@@ -38,6 +38,7 @@ class PageController extends Controller
 		private readonly \OCA\LearnCheck\Service\SettingsService $settings,
 		private readonly LicenseService $licenseService,
 		private readonly IConfig $config,
+		private readonly \OCA\LearnCheck\ConfigTransfer\TransferReceiptStore $transferReceipts,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -157,11 +158,15 @@ class PageController extends Controller
 	#[NoCSRFRequired]
 	public function settings(string $section = 'general'): TemplateResponse
 	{
-		$sections = ['general', 'access', 'gamification', 'ai', 'privacy', 'integrations'];
+		$sections = ['general', 'access', 'gamification', 'ai', 'privacy', 'integrations', 'transfer'];
 		if (!in_array($section, $sections, true)) {
 			$section = 'general';
 		}
-		return $this->page('settings', $this->l->t('Settings'), 'settings-' . $section, 'settings', '', ['section' => $section]);
+		$templateParams = [];
+		if ($section === 'transfer') {
+			$templateParams['transferLastReceipt'] = $this->transferReceipts->lastReceipt();
+		}
+		return $this->page('settings', $this->l->t('Settings'), 'settings-' . $section, 'settings', '', ['section' => $section], $templateParams);
 	}
 
 	#[NoAdminRequired]
@@ -248,10 +253,19 @@ class PageController extends Controller
 
 		$settingsNav = [];
 		if ($role === 'admin') {
-			foreach (['general', 'access', 'gamification', 'ai', 'privacy', 'integrations'] as $s) {
+			foreach (['general', 'access', 'gamification', 'ai', 'privacy', 'integrations', 'transfer'] as $s) {
+				$labels = [
+					'general' => $this->l->t('General'),
+					'access' => $this->l->t('Access'),
+					'gamification' => $this->l->t('Gamification'),
+					'ai' => $this->l->t('AI'),
+					'privacy' => $this->l->t('Privacy'),
+					'integrations' => $this->l->t('Integrations'),
+					'transfer' => $this->l->t('Transfer'),
+				];
 				$settingsNav[] = [
 					'id' => 'settings-' . $s,
-					'label' => $this->l->t(ucfirst($s)),
+					'label' => $labels[$s] ?? $this->l->t('Settings'),
 					'href' => $this->urlGenerator->linkToRoute('learncheck.page.settings', ['section' => $s]),
 					'active' => $pageId === 'settings' && ($boot['section'] ?? 'general') === $s,
 				];

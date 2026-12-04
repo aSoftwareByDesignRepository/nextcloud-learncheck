@@ -113,6 +113,9 @@ Etwas holprig, etwas fehlt? Öffnen Sie ein GitHub Issue (https://github.com/aSo
 		<command>OCA\LearnCheck\Command\UpgradeBackupCommand</command>
 		<command>OCA\LearnCheck\Command\ImportKjugoCommand</command>
 		<command>OCA\LearnCheck\Command\SeedDemoCommand</command>
+		<command>OCA\LearnCheck\Command\ConfigExportCommand</command>
+		<command>OCA\LearnCheck\Command\ConfigImportCommand</command>
+		<command>OCA\LearnCheck\Command\ConfigReconcileCommand</command>
 	</commands>
 	<settings>
 		<admin>OCA\LearnCheck\Settings\AdminSettings</admin>
