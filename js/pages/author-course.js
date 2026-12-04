@@ -542,6 +542,117 @@
 		});
 	}
 
+	/* ---------- blueprint validation ---------- */
+
+	function blueprintWarningText(code) {
+		var map = {
+			objective_uncovered: t('Objective uncovered: link a lesson or practice question to this objective.'),
+			not_taught: t('Not taught: link an active lesson module that teaches this objective.'),
+			not_practiced: t('Not practiced: link an active practice question or non-exam pool.'),
+			not_assessed: t('Not assessed: link an active exam question or exam pool.'),
+			exam_coverage_skewed: t('Exam coverage skewed: rebalance exam questions or adjust the intended exam weight.'),
+			objectives_unmapped: t('No active objectives: publication is allowed, but objective reporting stays unmapped.'),
+			duplicate_stem_risk: t('Duplicate stem risk: two active questions have the same normalized stem.'),
+			checkpoint_broken: t('Broken checkpoint: a lesson checkpoint references a missing, inactive, or exam-pool question.')
+		};
+		return map[code] || code;
+	}
+
+	function blueprintBadge(kind, label) {
+		return LRC.badge(kind, label);
+	}
+
+	function percentText(value) {
+		return value === null || value === undefined ? '—' : String(value) + '%';
+	}
+
+	function warningList(codes) {
+		var list = el('ul', { class: 'lrc-blueprint-warnings' });
+		(codes || []).forEach(function (code) {
+			list.appendChild(el('li', { 'data-warning-code': code }, [
+				LRC.badge('warning', t('Warning')),
+				document.createTextNode(' ' + blueprintWarningText(code))
+			]));
+		});
+		return list;
+	}
+
+	function renderBlueprint(bp) {
+		var host = document.getElementById('lrc-ac-blueprint');
+		if (!host) return;
+		host.textContent = '';
+		var status = bp.status || 'error';
+		var badgeKind = status === 'valid' ? 'success' : (status === 'warnings' ? 'warning' : 'danger');
+		var statusLabel = status === 'valid' ? t('Valid') : (status === 'warnings' ? t('Warnings') : t('Error'));
+		host.appendChild(el('div', { class: 'lrc-objective-row__meta', 'data-blueprint-status': status }, [
+			blueprintBadge(badgeKind, statusLabel),
+			el('span', { class: 'lrc-field-hint', text: t('Generated at') + ' ' + (bp.generated_at || '') }),
+			bp.stale ? blueprintBadge('warning', t('Stale cached result')) : null
+		].filter(Boolean)));
+		if (bp.stale) {
+			host.appendChild(el('p', { class: 'lrc-field-hint', text: t('Showing the last successful blueprint because validation failed just now.') }));
+		}
+		if (status === 'error') {
+			host.appendChild(el('p', { class: 'lrc-field-error', text: t('The blueprint could not be calculated. Try refreshing; no course data was changed.') }));
+			return;
+		}
+
+		var courseCodes = (bp.course_warnings || []).concat(bp.exam_warnings || []);
+		if (courseCodes.length) {
+			host.appendChild(warningList(courseCodes));
+		}
+		(bp.broken_checkpoints || []).forEach(function (row) {
+			host.appendChild(el('p', { class: 'lrc-field-hint', 'data-warning-code': 'checkpoint_broken_detail', text:
+				t('Checkpoint in') + ' “' + row.module_title + '” ' + t('references question') + ' ' + row.question_id + ' (' + row.reason + ').'
+			}));
+		});
+
+		if (!(bp.objectives || []).length) {
+			host.appendChild(el('p', { class: 'lrc-field-hint', text: t('No active objectives: publication is allowed, but objective reporting stays unmapped.') }));
+			return;
+		}
+		(bp.objectives || []).forEach(function (row) {
+			var children = [
+				el('div', { class: 'lrc-objective-row__main' }, [
+					el('strong', { text: row.title }),
+					el('div', { class: 'lrc-objective-row__meta' }, [
+						blueprintBadge(row.taught ? 'success' : 'neutral', t('Taught') + ': ' + (row.taught ? t('Yes') : t('No'))),
+						blueprintBadge(row.practiced ? 'success' : 'neutral', t('Practiced') + ': ' + (row.practiced ? t('Yes') : t('No'))),
+						blueprintBadge(row.assessed ? 'success' : 'neutral', t('Assessed') + ': ' + (row.assessed ? t('Yes') : t('No')))
+					]),
+					el('p', { class: 'lrc-field-hint', text:
+						t('Active questions') + ': ' + row.active_question_count + ' · ' +
+						t('Intended exam') + ': ' + percentText(row.intended_exam_percent) + ' · ' +
+						t('Actual exam') + ': ' + percentText(row.actual_exam_percent)
+					})
+				])
+			];
+			if ((row.warnings || []).length) {
+				children.push(warningList(row.warnings));
+			}
+			host.appendChild(el('div', { class: 'lrc-objective-row lrc-card', 'data-blueprint-objective-id': String(row.objective_id) }, children));
+		});
+		if (status === 'valid') {
+			host.appendChild(el('p', { class: 'lrc-field-hint', text: t('No blueprint warnings. The course is ready to publish from an objective-coverage perspective.') }));
+		}
+		if (bp.unmapped_exam_weight > 0) {
+			host.appendChild(el('p', { class: 'lrc-field-hint', text: t('Unmapped exam weight') + ': ' + bp.unmapped_exam_weight + ' (' + percentText(bp.unmapped_exam_percent) + ')' }));
+		}
+	}
+
+	function loadBlueprint() {
+		return LRC.api('/courses/' + courseId + '/blueprint').then(function (r) {
+			renderBlueprint(r.blueprint || {});
+		}).catch(function (e) {
+			var host = document.getElementById('lrc-ac-blueprint');
+			if (host) {
+				host.textContent = '';
+				host.appendChild(el('p', { class: 'lrc-field-error', text: t('The blueprint could not be loaded. Check your connection and try again.') }));
+			}
+			throw e;
+		});
+	}
+
 	/* ---------- rendering ---------- */
 
 	function renderModules(modules) {
@@ -757,6 +868,7 @@
 			renderPools(poolsCache);
 			syncModuleKindFields();
 		}).catch(LRC.handleError);
+		loadBlueprint().catch(LRC.handleError);
 	}
 
 	/* ---------- add-module form: kind-conditional fields ---------- */
@@ -785,6 +897,10 @@
 	}
 
 	kindSel.addEventListener('change', syncModuleKindFields);
+
+	document.getElementById('lrc-ac-blueprint-refresh').addEventListener('click', function () {
+		loadBlueprint().catch(LRC.handleError);
+	});
 
 	document.getElementById('lrc-ac-objective-add').addEventListener('click', function () {
 		objectiveDialog(null);

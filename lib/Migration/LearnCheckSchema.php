@@ -26,7 +26,7 @@ final class LearnCheckSchema
 		'lrc_obligation', 'lrc_completion', 'lrc_ledger', 'lrc_leaderoptin',
 		'lrc_pubshare', 'lrc_anonattempt', 'lrc_anonresp', 'lrc_import',
 		'lrc_aijob', 'lrc_aiusage', 'lrc_extgate', 'lrc_studyplan', 'lrc_daily', 'lrc_pref',
-		'lrc_seat', 'lrc_syncevent', 'lrc_objective', 'lrc_objlink', 'lrc_objprereq', 'lrc_objmast',
+		'lrc_seat', 'lrc_syncevent', 'lrc_objective', 'lrc_objlink', 'lrc_objprereq', 'lrc_objmast', 'lrc_bprint',
 	];
 
 	public static function apply(ISchemaWrapper $schema): bool
@@ -391,6 +391,23 @@ final class LearnCheckSchema
 			$t->addUniqueIndex(['user_id', 'objective_id'], 'lrc_objmast_uq');
 			$t->addIndex(['user_id', 'course_id', 'state'], 'lrc_objmast_user');
 			$t->addIndex(['course_id', 'objective_id'], 'lrc_objmast_course');
+			$changed = true;
+		}
+
+		// ── lrc_bprint (cached course blueprint projection, FM-02) ─────
+		// Contains no learner/user identity. Payload is derived author-facing
+		// coverage analysis and exists only so a later calculation failure can
+		// serve a clearly labeled stale result instead of a blank page.
+		if (!$schema->hasTable('lrc_bprint')) {
+			$t = $schema->createTable('lrc_bprint');
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('course_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('payload_json', Types::TEXT, ['notnull' => true]);
+			$t->addColumn('generated_at', Types::DATETIME, ['notnull' => true]);
+			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
+			$t->addColumn('updated_at', Types::DATETIME, ['notnull' => true]);
+			$t->setPrimaryKey(['id'], 'lrc_bprint_pk');
+			$t->addUniqueIndex(['course_id'], 'lrc_bprint_course_uq');
 			$changed = true;
 		}
 

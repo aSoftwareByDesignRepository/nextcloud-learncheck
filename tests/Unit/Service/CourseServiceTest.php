@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\LearnCheck\Tests\Unit\Service;
 
+use OCA\LearnCheck\Db\BlueprintCacheMapper;
 use OCA\LearnCheck\Db\Course;
 use OCA\LearnCheck\Db\CourseMapper;
 use OCA\LearnCheck\Db\Share;
@@ -34,6 +35,7 @@ final class CourseServiceTest extends TestCase
 		$this->service = new CourseService(
 			$this->courses,
 			$this->shares,
+			$this->createMock(BlueprintCacheMapper::class),
 			$this->groupManager,
 			$this->userManager,
 			$this->access,

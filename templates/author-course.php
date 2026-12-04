@@ -11,6 +11,14 @@
 		<p class="lrc-field-hint"><?php p($l->t('Objectives connect lessons, practice, and exams to the skills learners should master.')); ?></p>
 		<div id="lrc-ac-objectives"></div>
 	</div>
+	<div class="lrc-card" id="lrc-ac-blueprint-card" aria-labelledby="lrc-ac-blueprint-title">
+		<div class="lrc-pool__head">
+			<h2 id="lrc-ac-blueprint-title" class="lrc-section-title"><?php p($l->t('Blueprint validation')); ?></h2>
+			<button id="lrc-ac-blueprint-refresh" class="lrc-btn lrc-btn--secondary lrc-btn--small" type="button"><?php p($l->t('Refresh')); ?></button>
+		</div>
+		<p class="lrc-field-hint"><?php p($l->t('Coverage shows what lessons, practice, and exams actually measure before you publish.')); ?></p>
+		<div id="lrc-ac-blueprint" aria-live="polite"></div>
+	</div>
 	<div class="lrc-split">
 		<div class="lrc-split__col">
 			<h2 class="lrc-section-title"><?php p($l->t('Modules')); ?></h2>

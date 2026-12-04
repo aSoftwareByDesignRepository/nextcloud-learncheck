@@ -55,6 +55,7 @@ final class UninstallDropTables implements IRepairStep
 		'lrc_attempt_event',
 		'lrc_attempt_proj',
 		'lrc_attsnap',
+		'lrc_bprint',
 		'lrc_cardstate',
 		'lrc_completion',
 		'lrc_course',

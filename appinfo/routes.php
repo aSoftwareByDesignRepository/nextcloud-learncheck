@@ -79,6 +79,7 @@ return [
 		['name' => 'objectiveApi#replaceLinks', 'url' => '/api/v1/objectives/{objectiveId}/links', 'verb' => 'PUT', 'requirements' => ['objectiveId' => '\d+']],
 		['name' => 'objectiveApi#replacePrereqs', 'url' => '/api/v1/objectives/{objectiveId}/prereqs', 'verb' => 'PUT', 'requirements' => ['objectiveId' => '\d+']],
 		['name' => 'masteryApi#forCourse', 'url' => '/api/v1/courses/{courseId}/objective-mastery', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'blueprintApi#forCourse', 'url' => '/api/v1/courses/{courseId}/blueprint', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 
 		// ── Learn API ─────────────────────────────────────────────────
 		['name' => 'learnApi#startAttempt', 'url' => '/api/v1/modules/{moduleId}/attempts', 'verb' => 'POST', 'requirements' => ['moduleId' => '\d+']],
