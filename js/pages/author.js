@@ -60,8 +60,7 @@
 		var updated = updatedText(course);
 		return el('a', {
 			class: 'lrc-card lrc-course-card lrc-course-card--compact lrc-author-course-card',
-			href: LRC.appBase() + '/author/course/' + course.id,
-			'aria-label': t('Continue authoring') + ': ' + course.title
+			href: LRC.appBase() + '/author/course/' + course.id
 		}, [
 			el('div', { class: 'lrc-course-card__top' }, [
 				el('h2', { class: 'lrc-course-card__title', text: course.title })

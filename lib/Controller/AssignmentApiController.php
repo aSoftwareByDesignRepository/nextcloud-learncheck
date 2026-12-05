@@ -14,6 +14,7 @@ use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\IRequest;
+use OCP\IUserManager;
 use OCP\IUserSession;
 
 /**
@@ -27,6 +28,7 @@ class AssignmentApiController extends ApiController
 		AccessControlService $access,
 		private readonly AssignmentService $assignments,
 		private readonly ObligationService $obligations,
+		private readonly IUserManager $userManager,
 	) {
 		parent::__construct($request, $userSession, $access);
 	}
@@ -125,10 +127,12 @@ class AssignmentApiController extends ApiController
 
 	private function obligationOut(Obligation $o): array
 	{
+		$user = $this->userManager->get($o->getUserId());
 		return [
 			'id' => $o->getId(),
 			'assignment_id' => $o->getAssignmentId(),
 			'user_id' => $o->getUserId(),
+			'display_name' => $user?->getDisplayName(),
 			'status' => $o->getStatus(),
 			'window_start' => $o->getWindowStart()?->format('c'),
 			'due_at' => $o->getWindowDue()?->format('Y-m-d'),

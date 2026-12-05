@@ -3,30 +3,6 @@
 ?>
 <section class="lrc-author-course" aria-labelledby="lrc-page-title" data-course-id="<?php p((string)($_['boot']['courseId'] ?? '')); ?>">
 	<div id="lrc-ac-course" class="lrc-card"></div>
-	<div class="lrc-card" id="lrc-ac-objectives-card">
-		<div class="lrc-pool__head">
-			<h2 class="lrc-section-title"><?php p($l->t('Learning objectives')); ?></h2>
-			<button id="lrc-ac-objective-add" class="lrc-btn lrc-btn--primary lrc-btn--small" type="button"><?php p($l->t('New objective')); ?></button>
-		</div>
-		<p class="lrc-field-hint"><?php p($l->t('Objectives connect lessons, practice, and exams to the skills learners should master.')); ?></p>
-		<div id="lrc-ac-objectives"></div>
-	</div>
-	<div class="lrc-card" id="lrc-ac-misconceptions-card">
-		<div class="lrc-pool__head">
-			<h2 class="lrc-section-title"><?php p($l->t('Misconceptions')); ?></h2>
-			<button id="lrc-ac-misconception-add" class="lrc-btn lrc-btn--primary lrc-btn--small" type="button"><?php p($l->t('New misconception')); ?></button>
-		</div>
-		<p class="lrc-field-hint"><?php p($l->t('Misconceptions name recurring wrong ideas so feedback can point learners to the right remediation.')); ?></p>
-		<div id="lrc-ac-misconceptions"></div>
-	</div>
-	<div class="lrc-card" id="lrc-ac-blueprint-card" aria-labelledby="lrc-ac-blueprint-title">
-		<div class="lrc-pool__head">
-			<h2 id="lrc-ac-blueprint-title" class="lrc-section-title"><?php p($l->t('Blueprint validation')); ?></h2>
-			<button id="lrc-ac-blueprint-refresh" class="lrc-btn lrc-btn--secondary lrc-btn--small" type="button"><?php p($l->t('Refresh')); ?></button>
-		</div>
-		<p class="lrc-field-hint"><?php p($l->t('Coverage shows what lessons, practice, and exams actually measure before you publish.')); ?></p>
-		<div id="lrc-ac-blueprint" aria-live="polite"></div>
-	</div>
 	<div class="lrc-split">
 		<div class="lrc-split__col">
 			<h2 class="lrc-section-title"><?php p($l->t('Modules')); ?></h2>
@@ -61,5 +37,29 @@
 				<button id="lrc-ac-pool-add" class="lrc-btn lrc-btn--secondary" type="button"><?php p($l->t('Add')); ?></button>
 			</div>
 		</div>
+	</div>
+	<div class="lrc-card" id="lrc-ac-objectives-card">
+		<div class="lrc-pool__head">
+			<h2 class="lrc-section-title"><?php p($l->t('Learning objectives')); ?></h2>
+			<button id="lrc-ac-objective-add" class="lrc-btn lrc-btn--primary lrc-btn--small" type="button"><?php p($l->t('New objective')); ?></button>
+		</div>
+		<p class="lrc-field-hint"><?php p($l->t('Objectives connect lessons, practice, and exams to the skills learners should master.')); ?></p>
+		<div id="lrc-ac-objectives"></div>
+	</div>
+	<div class="lrc-card" id="lrc-ac-misconceptions-card">
+		<div class="lrc-pool__head">
+			<h2 class="lrc-section-title"><?php p($l->t('Misconceptions')); ?></h2>
+			<button id="lrc-ac-misconception-add" class="lrc-btn lrc-btn--primary lrc-btn--small" type="button"><?php p($l->t('New misconception')); ?></button>
+		</div>
+		<p class="lrc-field-hint"><?php p($l->t('Misconceptions name recurring wrong ideas so feedback can point learners to the right remediation.')); ?></p>
+		<div id="lrc-ac-misconceptions"></div>
+	</div>
+	<div class="lrc-card" id="lrc-ac-blueprint-card" aria-labelledby="lrc-ac-blueprint-title">
+		<div class="lrc-pool__head">
+			<h2 id="lrc-ac-blueprint-title" class="lrc-section-title"><?php p($l->t('Blueprint validation')); ?></h2>
+			<button id="lrc-ac-blueprint-refresh" class="lrc-btn lrc-btn--secondary lrc-btn--small" type="button"><?php p($l->t('Refresh')); ?></button>
+		</div>
+		<p class="lrc-field-hint"><?php p($l->t('Coverage shows what lessons, practice, and exams actually measure before you publish.')); ?></p>
+		<div id="lrc-ac-blueprint" aria-live="polite"></div>
 	</div>
 </section>

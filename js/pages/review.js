@@ -50,7 +50,7 @@
 		summary.hidden = reviews + flags === 0;
 		summary.textContent = reviews + flags === 0
 			? ''
-			: t('%s waiting: %s answers, %s question reports', [String(reviews + flags), String(reviews), String(flags)]);
+			: t('%s waiting: %s, %s', [String(reviews + flags), countText(reviews, 'answer'), countText(flags, 'report')]);
 	}
 
 	function renderReviewEmpty() {
@@ -65,8 +65,8 @@
 
 	function reviewCard(rv) {
 		var answered = dateText(rv.responded_at);
-		var correct = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Mark correct') });
-		var wrong = el('button', { class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('Mark incorrect') });
+		var correct = el('button', { class: 'lrc-btn lrc-btn--primary lrc-review-card__action', type: 'button', text: t('Mark correct') });
+		var wrong = el('button', { class: 'lrc-btn lrc-btn--secondary lrc-review-card__action', type: 'button', text: t('Mark incorrect') });
 		var card = el('article', { class: 'lrc-card lrc-review-card' }, [
 			el('div', { class: 'lrc-review-card__head' }, [
 				el('div', { class: 'lrc-review-card__question' }, [
@@ -89,9 +89,9 @@
 
 	function flagCard(flag) {
 		var created = dateText(flag.created_at);
-		var resolve = el('button', { class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('Mark resolved') });
+		var resolve = el('button', { class: 'lrc-btn lrc-btn--secondary lrc-review-card__action', type: 'button', text: t('Mark resolved') });
 		var edit = el('a', {
-			class: 'lrc-btn lrc-btn--secondary',
+			class: 'lrc-btn lrc-btn--secondary lrc-review-card__action',
 			href: LRC.appBase() + '/author/question/' + flag.question_id,
 			text: t('Open question')
 		});

@@ -845,10 +845,6 @@
 			el('option', { value: 'deferred', text: t('Deferred') })
 		]);
 		feedback.value = p.feedback === 'deferred' ? 'deferred' : 'immediate';
-		var recall = el('input', { type: 'checkbox', name: 'recall_first', class: 'lrc-switch-field__input' });
-		recall.checked = !!p.recall_first;
-		var recallId = 'lrc-pool-recall-' + p.id;
-		recall.id = recallId;
 		var cap = el('input', { class: 'lrc-input', type: 'number', name: 'session_cap', min: '1', step: '1' });
 		cap.value = p.session_cap ? String(p.session_cap) : '';
 
@@ -856,15 +852,6 @@
 		body.appendChild(labeledField(t('Title'), title));
 		body.appendChild(labeledField(t('Description'), description));
 		body.appendChild(labeledField(t('Feedback'), feedback));
-		body.appendChild(el('div', { class: 'lrc-field' }, [
-			el('div', { class: 'lrc-switch-field' }, [
-				recall,
-				el('label', { 'for': recallId, class: 'lrc-switch-field__label' }, [
-					el('span', { class: 'lrc-switch-field__track', 'aria-hidden': 'true' }),
-					el('span', { class: 'lrc-switch-field__text', text: t('Recall first') })
-				])
-			])
-		]));
 		body.appendChild(labeledField(t('Session cap'), cap));
 
 		LRC.openDialog({
@@ -892,7 +879,6 @@
 						title: titleVal,
 						description: description.value,
 						feedback: feedback.value,
-						recall_first: recall.checked ? 1 : 0,
 						session_cap: capNum
 					}
 				}).then(function () {
@@ -961,13 +947,21 @@
 			var c = r.course;
 			var host = document.getElementById('lrc-ac-course');
 			host.textContent = '';
-			host.appendChild(el('h2', { text: c.title }));
-			host.appendChild(el('p', { text: c.description || '' }));
-			var pub = el('button', { class: 'lrc-btn lrc-btn--' + (c.published ? 'danger' : 'primary'), type: 'button', text: c.published ? t('Unpublish') : t('Publish') });
+			var pub = el('button', { class: 'lrc-btn lrc-btn--' + (c.published ? 'secondary' : 'primary') + ' lrc-ac-course-head__action', type: 'button', text: c.published ? t('Unpublish') : t('Publish') });
 			pub.addEventListener('click', function () {
 				LRC.api('/courses/' + courseId, { method: 'PUT', json: { published: !c.published } }).then(load).catch(LRC.handleError);
 			});
-			host.appendChild(pub);
+			var copy = el('div', { class: 'lrc-ac-course-head__copy' }, [
+				el('h2', { class: 'lrc-ac-course-head__title', text: c.title }),
+				c.description ? el('p', { class: 'lrc-ac-course-head__desc', text: c.description }) : null
+			]);
+			host.appendChild(el('div', { class: 'lrc-ac-course-head' }, [
+				copy,
+				el('div', { class: 'lrc-ac-course-head__side' }, [
+					c.published ? LRC.badge('success', t('Published')) : LRC.badge('warn', t('Draft')),
+					pub
+				])
+			]));
 		}).catch(LRC.handleError);
 		LRC.api('/courses/' + courseId + '/modules?author=1').then(function (r) {
 			modulesCache = r.modules || [];

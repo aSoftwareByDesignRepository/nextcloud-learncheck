@@ -219,7 +219,10 @@ test.describe('ATLAS happy-path journeys', () => {
 			await expect(courseSelect.locator(`option[value="${fixture.courseId}"]`)).toHaveCount(1);
 			await courseSelect.selectOption(String(fixture.courseId));
 			await managerPage.locator('#lrc-asg-target-type').selectOption('users');
-			await managerPage.locator('#lrc-asg-targets').fill(learner.uid);
+			await managerPage.locator('#lrc-asg-target-search').fill(learner.uid);
+			const targetOption = managerPage.locator('#lrc-asg-target-results [role="option"]').filter({ hasText: learner.uid }).first();
+			await expect(targetOption).toBeVisible({ timeout: 15_000 });
+			await targetOption.click();
 			await managerPage.locator('#lrc-asg-due').fill('2099-12-31');
 			const createResponse = managerPage.waitForResponse((response) =>
 				response.url().includes('/apps/learncheck/api/v1/assignments')
@@ -253,7 +256,9 @@ test.describe('ATLAS happy-path journeys', () => {
 				response.url().includes(`/apps/learncheck/api/v1/assignments/${assignment.id}/archive`)
 				&& response.request().method() === 'POST',
 			{ timeout: 15_000 });
-			await archiveCard.locator('.lrc-btn--danger').click();
+			await archiveCard.locator('.lrc-assignment-card__archive').click();
+			await expect(managerPage.locator('.lrc-dialog')).toBeVisible();
+			await managerPage.locator('.lrc-dialog button[type="submit"]').click();
 			expect((await archiveResponse).status()).toBe(200);
 			await expect(managerPage.locator('#lrc-asg-list .lrc-card').filter({ hasText: mark })).toHaveCount(0);
 			const reread = await api(managerPage, 'GET', `/courses/${fixture.courseId}/assignments`);

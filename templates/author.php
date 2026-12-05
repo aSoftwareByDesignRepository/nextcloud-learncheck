@@ -15,7 +15,7 @@
 					<p id="lrc-new-title-hint" class="lrc-form-help"><?php p($l->t('Name the skill or obligation learners should master.')); ?></p>
 					<p id="lrc-new-title-error" class="lrc-field-error" hidden></p>
 				</div>
-				<button id="lrc-new-course" class="lrc-btn lrc-btn--primary" type="submit"><?php p($l->t('Create course')); ?></button>
+				<button id="lrc-new-course" class="lrc-btn lrc-btn--primary lrc-author-create__submit" type="submit"><?php p($l->t('Create course')); ?></button>
 			</div>
 			<details class="lrc-author-create__more">
 				<summary><?php p($l->t('More options')); ?></summary>

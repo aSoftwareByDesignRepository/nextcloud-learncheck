@@ -59,19 +59,19 @@
 		}
 		if (m.kind === 'lesson') {
 			return el('button', {
-				class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('Open'),
+				class: 'lrc-btn lrc-btn--secondary lrc-module__action', type: 'button', text: t('Open'),
 				'data-open': m.id, 'aria-label': t('Open lesson') + ': ' + m.title,
 				'aria-expanded': 'false'
 			});
 		}
 		if (m.kind === 'ack') {
 			return el('button', {
-				class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('I acknowledge'),
+				class: 'lrc-btn lrc-btn--primary lrc-module__action', type: 'button', text: t('I acknowledge'),
 				'data-ack': m.id, 'aria-label': t('Acknowledge') + ': ' + m.title
 			});
 		}
 		return el('button', {
-			class: 'lrc-btn lrc-btn--primary', type: 'button',
+			class: 'lrc-btn lrc-btn--primary lrc-module__action', type: 'button',
 			text: m.kind === 'exam' ? t('Start exam') : t('Start quiz'),
 			'data-start': m.id,
 			'aria-label': (m.kind === 'exam' ? t('Start exam') : t('Start quiz')) + ': ' + m.title

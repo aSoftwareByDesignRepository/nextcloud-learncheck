@@ -79,6 +79,28 @@
 		return hay.indexOf(q) !== -1;
 	}
 
+	function formatDate(value) {
+		if (!value) return '';
+		var dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
+		var date = dateOnly
+			? new Date(parseInt(dateOnly[1], 10), parseInt(dateOnly[2], 10) - 1, parseInt(dateOnly[3], 10))
+			: new Date(value);
+		if (isNaN(date.getTime())) return String(value);
+		return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+	}
+
+	function recurrenceLabel(months) {
+		months = parseInt(months, 10) || 0;
+		return months > 0 ? t('Every %s months', [String(months)]) : t('One-time');
+	}
+
+	function assignmentMeta(label, value) {
+		return el('div', { class: 'lrc-assignment-card__meta-item' }, [
+			el('span', { class: 'lrc-assignment-card__meta-label', text: label }),
+			el('strong', { class: 'lrc-assignment-card__meta-value', text: value })
+		]);
+	}
+
 	function render(params) {
 		var visible = assignments.filter(function (row) { return matches(row, params || new URLSearchParams()); });
 		host.textContent = '';
@@ -86,20 +108,34 @@
 		count.textContent = assignments.length ? t('Showing %s of %s assignments', [String(visible.length), String(assignments.length)]) : '';
 		visible.forEach(function (row) {
 			var a = row.assignment;
-			var card = el('div', { class: 'lrc-card lrc-assignment-card' }, [
-				el('div', { class: 'lrc-course-card__top' }, [
-					el('h2', { class: 'lrc-course-card__title', text: a.title || row.course.title }),
-					LRC.badge('info', '#' + a.id)
+			var title = a.title || row.course.title;
+			var card = el('article', { class: 'lrc-card lrc-assignment-card' }, [
+				el('div', { class: 'lrc-assignment-card__head' }, [
+					el('div', { class: 'lrc-assignment-card__identity' }, [
+						el('span', { class: 'lrc-assignment-card__eyebrow', text: t('Assignment #%s', [String(a.id)]) }),
+						el('h2', { class: 'lrc-assignment-card__title', text: title })
+					]),
+					LRC.badge(a.mandatory ? 'danger' : 'info', a.mandatory ? t('Mandatory') : t('Voluntary'))
 				]),
-				el('p', { class: 'lrc-course-card__desc', text: row.course.title }),
-				el('p', { class: 'lrc-muted', text: a.due_at ? t('Due') + ': ' + a.due_at : t('No due date') })
+				el('div', { class: 'lrc-assignment-card__meta' }, [
+					assignmentMeta(t('Course'), row.course.title),
+					assignmentMeta(t('Due'), a.due_at ? formatDate(a.due_at) : t('No due date')),
+					assignmentMeta(t('Renewal'), recurrenceLabel(a.recur_months))
+				])
 			]);
-			var actions = el('div', { class: 'lrc-btn-row' });
-			var btn = el('button', { class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('Matrix') });
+			var actions = el('div', { class: 'lrc-assignment-card__actions' });
+			var btn = el('button', { class: 'lrc-btn lrc-btn--secondary lrc-assignment-card__action', type: 'button', text: t('View compliance') });
 			btn.addEventListener('click', function () { matrix(a.id); });
-			var arch = el('button', { class: 'lrc-btn lrc-btn--danger', type: 'button', text: t('Archive') });
+			var arch = el('button', { class: 'lrc-btn lrc-btn--ghost lrc-assignment-card__action lrc-assignment-card__archive', type: 'button', text: t('Archive') });
 			arch.addEventListener('click', function () {
-				LRC.api('/assignments/' + a.id + '/archive', { method: 'POST', json: {} }).then(load).catch(LRC.handleError);
+				LRC.confirmDialog(
+					t('Archive assignment?'),
+					t('Learners keep their completion history, but this assignment will no longer create new work.'),
+					{ confirmLabel: t('Archive'), danger: true }
+				).then(function (confirmed) {
+					if (!confirmed) return;
+					LRC.api('/assignments/' + a.id + '/archive', { method: 'POST', json: {} }).then(load).catch(LRC.handleError);
+				});
 			});
 			actions.appendChild(btn); actions.appendChild(arch);
 			card.appendChild(actions);
@@ -123,24 +159,84 @@
 		}).catch(LRC.handleError);
 	}
 
+	function statusBadge(status) {
+		var labels = {
+			scheduled: t('Scheduled'),
+			open: t('Open'),
+			in_progress: t('In progress'),
+			done: t('Done'),
+			overdue: t('Overdue'),
+			expired_renewal: t('Renewal expired'),
+			declined: t('Declined'),
+			waived: t('Waived'),
+			removed: t('Removed')
+		};
+		var variants = {
+			scheduled: 'neutral',
+			open: 'warn',
+			in_progress: 'info',
+			done: 'success',
+			overdue: 'danger',
+			expired_renewal: 'danger',
+			declined: 'neutral',
+			waived: 'neutral',
+			removed: 'neutral'
+		};
+		return LRC.badge(variants[status] || 'neutral', labels[status] || status);
+	}
+
+	function personCell(row) {
+		var displayName = row.display_name || row.user_id;
+		var children = [el('strong', { class: 'lrc-assignment-matrix__person-name', text: displayName })];
+		if (displayName !== row.user_id) {
+			children.push(el('span', { class: 'lrc-assignment-matrix__person-id', text: row.user_id }));
+		}
+		return el('td', { 'data-label': t('Person'), class: 'lrc-assignment-matrix__person' }, children);
+	}
+
 	function matrix(id) {
 		LRC.api('/assignments/' + id + '/matrix').then(function (r) {
 			var matrixHost = document.getElementById('lrc-asg-matrix');
+			var assignment = r.assignment || {};
+			var entry = assignments.filter(function (item) { return item.assignment.id === id; })[0];
+			var courseTitle = entry ? entry.course.title : '';
+			var rows = r.rows || [];
 			matrixHost.hidden = false;
 			matrixHost.textContent = '';
-			matrixHost.appendChild(el('h2', { class: 'lrc-section-title', text: t('Compliance matrix') }));
-			var table = el('table', { class: 'lrc-table' });
-			table.appendChild(el('tr', {}, [el('th', { text: t('User') }), el('th', { text: t('Status') }), el('th', { text: t('Due') }), el('th', { text: t('Done') })]));
-			(r.rows || []).forEach(function (row) {
-				table.appendChild(el('tr', {}, [
-					el('td', { text: row.user_id }),
-					el('td', { text: row.status }),
-					el('td', { text: row.due_at || '—' }),
-					el('td', { text: row.completed_at || '—' })
+			matrixHost.classList.add('lrc-assignment-matrix');
+			matrixHost.appendChild(el('div', { class: 'lrc-assignment-matrix__head' }, [
+				el('div', { class: 'lrc-assignment-matrix__heading' }, [
+					el('span', { class: 'lrc-assignment-card__eyebrow', text: courseTitle }),
+					el('h2', { class: 'lrc-assignment-matrix__title', text: assignment.title || t('Compliance matrix') }),
+					el('p', { class: 'lrc-assignment-matrix__intro', text: t('Completion status for every assigned person.') })
+				]),
+				el('a', { class: 'lrc-btn lrc-btn--secondary lrc-assignment-matrix__export', href: LRC.appBase() + '/api/v1/assignments/' + id + '/matrix.csv', text: t('Export CSV') })
+			]));
+			if (!rows.length) {
+				matrixHost.appendChild(el('div', { class: 'lrc-assignment-matrix__empty' }, [
+					el('strong', { text: t('No assigned people yet') }),
+					el('p', { text: t('People will appear here after the assignment audience is resolved.') })
 				]));
-			});
-			matrixHost.appendChild(el('div', { class: 'lrc-table-wrap' }, [table]));
-			matrixHost.appendChild(el('a', { class: 'lrc-btn lrc-btn--secondary', href: LRC.appBase() + '/api/v1/assignments/' + id + '/matrix.csv', text: t('Export CSV') }));
+			} else {
+				var table = el('table', { class: 'lrc-table lrc-table--responsive lrc-assignment-matrix__table' });
+				table.appendChild(el('thead', {}, [el('tr', {}, [
+					el('th', { scope: 'col', text: t('Person') }),
+					el('th', { scope: 'col', text: t('Status') }),
+					el('th', { scope: 'col', text: t('Due') }),
+					el('th', { scope: 'col', text: t('Done') })
+				])]));
+				var tbody = el('tbody');
+				rows.forEach(function (row) {
+					tbody.appendChild(el('tr', {}, [
+						personCell(row),
+						el('td', { 'data-label': t('Status') }, [statusBadge(row.status)]),
+						el('td', { 'data-label': t('Due'), text: row.due_at ? formatDate(row.due_at) : '—' }),
+						el('td', { 'data-label': t('Done'), text: row.completed_at ? formatDate(row.completed_at) : '—' })
+					]));
+				});
+				table.appendChild(tbody);
+				matrixHost.appendChild(el('div', { class: 'lrc-table-wrap lrc-assignment-matrix__table-wrap' }, [table]));
+			}
 			matrixHost.scrollIntoView({ block: 'nearest' });
 		}).catch(LRC.handleError);
 	}

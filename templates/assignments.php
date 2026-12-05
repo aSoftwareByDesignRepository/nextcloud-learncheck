@@ -38,7 +38,7 @@
 		<h2 class="lrc-list-head__title"><?php p($l->t('Assignments')); ?></h2>
 		<span id="lrc-asg-count" class="lrc-list-head__count" aria-live="polite"></span>
 	</div>
-	<div id="lrc-asg-list" class="lrc-card-grid" aria-live="polite"></div>
+	<div id="lrc-asg-list" class="lrc-card-grid lrc-assignment-grid" aria-live="polite"></div>
 	<div id="lrc-asg-empty" class="lrc-empty-state" hidden>
 		<h2 class="lrc-empty-state__title"><?php p($l->t('No assignments match your filters')); ?></h2>
 		<p class="lrc-empty-state__text"><?php p($l->t('Try different filters or create a new assignment below.')); ?></p>

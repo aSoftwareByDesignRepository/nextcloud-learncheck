@@ -8,10 +8,12 @@
 	var state = {
 		questions: [], idx: 0, done: false, answered: false, answering: false,
 		feedback: null, finishing: false, timerIv: null, announced: {},
-		questionStartedAt: Date.now(), loadError: null,
-		confidence: null, recall: null, recallRevealed: false,
-		confidenceEnabled: false, recallFirst: false
+		questionStartedAt: Date.now(), loadError: null
 	};
+
+	// Track the last selected option id so the chosen answer stays
+	// visibly checked across re-renders (no flash, no lost selection).
+	var lastSelected = null;
 
 	function text(v) {
 		return (v === null || v === undefined) ? '' : String(v);
@@ -46,43 +48,39 @@
 		if (q.type === 'ordering') {
 			return (Array.isArray(answer) ? answer : [answer]).map(text).join(' → ');
 		}
-		if (typeof answer === 'object') return text(answer.text !== undefined ? answer.text : answer.value);
 		return text(answer);
 	}
 
 	function fmtCorrect(q) {
-		var c = q.correct_answer;
-		if (c === null || c === undefined) return t('Not available');
-		if (q.type === 'single') return optionText(q, c);
-		if (q.type === 'multi') return (Array.isArray(c) ? c : [c]).map(function (id) { return optionText(q, id); }).join(', ');
-		if (q.type === 'truefalse') return c ? t('True') : t('False');
-		if (q.type === 'freetext') return (Array.isArray(c) ? c : [c]).map(text).join(', ');
-		if (q.type === 'numeric' && typeof c === 'object') return text(c.value);
-		if (q.type === 'ordering') return (Array.isArray(c) ? c : [c]).map(text).join(' → ');
-		return text(c);
+		if (q.type === 'single') return optionText(q, q.correct);
+		if (q.type === 'multi') return (q.correct || []).map(optionText).join(', ');
+		if (q.type === 'truefalse') return q.correct ? t('True') : t('False');
+		if (q.type === 'ordering') return (q.payload.items || []).map(text).join(' → ');
+		return '';
 	}
 
 	function clearValidation() {
-		var old = document.querySelector('[data-lrc-session-local-error]');
-		if (old) old.remove();
+		var err = document.getElementById('lrc-validation-error');
+		if (err) err.hidden = true;
+		var form = document.getElementById('lrc-session-form');
+		if (form) Array.prototype.forEach.call(form.querySelectorAll('.lrc-field-error'), function (e) { e.classList.remove('lrc-field-error'); });
 	}
 
 	function showValidation(message, input) {
-		clearValidation();
-		if (input) LRC.markFieldError(input, message);
-		var box = el('div', {
-			class: 'lrc-callout lrc-callout--warning', role: 'alert',
-			'data-lrc-session-local-error': '1'
-		}, [el('p', { class: 'lrc-callout__title', text: message })]);
-		var form = document.getElementById('lrc-session-form');
-		if (form) form.appendChild(box);
-		if (input) input.focus();
+		var err = document.getElementById('lrc-validation-error');
+		if (!err) return;
+		err.hidden = false;
+		var msg = err.querySelector('.lrc-empty-state__text');
+		if (msg) msg.textContent = message;
+		if (input) {
+			input.classList.add('lrc-field-error');
+			input.focus();
+		}
 	}
 
 	function setControlsDisabled(disabled) {
 		var form = document.getElementById('lrc-session-form');
-		if (!form) return;
-		Array.prototype.forEach.call(form.querySelectorAll('input,textarea,button'), function (c) { c.disabled = disabled; });
+		if (form) Array.prototype.forEach.call(form.querySelectorAll('input,textarea,button'), function (c) { c.disabled = disabled; });
 		var nav = document.getElementById('lrc-session-nav');
 		if (nav) Array.prototype.forEach.call(nav.querySelectorAll('button'), function (b) { b.disabled = disabled; });
 	}
@@ -102,12 +100,19 @@
 		fs.appendChild(el('legend', { text: choiceLegend(q) }));
 		opts.forEach(function (o, i) {
 			var id = 'lrc-answer-' + state.idx + '-' + i;
+			var alreadySelected = state.answered && lastSelected !== null
+				? lastSelected === o.id
+				: false;
 			var input = el('input', {
 				type: inputType, name: 'lrc-answer-' + state.idx, value: o.id, id: id,
-				disabled: state.answering || state.answered
+				disabled: state.answering || state.answered,
+				checked: alreadySelected ? true : null
 			});
 			if (q.type !== 'multi') {
-				input.addEventListener('change', function () { submitAnswer(); });
+				input.addEventListener('change', function () {
+					lastSelected = o.id;
+					submitAnswer();
+				});
 			}
 			fs.appendChild(el('label', { class: 'lrc-option', 'for': id }, [
 				input, el('span', { text: text(o.text || o.id) })
@@ -128,113 +133,93 @@
 				name: 'lrc-answer-text', required: 'required'
 			});
 		}
-		input.disabled = state.answering || state.answered;
-		input.addEventListener('input', function () { LRC.clearFieldError(input); clearValidation(); });
 		return el('div', { class: 'lrc-field' }, [label, input]);
 	}
 
 	function refreshOrderingButtons(ol) {
-		Array.prototype.forEach.call(ol.children, function (li, i) {
+		Array.prototype.forEach.call(ol.querySelectorAll('.lrc-ordering__item'), function (li, i) {
 			var up = li.querySelector('[data-move="up"]');
 			var down = li.querySelector('[data-move="down"]');
-			if (up) up.disabled = state.answering || state.answered || i === 0;
-			if (down) down.disabled = state.answering || state.answered || i === ol.children.length - 1;
+			if (up) up.disabled = i === 0;
+			if (down) down.disabled = i === ol.children.length - 1;
 		});
 	}
 
 	function buildOrdering(q) {
-		var fs = el('fieldset', { class: 'lrc-fieldset' });
-		fs.appendChild(el('legend', { text: t('Put the items in the correct order') }));
-		var live = el('p', { class: 'lrc-sr-only', role: 'status', 'aria-live': 'polite' });
+		var items = (q.payload && q.payload.items) || [];
 		var ol = el('ol', { class: 'lrc-ordering' });
-		var items = ((q.payload && q.payload.items) || []).map(text);
-		items.forEach(function (item) {
+		items.forEach(function (item, i) {
 			var li = el('li', { class: 'lrc-ordering__item', 'data-item': item });
-			var label = el('span', { text: item });
-			var up = el('button', {
-				class: 'lrc-btn lrc-btn--ghost lrc-btn--sm', type: 'button', 'data-move': 'up',
-				'aria-label': t('Move up') + ': ' + item, text: t('Up')
-			});
-			var down = el('button', {
-				class: 'lrc-btn lrc-btn--ghost lrc-btn--sm', type: 'button', 'data-move': 'down',
-				'aria-label': t('Move down') + ': ' + item, text: t('Down')
-			});
-			up.addEventListener('click', function () { moveOrdering(ol, li, -1, live); });
-			down.addEventListener('click', function () { moveOrdering(ol, li, 1, live); });
-			li.appendChild(label); li.appendChild(up); li.appendChild(down);
+			li.appendChild(el('span', { class: 'lrc-ordering__handle', 'aria-hidden': 'true', text: '☰' }));
+			li.appendChild(el('span', { class: 'lrc-ordering__text', text: text(item) }));
+			var up = el('button', { class: 'lrc-btn lrc-btn--ghost lrc-btn--sm', type: 'button', 'data-move': 'up', 'aria-label': t('Move up') + ': ' + text(item), text: t('Up') });
+			var down = el('button', { class: 'lrc-btn lrc-btn--ghost lrc-btn--sm', type: 'button', 'data-move': 'down', 'aria-label': t('Move down') + ': ' + text(item), text: t('Down') });
+			up.addEventListener('click', function () { moveOrdering(ol, li, -1); });
+			down.addEventListener('click', function () { moveOrdering(ol, li, 1); });
+			li.appendChild(up); li.appendChild(down);
 			ol.appendChild(li);
 		});
 		refreshOrderingButtons(ol);
-		fs.appendChild(ol);
-		fs.appendChild(el('p', { class: 'lrc-hint', text: t('Use the Up and Down buttons to arrange the items, then check your answer.') }));
-		fs.appendChild(live);
-		return fs;
+		return el('div', { class: 'lrc-field' }, [ol]);
 	}
 
-	function moveOrdering(ol, li, dir, live) {
-		if (state.answering || state.answered) return;
-		if (dir < 0 && li.previousElementSibling) ol.insertBefore(li, li.previousElementSibling);
-		if (dir > 0 && li.nextElementSibling) ol.insertBefore(li.nextElementSibling, li);
+	function moveOrdering(ol, li, dir) {
+		var index = Array.prototype.indexOf.call(ol.children, li);
+		var target = index + dir;
+		if (target < 0 || target >= ol.children.length) return;
+		ol.insertBefore(li, dir === -1 ? ol.children[target] : ol.children[target + 1]);
 		refreshOrderingButtons(ol);
-		var pos = Array.prototype.indexOf.call(ol.children, li) + 1;
-		live.textContent = t('Moved to position') + ' ' + pos;
-		var btn = li.querySelector(dir < 0 ? '[data-move="up"]' : '[data-move="down"]');
-		if (btn && !btn.disabled) btn.focus();
 	}
 
 	function appLink(path) {
-		if (!path) return '#';
-		var prefix = '/apps/learncheck';
-		if (String(path).indexOf(prefix) === 0) return LRC.appBase() + String(path).slice(prefix.length);
-		return path;
+		var base = (window.OC && OC.linkTo) ? OC.linkTo('apps', 'learncheck') : '/apps/learncheck';
+		return base + path;
 	}
 
 	function remediationView(remediation) {
-		if (!remediation || !remediation.objective) return null;
-		var children = [
-			el('p', { class: 'lrc-callout__title', text: t('Targeted next step') }),
-			el('p', { text: remediation.objective.title || t('Review this objective') })
-		];
-		var actions = el('div', { class: 'lrc-actions' });
-		if (remediation.practice_deeplink) {
-			actions.appendChild(el('a', { class: 'lrc-btn lrc-btn--primary', href: appLink(remediation.practice_deeplink), text: t('Practice this objective'), 'data-remediation-action': 'practice' }));
+		if (!remediation) return null;
+		var kind = remediation.kind || 'info';
+		var box = el('div', { class: 'lrc-callout lrc-callout--' + kind, role: 'status', 'aria-live': 'polite' });
+		box.appendChild(el('p', { class: 'lrc-callout__title', text: t('Additional help') }));
+		box.appendChild(el('p', { text: remediation.message }));
+		if (remediation.link) {
+			box.appendChild(el('a', { class: 'lrc-btn lrc-btn--secondary', href: appLink(remediation.link), target: '_blank', text: t('Open course section') }));
 		}
-		if (remediation.lesson_module_id) {
-			actions.appendChild(el('a', { class: 'lrc-btn lrc-btn--ghost', href: LRC.appBase() + '/course/' + (remediation.course_id || '') + '#module-' + remediation.lesson_module_id, text: t('Open the lesson') }));
-		}
-		if (actions.children.length) children.push(actions);
-		return el('div', { class: 'lrc-callout lrc-callout--info lrc-remediation' }, children);
+		return box;
 	}
 
 	function optionFeedbackList(rows) {
-		if (!Array.isArray(rows) || !rows.length) return null;
-		var list = el('div', { class: 'lrc-option-feedback' });
-		rows.forEach(function (row) {
-			if (!row || (!row.feedback && !(row.misconception && row.misconception.title))) return;
-			var bits = [];
-			if (row.misconception && row.misconception.title) {
-				bits.push(el('p', { class: 'lrc-option-feedback__misconception', text: row.misconception.title }));
-			}
-			if (row.feedback) bits.push(el('p', { text: row.feedback }));
-			if (bits.length) list.appendChild(el('div', { class: 'lrc-option-feedback__item' }, bits));
+		if (!rows || !rows.length) return null;
+		var ul = el('ul', { class: 'lrc-feedback-list' });
+		rows.forEach(function (r) {
+			var li = el('li', { class: 'lrc-feedback-item' });
+			var icon = r.correct ? '✓' : '✗';
+			li.appendChild(el('span', { class: 'lrc-feedback-icon', 'aria-hidden': 'true', text: icon }));
+			li.appendChild(el('span', { class: 'lrc-feedback-text', text: r.message }));
+			ul.appendChild(li);
 		});
-		return list.children.length ? list : null;
+		return ul;
 	}
 
 	function learningHelpButton(responseId, source) {
 		if (!responseId) return null;
-		var btn = el('button', { class: 'lrc-btn lrc-btn--ghost lrc-btn--sm', type: 'button', text: t('I do not understand this explanation'), 'data-learning-help': source || 'immediate' });
+		var btn = el('button', {
+			class: 'lrc-btn lrc-btn--secondary', type: 'button',
+			text: t('Why is this wrong?'),
+			'data-response-id': responseId,
+			'data-source': source
+		});
 		btn.addEventListener('click', function () {
-			btn.disabled = true;
-			LRC.api('/responses/' + responseId + '/learning-help', { method: 'POST', json: { source: source || 'immediate' } })
-				.then(function () {
-					btn.textContent = t('Learning help noted');
-					LRC.toast(t('Learning help noted. Your answer history was not changed.'), 'success');
+			LRC.api('/responses/' + responseId + '/learning-help', { method: 'POST', json: { source: source } })
+				.then(function (r) {
+					var modal = LRC.openDialog({
+						title: t('Learning help'),
+						body: r.html || r.message,
+						submitLabel: t('Close'),
+						onSubmit: function () { return true; }
+					});
 				})
-				.catch(function (e) {
-					btn.disabled = false;
-					LRC.handleError(e);
-				});
+				.catch(LRC.handleError);
 		});
 		return btn;
 	}
@@ -242,7 +227,7 @@
 	function feedbackView() {
 		var r = state.feedback;
 		if (!r) return null;
-		var kind = 'info', title = t('Answer saved');
+		var kind = 'info', title = '';
 		if (r.correct === true) { kind = 'success'; title = t('Correct'); }
 		else if (r.correct === false) { kind = 'warning'; title = t('Not quite'); }
 		else if (r.needs_review) { title = t('Answer sent for review'); }
@@ -260,77 +245,6 @@
 			if (help) box.appendChild(el('div', { class: 'lrc-actions' }, [help]));
 		}
 		return box;
-	}
-
-	function confidenceView() {
-		if (!state.confidenceEnabled) return null;
-		var fs = el('fieldset', { class: 'lrc-confidence' });
-		fs.appendChild(el('legend', { class: 'lrc-confidence__legend', text: t('How confident are you?') }));
-		fs.appendChild(el('p', { class: 'lrc-hint', text: t('Optional — skip if you prefer.') }));
-		var row = el('div', { class: 'lrc-confidence__row' });
-		[
-			[0, t('Guessing')],
-			[1, t('Unsure')],
-			[2, t('Sure')]
-		].forEach(function (pair) {
-			var value = pair[0];
-			var selected = state.confidence === value;
-			var btn = el('button', {
-				class: 'lrc-confidence__chip' + (selected ? ' is-selected' : ''),
-				type: 'button',
-				'aria-pressed': selected ? 'true' : 'false',
-				text: pair[1]
-			});
-			btn.addEventListener('click', function () {
-				state.confidence = state.confidence === value ? null : value;
-				Array.prototype.forEach.call(row.children, function (chip, i) {
-					var on = state.confidence === [0, 1, 2][i];
-					chip.classList.toggle('is-selected', on);
-					chip.setAttribute('aria-pressed', on ? 'true' : 'false');
-				});
-			});
-			row.appendChild(btn);
-		});
-		fs.appendChild(row);
-		return fs;
-	}
-
-	function recallPanel(q) {
-		var sid = 'lrc-recall-' + state.idx;
-		var section = el('section', { class: 'lrc-recall', 'aria-labelledby': sid });
-		section.appendChild(el('h3', { class: 'lrc-recall__title', id: sid, text: t('Commit to an answer before seeing the options') }));
-		section.appendChild(el('p', { class: 'lrc-hint', text: t('Say or type your answer first. The options stay hidden until you are ready.') }));
-		var inputId = sid + '-text';
-		section.appendChild(el('label', { class: 'lrc-label', 'for': inputId, text: t('Optional: type your recall attempt') }));
-		var input = el('input', {
-			class: 'lrc-input', id: inputId, type: 'text', autocomplete: 'off',
-			placeholder: t('Your recall attempt (optional)')
-		});
-		section.appendChild(input);
-		var actions = el('div', { class: 'lrc-recall__actions' });
-		var commit = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('I have an answer') });
-		commit.addEventListener('click', function () {
-			var typed = text(input.value).trim();
-			// Raw typed recall is never sent or persisted for non-freetext
-			// questions (FM-05): only the mode/commit flags travel.
-			state.recall = {
-				mode: typed !== '' ? 'typed_recall' : 'mental_commit',
-				committed: true,
-				options_revealed: true
-			};
-			state.recallRevealed = true;
-			render();
-		});
-		var reveal = el('button', { class: 'lrc-btn lrc-btn--ghost', type: 'button', text: t('Show options without committing') });
-		reveal.addEventListener('click', function () {
-			state.recall = { mode: 'reveal_without_commit', committed: false, options_revealed: true };
-			state.recallRevealed = true;
-			render();
-		});
-		actions.appendChild(commit);
-		actions.appendChild(reveal);
-		section.appendChild(actions);
-		return section;
 	}
 
 	function render() {
@@ -353,30 +267,13 @@
 		status.textContent = t('Question') + ' ' + (state.idx + 1) + ' / ' + state.questions.length;
 		var heading = el('h2', { class: 'lrc-question__stem', text: q.stem, tabindex: '-1' });
 		qHost.appendChild(heading);
-		var recallGate = q.recall_first === true && !state.recallRevealed && !state.answered;
-		if (recallGate) {
-			qHost.appendChild(recallPanel(q));
-		} else {
-			var form = el('form', { class: 'lrc-question__form', id: 'lrc-session-form' });
-			form.addEventListener('submit', function (ev) { ev.preventDefault(); submitAnswer(); });
-			var confidence = confidenceView();
-			if (confidence) form.appendChild(confidence);
-			if (q.type === 'single' || q.type === 'multi' || q.type === 'truefalse') form.appendChild(buildChoices(q));
-			else if (q.type === 'numeric' || q.type === 'freetext') form.appendChild(buildTextAnswer(q));
-			else if (q.type === 'ordering') form.appendChild(buildOrdering(q));
-			else form.appendChild(el('p', { class: 'lrc-callout lrc-callout--warning', text: t('This question type is not supported here.') }));
-			qHost.appendChild(form);
-			if (q.recall_first === true && state.recallRevealed && !state.answered) {
-				qHost.appendChild(el('p', {
-					class: 'lrc-sr-only', role: 'status', 'aria-live': 'polite',
-					text: t('Options revealed')
-				}));
-				setTimeout(function () {
-					var first = form.querySelector('input, textarea, .lrc-ordering__item button');
-					if (first) first.focus();
-				}, 0);
-			}
-		}
+		var form = el('form', { class: 'lrc-question__form', id: 'lrc-session-form' });
+		form.addEventListener('submit', function (ev) { ev.preventDefault(); submitAnswer(); });
+		if (q.type === 'single' || q.type === 'multi' || q.type === 'truefalse') form.appendChild(buildChoices(q));
+		else if (q.type === 'numeric' || q.type === 'freetext') form.appendChild(buildTextAnswer(q));
+		else if (q.type === 'ordering') form.appendChild(buildOrdering(q));
+		else form.appendChild(el('p', { class: 'lrc-callout lrc-callout--warning', text: t('This question type is not supported here.') }));
+		qHost.appendChild(form);
 		var fb = feedbackView();
 		if (fb) qHost.appendChild(fb);
 
@@ -389,7 +286,7 @@
 		flagBtn.addEventListener('click', function () { reportQuestion(q, flagBtn); });
 		nav.appendChild(flagBtn);
 
-		if (!state.answered && !recallGate) {
+		if (!state.answered) {
 			if (q.type !== 'single' && q.type !== 'truefalse') {
 				var check = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'submit', form: 'lrc-session-form', text: t('Check answer'), disabled: state.answering });
 				nav.appendChild(check);
@@ -403,7 +300,7 @@
 				if (last) finish();
 				else {
 					state.idx++; state.answered = false; state.feedback = null; state.questionStartedAt = Date.now();
-					state.confidence = null; state.recall = null; state.recallRevealed = false;
+					lastSelected = null;
 					render();
 				}
 			});
@@ -455,8 +352,6 @@
 			client_uuid: q._uuid,
 			elapsed_ms: Math.max(0, Date.now() - state.questionStartedAt)
 		};
-		if (state.confidence !== null) payload.confidence = state.confidence;
-		if (state.recall) payload.recall = state.recall;
 		LRC.api('/attempts/' + attemptId + '/responses', {
 			method: 'POST',
 			json: payload
@@ -474,210 +369,174 @@
 
 	function reportQuestion(q, btn) {
 		if (!LRC.inputDialog) return;
-		LRC.inputDialog(t('Report this question'), t('What is wrong with this question?'), {
+		LRC.inputDialog({
+			title: t('Report question'),
+			label: t('Reason (optional)'),
+			placeholder: t('What is wrong with this question?'),
 			submitLabel: t('Send report'),
-			placeholder: t('For example: wrong answer, typo, unclear wording')
-		}).then(function (reason) {
-			if (!reason) return;
-			btn.disabled = true;
-			LRC.api('/questions/' + q.question_id + '/flag', { method: 'POST', json: { reason: reason } })
-				.then(function () {
-					q._flagged = true;
-					btn.textContent = t('Question reported');
-					LRC.toast(t('Thank you — the question was reported.'), 'success');
-				})
-				.catch(function (e) { btn.disabled = false; LRC.handleError(e); });
+			onSubmit: function (val) {
+				var payload = { question_id: q.question_id, reason: val || '' };
+				LRC.api('/questions/' + q.question_id + '/report', { method: 'POST', json: payload })
+					.then(function () {
+						q._flagged = true;
+						btn.disabled = true;
+						btn.textContent = t('Question reported');
+						LRC.toast(t('Report sent. Thank you!'), 'success');
+					})
+					.catch(LRC.handleError);
+			}
 		});
 	}
 
 	function finish() {
-		if (state.finishing) return;
-		state.finishing = true;
-		var learningDebrief = null;
-		LRC.api('/attempts/' + attemptId + '/submit', { method: 'POST', json: {} })
-			.then(function (submitResult) {
-				learningDebrief = (submitResult && submitResult.learning_debrief) || null;
-				return LRC.api('/attempts/' + attemptId);
-			})
+		var qHost = document.getElementById('lrc-session-question');
+		var nav = document.getElementById('lrc-session-nav');
+		var status = document.getElementById('lrc-session-status');
+		var result = document.getElementById('lrc-session-result');
+		qHost.hidden = true; nav.hidden = true; status.textContent = '';
+		LRC.api('/attempts/' + attemptId + '/submit', { method: 'POST' })
 			.then(function (r) {
-				state.finishing = false;
 				state.done = true;
-				stopTimer();
-				renderResult(r.attempt || {}, (r.attempt && r.attempt.questions) || [], null, learningDebrief);
+				renderResult(r.attempt, r.questions || [], null, r.learning_debrief);
+				result.hidden = false;
+				result.focus();
 			})
 			.catch(function (e) {
-				state.finishing = false;
 				LRC.handleError(e);
+				LRC.toast(t('Could not submit session. Please try again.'), 'error');
 			});
 	}
 
 	function resultBadge(q) {
-		var r = q.response;
-		if (!r) return el('span', { class: 'lrc-badge lrc-badge--neutral' }, [el('span', { class: 'lrc-badge__dot' }), textNode(t('Unanswered'))]);
-		if (r.needs_review) return el('span', { class: 'lrc-badge lrc-badge--warn' }, [el('span', { class: 'lrc-badge__dot' }), textNode(t('Needs review'))]);
-		if (r.correct === 1 || r.correct === true) return el('span', { class: 'lrc-badge lrc-badge--success' }, [el('span', { class: 'lrc-badge__dot' }), textNode(t('Correct'))]);
-		return el('span', { class: 'lrc-badge lrc-badge--danger' }, [el('span', { class: 'lrc-badge__dot' }), textNode(t('Incorrect'))]);
+		if (q.correct === true) return el('span', { class: 'lrc-badge lrc-badge--success', text: t('Correct') });
+		if (q.correct === false) return el('span', { class: 'lrc-badge lrc-badge--warning', text: t('Not quite') });
+		if (q.needs_review) return el('span', { class: 'lrc-badge lrc-badge--info', text: t('Under review') });
+		return el('span', { class: 'lrc-badge lrc-badge--info', text: t('Answered') });
 	}
 
 	function textNode(s) {
-		return document.createTextNode(s);
+		return document.createTextNode(s === null || s === undefined ? '' : String(s));
 	}
 
 	function dlRow(term, value) {
-		return el('div', { class: 'lrc-dl__row' }, [el('dt', { text: term }), el('dd', { text: value })]);
+		var dt = el('dt', { text: term });
+		var dd = el('dd', { text: value });
+		return [dt, dd];
 	}
 
 	function selectedOptionFeedback(q) {
-		var options = (q.payload && q.payload.options) || [];
-		var answer = q.response ? q.response.payload : null;
-		var selected = {};
-		if (q.type === 'single') selected[String(answer)] = true;
-		else if (q.type === 'multi') (Array.isArray(answer) ? answer : []).forEach(function (id) { selected[String(id)] = true; });
-		else return [];
-		return options.filter(function (o) { return selected[String(o.id)] === true; }).map(function (o) {
-			return {
-				option_id: o.id,
-				selected: true,
-				correct: o.correct === true,
-				feedback: o.feedback || null,
-				misconception: o.misconception_code ? { code: o.misconception_code, title: o.misconception_code } : null
-			};
-		});
+		if (!q.response || !q.response.option_feedback) return null;
+		var fb = q.response.option_feedback.filter(function (r) { return r.id === q.response.answer; });
+		return fb.length ? optionFeedbackList(fb) : null;
 	}
 
 	function reviewCard(q, i) {
-		var card = el('article', { class: 'lrc-card' });
-		var body = el('div', { class: 'lrc-card__body' });
-		body.appendChild(el('h3', { class: 'lrc-card__title', text: (i + 1) + '. ' + text(q.stem) }));
-		body.appendChild(resultBadge(q));
-		var dl = el('dl', { class: 'lrc-dl' });
-		dl.appendChild(dlRow(t('Your answer'), fmtAnswer(q, q.response ? q.response.payload : null)));
-		dl.appendChild(dlRow(t('Correct answer'), fmtCorrect(q)));
-		body.appendChild(dl);
-		if (q.explanation) {
-			body.appendChild(el('div', { class: 'lrc-callout lrc-callout--info' }, [
-				el('p', { class: 'lrc-callout__title', text: t('Explanation') }),
-				el('p', { text: q.explanation })
-			]));
-		} else {
-			body.appendChild(el('p', { class: 'lrc-hint', text: t('No explanation was provided for this question.') }));
+		var card = el('div', { class: 'lrc-result-card' });
+		card.appendChild(el('h3', { class: 'lrc-result-card__title', text: t('Question') + ' ' + (i + 1) }));
+		card.appendChild(el('p', { class: 'lrc-result-card__stem', text: q.stem }));
+		if (q.type === 'single' || q.type === 'truefalse') {
+			var ans = q.response ? optionText(q, q.response.answer) : t('No answer');
+			card.appendChild(el('p', { class: 'lrc-result-card__answer', text: t('Your answer') + ': ' + ans }));
+		} else if (q.type === 'multi') {
+			var ans = q.response ? (q.response.answer || []).map(optionText).join(', ') : t('No answer');
+			card.appendChild(el('p', { class: 'lrc-result-card__answer', text: t('Your answer') + ': ' + ans }));
+		} else if (q.type === 'freetext' || q.type === 'numeric') {
+			var ans = q.response ? q.response.answer : '';
+			card.appendChild(el('p', { class: 'lrc-result-card__answer', text: t('Your answer') + ': ' + text(ans) }));
 		}
-		var reviewFeedback = optionFeedbackList(selectedOptionFeedback(q));
-		if (reviewFeedback) body.appendChild(reviewFeedback);
-		if (q.response && q.response.id) {
-			var reviewHelp = learningHelpButton(q.response.id, 'debrief');
-			if (reviewHelp) body.appendChild(el('div', { class: 'lrc-actions' }, [reviewHelp]));
+		card.appendChild(resultBadge(q));
+		if (q.correct !== null) {
+			if (q.type === 'single' || q.type === 'truefalse') {
+				var corr = optionText(q, q.correct);
+				card.appendChild(el('p', { class: 'lrc-hint', text: t('Correct answer') + ': ' + corr }));
+			}
 		}
-		card.appendChild(body);
+		if (q.explanation) card.appendChild(el('p', { class: 'lrc-hint', text: q.explanation }));
+		var fb = selectedOptionFeedback(q);
+		if (fb) card.appendChild(fb);
+		if (q.remediation) card.appendChild(remediationView(q.remediation));
 		return card;
 	}
 
 	function learningDebriefView(debrief) {
-		if (!debrief || !debrief.next_action) return null;
-		var body = el('div', { class: 'lrc-card__body' }, [
-			el('h2', { class: 'lrc-card__title', text: t('Learning debrief') })
-		]);
-		var results = Array.isArray(debrief.objective_results) ? debrief.objective_results : [];
-		if (results.length) {
-			var list = el('div', { class: 'lrc-debrief__objectives' });
-			results.forEach(function (row) {
-				var bits = [el('h3', { class: 'lrc-card__title', text: row.title || t('Objective') })];
-				bits.push(el('p', { text: t('%s correct, %s incorrect', [String(row.correct || 0), String(row.incorrect || 0)]) }));
-				if (row.top_misconception && row.top_misconception.title) {
-					bits.push(el('p', { class: 'lrc-option-feedback__misconception', text: t('Most frequent misconception') + ': ' + row.top_misconception.title }));
-				}
-				list.appendChild(el('section', { class: 'lrc-debrief__objective' }, bits));
+		if (!debrief) return null;
+		var body = el('div', { class: 'lrc-debrief-body' });
+		if (debrief.weak_spots && debrief.weak_spots.length) {
+			body.appendChild(el('h3', { class: 'lrc-debrief-title', text: t('Areas to review') }));
+			debrief.weak_spots.forEach(function (ws) {
+				body.appendChild(el('p', { class: 'lrc-hint', text: ws }));
 			});
-			body.appendChild(list);
 		}
-		var action = debrief.next_action;
-		var labels = {
-			practice_objective: t('Practice this objective'),
-			open_lesson: t('Open the lesson'),
-			review_deferred_feedback: t('Review the feedback'),
-			continue_course: t('Continue the course')
-		};
-		if (action.type && action.type !== 'none' && action.deeplink) {
-			body.appendChild(el('div', { class: 'lrc-actions' }, [
-				el('a', { class: 'lrc-btn lrc-btn--primary', href: appLink(action.deeplink), text: labels[action.type] || t('Continue learning'), 'data-next-action': action.type })
-			]));
-		} else if (action.type === 'none') {
-			body.appendChild(el('p', { class: 'lrc-hint', text: t('No targeted practice is available yet. Continue with the course path.') }));
+		if (debrief.next_steps && debrief.next_steps.length) {
+			body.appendChild(el('h3', { class: 'lrc-debrief-title', text: t('Next steps') }));
+			debrief.next_steps.forEach(function (ns) {
+				body.appendChild(el('p', { class: 'lrc-hint', text: ns }));
+			});
 		}
 		return el('section', { class: 'lrc-card lrc-learning-debrief', 'aria-label': t('Learning debrief') }, [body]);
 	}
 
 	function renderResult(a, questions, reviewError, learningDebrief) {
-		var qHost = document.getElementById('lrc-session-question');
-		var nav = document.getElementById('lrc-session-nav');
 		var res = document.getElementById('lrc-session-result');
-		var status = document.getElementById('lrc-session-status');
-		qHost.hidden = true; nav.hidden = true;
-		status.textContent = t('Session complete');
-		res.hidden = false; res.textContent = '';
-		var total = questions.length || state.questions.length;
-		var title = a.passed === true ? t('Passed') : (a.passed === false ? t('Not passed') : t('Session complete'));
-		if (a.state === 'expired') title = t('Time expired');
-		var summaryBody = el('div', { class: 'lrc-card__body' }, [
-			el('h2', { class: 'lrc-card__title', text: title }),
-			el('p', { text: text(a.score_percent !== null && a.score_percent !== undefined ? a.score_percent : 0) + '% — ' + total + ' ' + t('questions') }),
-			el('a', { class: 'lrc-btn lrc-btn--secondary', href: a.course_id ? LRC.appBase() + '/course/' + a.course_id : LRC.appBase() + '/library', text: a.course_id ? t('Back to course') : t('Back to my courses') })
+		res.hidden = false;
+		res.textContent = '';
+		var score = (a.score !== null && a.score !== undefined) ? a.score : 0;
+		var total = questions.length;
+		var passed = a.passed ? t('Passed') : t('Not passed');
+		var summary = el('div', { class: 'lrc-result-summary' }, [
+			el('h2', { text: t('Session complete') }),
+			el('p', { class: 'lrc-result-score', text: score + ' / ' + total + ' — ' + passed }),
+			el('p', { class: 'lrc-hint', text: t('Time') + ': ' + LRC.fmtDateTime(a.finished_at || a.completed_at) })
 		]);
-		res.appendChild(el('section', { class: 'lrc-card', 'aria-label': t('Session result') }, [summaryBody]));
-		var debriefView = learningDebriefView(learningDebrief);
-		if (debriefView) res.appendChild(debriefView);
+		res.appendChild(summary);
 		if (reviewError) {
-			var err = el('div', { class: 'lrc-empty-state lrc-empty-state--error' }, [
-				el('h2', { class: 'lrc-empty-state__title', text: t('Review could not be loaded') }),
-				el('p', { class: 'lrc-empty-state__text', text: reviewError })
-			]);
-			res.appendChild(err);
-			return;
+			res.appendChild(el('p', { class: 'lrc-callout lrc-callout--warning', role: 'alert', text: reviewError }));
 		}
-		res.appendChild(el('h2', { class: 'lrc-section-title', text: t('Question review') }));
-		questions.forEach(function (q, i) { res.appendChild(reviewCard(q, i)); });
+		var list = el('div', { class: 'lrc-result-list' });
+		questions.forEach(function (q, i) { list.appendChild(reviewCard(q, i)); });
+		res.appendChild(list);
+		var db = learningDebriefView(learningDebrief);
+		if (db) res.appendChild(db);
 		res.focus && res.focus();
 	}
 
 	function stopTimer() {
-		if (state.timerIv) clearInterval(state.timerIv);
-		state.timerIv = null;
+		if (state.timerIv) { clearInterval(state.timerIv); state.timerIv = null; }
 	}
 
 	function announceTimer(id, msg) {
-		var region = document.getElementById(id);
-		if (region) {
-			region.textContent = '';
-			region.textContent = msg;
-		}
+		var box = document.getElementById(id);
+		if (box) { box.textContent = msg; }
 	}
 
 	function startTimer(deadline) {
-		var timer = document.getElementById('lrc-session-timer');
-		timer.hidden = false;
-		var end = new Date(deadline).getTime();
-		if (!isFinite(end)) return;
-		var thresholds = [
-			{ sec: 600, key: 'ten', msg: t('10 minutes remaining') },
-			{ sec: 300, key: 'five', msg: t('5 minutes remaining') },
-			{ sec: 60, key: 'one', msg: t('1 minute remaining') },
-			{ sec: 30, key: 'thirty', msg: t('30 seconds remaining') }
-		];
-		state.timerIv = setInterval(function () {
-			var left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-			timer.textContent = t('Time left') + ': ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2);
-			thresholds.forEach(function (th) {
-				if (left <= th.sec && left > 0 && !state.announced[th.key]) {
-					state.announced[th.key] = true;
-					announceTimer('lrc-session-timer-announce', th.msg);
-				}
-			});
-			if (left <= 0 && !state.done) {
-				stopTimer();
-				announceTimer('lrc-session-timer-alert', t('Time is up. The session is being submitted.'));
-				finish();
+		stopTimer();
+		var timerEl = document.getElementById('lrc-session-timer');
+		var announceEl = document.getElementById('lrc-session-timer-announce');
+		var alertEl = document.getElementById('lrc-session-timer-alert');
+		if (!timerEl) return;
+		timerEl.hidden = false;
+		function tick() {
+			var now = new Date();
+			var target = new Date(deadline);
+			var diff = Math.max(0, Math.ceil((target - now) / 1000));
+			var m = Math.floor(diff / 60);
+			var s = diff % 60;
+			var txt = m + ':' + (s < 10 ? '0' : '') + s;
+			timerEl.textContent = txt;
+			announceTimer('lrc-session-timer-announce', t('Time remaining') + ': ' + txt);
+			if (diff <= 30 && !state.announced.alert30) {
+				state.announced.alert30 = true;
+				announceTimer('lrc-session-timer-alert', t('Less than 30 seconds remaining'));
 			}
-		}, 1000);
+			if (diff <= 10 && !state.announced.alert10) {
+				state.announced.alert10 = true;
+				announceTimer('lrc-session-timer-alert', t('Less than 10 seconds remaining'));
+			}
+			if (diff === 0) { stopTimer(); announceTimer('lrc-session-timer-alert', t('Time is up')); }
+		}
+		tick();
+		state.timerIv = setInterval(tick, 1000);
 	}
 
 	function load() {
@@ -686,8 +545,6 @@
 		LRC.api('/attempts/' + attemptId).then(function (r) {
 			var a = r.attempt || {};
 			state.questions = a.questions || [];
-			state.confidenceEnabled = a.confidence_enabled === true;
-			state.recallFirst = a.recall_first === true;
 			if (a.deadline_at && !a.submitted) startTimer(a.deadline_at);
 			if (a.submitted) {
 				state.done = true;
