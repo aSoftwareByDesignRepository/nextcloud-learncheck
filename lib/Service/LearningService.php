@@ -49,10 +49,13 @@ class LearningService
 			if (!isset($courseQuestions[$qid]) || $r->getCorrect() === null) {
 				continue;
 			}
-			$stats[$qid] ??= ['answers' => 0, 'wrong' => 0, 'confidence_sum' => 0, 'confidence_n' => 0];
+			$stats[$qid] ??= ['answers' => 0, 'wrong' => 0, 'confident_wrong' => 0, 'confidence_sum' => 0, 'confidence_n' => 0];
 			$stats[$qid]['answers']++;
 			if ($r->getCorrect() === 0) {
 				$stats[$qid]['wrong']++;
+				if ($r->getConfidence() === 2) {
+					$stats[$qid]['confident_wrong']++;
+				}
 			}
 			if ($r->getConfidence() !== null) {
 				$stats[$qid]['confidence_sum'] += $r->getConfidence();
@@ -73,10 +76,20 @@ class LearningService
 				'payload' => $this->scoring->learnerPayload($q->getType(), json_decode($q->getPayload(), true) ?: [], 'weak:' . $uid . ':' . $qid),
 				'answers' => $s['answers'],
 				'accuracy' => round($accuracy, 4),
+				'confident_wrong' => $s['confident_wrong'],
+				'weakness_weight' => round(($s['wrong'] + $s['confident_wrong']) / max(1, $s['answers']), 4),
 				'avg_confidence' => $s['confidence_n'] > 0 ? round($s['confidence_sum'] / $s['confidence_n'], 3) : null,
 			];
 		}
-		usort($rows, fn ($a, $b) => [$a['accuracy'], -$a['answers']] <=> [$b['accuracy'], -$b['answers']]);
+		usort($rows, static function (array $a, array $b): int {
+			if ($a['weakness_weight'] !== $b['weakness_weight']) {
+				return $b['weakness_weight'] <=> $a['weakness_weight'];
+			}
+			if ($a['answers'] !== $b['answers']) {
+				return $b['answers'] <=> $a['answers'];
+			}
+			return $a['accuracy'] <=> $b['accuracy'];
+		});
 		return array_slice($rows, 0, max(1, min(100, $limit)));
 	}
 

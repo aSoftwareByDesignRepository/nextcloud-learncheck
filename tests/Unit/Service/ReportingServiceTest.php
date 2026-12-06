@@ -192,6 +192,30 @@ final class ReportingServiceTest extends TestCase
 		$this->assertSame(10, $r['privacy_floor']);
 	}
 
+	public function testPoolHealthSurfacesConfidentWrongAsPrivacyFlooredMisconceptionSignal(): void
+	{
+		$this->courses->method('requireEditable');
+		$this->withSqlRows([
+			['FROM oc_lrc_pool', [['id' => 5, 'course_id' => 3, 'title' => 'Pool']]],
+			['SELECT id, type, stem, payload, active FROM oc_lrc_question', [
+				['id' => 11, 'type' => 'single', 'stem' => 'Confident trap?', 'payload' => '{}', 'active' => 1],
+				['id' => 12, 'type' => 'single', 'stem' => 'Small cohort?', 'payload' => '{}', 'active' => 1],
+			]],
+			['SELECT question_id, COUNT(*) AS n', [
+				['question_id' => 11, 'n' => 10, 'correct_n' => 5, 'review_n' => 0, 'confident_wrong_n' => 4],
+				['question_id' => 12, 'n' => 9, 'correct_n' => 4, 'review_n' => 0, 'confident_wrong_n' => 3],
+			]],
+		]);
+
+		$r = $this->service()->poolHealth('author', 5);
+		$rows = array_column($r['questions'], null, 'question_id');
+
+		$this->assertSame(4, $rows[11]['confident_wrong']);
+		$this->assertContains('misconception', $rows[11]['health_flags']);
+		$this->assertNull($rows[12]['confident_wrong'], 'the more specific confidence aggregate stays hidden below n=10');
+		$this->assertNotContains('misconception', $rows[12]['health_flags']);
+	}
+
 	public function testCourseCohortSuppressesEverythingBelowPrivacyFloor(): void
 	{
 		$this->courses->method('requireVisible')->willReturn($this->course());

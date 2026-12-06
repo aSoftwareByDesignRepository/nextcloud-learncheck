@@ -209,6 +209,26 @@ final class LearningServiceTest extends TestCase
 		$this->assertSame(2, $result[0]['question_id']);
 	}
 
+	public function testConfidentWrongDoublesWeakSpotResponseWeight(): void
+	{
+		$this->seedPool([$this->question(1), $this->question(2)]);
+		$this->responses->method('findForUser')->willReturn([
+			// Same raw accuracy for both questions; only q2 was missed while
+			// the learner marked high confidence, so E2 must rank it first.
+			$this->response(1, 1),
+			$this->response(1, 0, 0),
+			$this->response(2, 1),
+			$this->response(2, 0, 2),
+		]);
+
+		$rows = $this->s->weakSpots('u1', self::COURSE);
+
+		$this->assertSame([2, 1], array_column($rows, 'question_id'));
+		$this->assertSame(1, $rows[0]['confident_wrong']);
+		$this->assertSame(1.0, $rows[0]['weakness_weight']);
+		$this->assertSame(0.5, $rows[1]['weakness_weight']);
+	}
+
 	public function testWeakSpotsSortsByAccuracyAscThenAnswerCountDesc(): void
 	{
 		$this->seedPool([$this->question(1), $this->question(2), $this->question(3)]);

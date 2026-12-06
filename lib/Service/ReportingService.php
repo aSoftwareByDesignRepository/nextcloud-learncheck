@@ -199,15 +199,16 @@ class ReportingService
 			[$poolId]
 		);
 		$stats = $this->indexBy($this->query(
-			'SELECT question_id, COUNT(*) AS n, SUM(correct = 1) AS correct_n,'
-			. ' SUM(needs_review = 1) AS review_n'
+			'SELECT question_id, COUNT(*) AS n, SUM(CASE WHEN correct = 1 THEN 1 ELSE 0 END) AS correct_n,'
+			. ' SUM(CASE WHEN needs_review = 1 THEN 1 ELSE 0 END) AS review_n,'
+			. ' SUM(CASE WHEN correct = 0 AND confidence = 2 THEN 1 ELSE 0 END) AS confident_wrong_n'
 			. ' FROM *PREFIX*lrc_response WHERE question_id IN'
 			. ' (SELECT id FROM *PREFIX*lrc_question WHERE pool_id = ?)'
 			. ' GROUP BY question_id',
 			[$poolId]
 		), 'question_id');
 		$anonStats = $this->indexBy($this->query(
-			'SELECT question_id, COUNT(*) AS anon_n, SUM(correct = 1) AS anon_correct_n'
+			'SELECT question_id, COUNT(*) AS anon_n, SUM(CASE WHEN correct = 1 THEN 1 ELSE 0 END) AS anon_correct_n'
 			. ' FROM *PREFIX*lrc_anonresp WHERE question_id IN'
 			. ' (SELECT id FROM *PREFIX*lrc_question WHERE pool_id = ?)'
 			. ' GROUP BY question_id',
@@ -224,7 +225,7 @@ class ReportingService
 
 		$out = [];
 		foreach ($questions as $q) {
-			$s = $stats[$q['id']] ?? ['n' => 0, 'correct_n' => 0, 'review_n' => 0];
+			$s = $stats[$q['id']] ?? ['n' => 0, 'correct_n' => 0, 'review_n' => 0, 'confident_wrong_n' => 0];
 			$f = $flags[$q['id']] ?? ['flag_n' => 0, 'flag_users' => 0];
 			$anon = $anonStats[$q['id']] ?? ['anon_n' => 0, 'anon_correct_n' => 0];
 			$n = (int)$s['n'];
@@ -239,6 +240,9 @@ class ReportingService
 			if ((int)$s['review_n'] > 0) {
 				$healthFlags[] = 'review_backlog';
 			}
+			if ($sufficient && (int)$s['confident_wrong_n'] > 0) {
+				$healthFlags[] = 'misconception';
+			}
 			if ($sufficient && $pct !== null && $pct < 50 && is_array($rawPicks) && $this->isEvenSpread($rawPicks)) {
 				$healthFlags[] = 'ambiguous';
 			}
@@ -249,6 +253,7 @@ class ReportingService
 				'active' => (int)$q['active'] === 1,
 				'n' => $n,
 				'pct_correct' => $pct,
+				'confident_wrong' => $sufficient ? (int)$s['confident_wrong_n'] : null,
 				'sufficient_data' => $sufficient,
 				'privacy_floor' => self::PRIVACY_FLOOR,
 				'needs_review' => (int)$s['review_n'],
@@ -438,7 +443,7 @@ class ReportingService
 
 		$missed = [];
 		foreach ($this->query(
-			'SELECT q.id AS question_id, q.stem, COUNT(r.id) AS n, SUM(r.correct = 1) AS correct_n'
+			'SELECT q.id AS question_id, q.stem, COUNT(r.id) AS n, SUM(CASE WHEN r.correct = 1 THEN 1 ELSE 0 END) AS correct_n'
 			. ' FROM *PREFIX*lrc_response r'
 			. ' JOIN *PREFIX*lrc_attempt at ON at.id = r.attempt_id'
 			. ' JOIN *PREFIX*lrc_module m ON m.id = at.module_id'
