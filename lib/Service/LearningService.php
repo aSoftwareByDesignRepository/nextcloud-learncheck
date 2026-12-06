@@ -180,6 +180,15 @@ class LearningService
 	}
 
 	/** Deterministic, unique-key-backed lazy daily challenge generation. */
+	public function dailyChallengeAvailable(string $uid, int $courseId): bool
+	{
+		$this->courses->requireVisible($uid, $courseId);
+		return count(array_filter(
+			$this->activeQuestions($courseId),
+			fn ($q) => $q->getType() !== 'freetext'
+		)) >= 5;
+	}
+
 	public function dailyChallenge(string $uid, int $courseId): array
 	{
 		$this->courses->requireVisible($uid, $courseId);

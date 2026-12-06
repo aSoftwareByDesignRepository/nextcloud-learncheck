@@ -48,6 +48,7 @@ class LearningApiController extends ApiController
 	{
 		$uid = $this->uid();
 		return $this->json([
+			'daily_challenge_available' => $this->learning->dailyChallengeAvailable($uid, $courseId),
 			'weak_spots' => $this->learning->weakSpots($uid, $courseId, 5),
 			'calibration' => $this->learning->calibration($uid, $courseId),
 			'study_plan' => $this->learning->studyPlanOut($this->learning->planFor($uid, $courseId), $uid),

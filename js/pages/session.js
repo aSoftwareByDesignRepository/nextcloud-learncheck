@@ -180,35 +180,34 @@
 
 	function remediationView(remediation) {
 		if (!remediation) return null;
-		var kind = remediation.kind || 'info';
-		var box = el('div', { class: 'lrc-callout lrc-callout--' + kind, role: 'status', 'aria-live': 'polite' });
+		var box = el('div', { class: 'lrc-callout lrc-callout--info lrc-remediation', role: 'status', 'aria-live': 'polite' });
 		box.appendChild(el('p', { class: 'lrc-callout__title', text: t('Additional help') }));
-		box.appendChild(el('p', { text: remediation.message }));
-		if (remediation.link) {
+		if (remediation.objective && remediation.objective.title) {
+			box.appendChild(el('p', { text: remediation.objective.title }));
+		}
+		if (remediation.practice_deeplink) {
 			box.appendChild(el('a', {
 				class: 'lrc-btn lrc-btn--secondary',
-				href: appLink(remediation.link),
-				target: '_blank',
-				rel: 'noopener noreferrer'
-			}, [
-				t('Open course section'),
-				el('span', { class: 'lrc-sr-only lrc-new-tab', text: t('(opens in a new tab)') })
-			]));
+				href: remediation.practice_deeplink,
+				'data-remediation-action': 'practice',
+				text: t('Practice this objective')
+			}));
 		}
 		return box;
 	}
 
 	function optionFeedbackList(rows) {
 		if (!rows || !rows.length) return null;
-		var ul = el('ul', { class: 'lrc-feedback-list' });
+		var ul = el('ul', { class: 'lrc-option-feedback' });
 		rows.forEach(function (r) {
-			var li = el('li', { class: 'lrc-feedback-item' });
-			var icon = r.correct ? '✓' : '✗';
-			li.appendChild(el('span', { class: 'lrc-feedback-icon', 'aria-hidden': 'true', text: icon }));
-			li.appendChild(el('span', { class: 'lrc-feedback-text', text: r.message }));
-			ul.appendChild(li);
+			var li = el('li', { class: 'lrc-option-feedback__item' });
+			if (r.feedback) li.appendChild(el('p', { text: r.feedback }));
+			if (r.misconception && r.misconception.title) {
+				li.appendChild(el('p', { class: 'lrc-option-feedback__misconception', text: r.misconception.title }));
+			}
+			if (li.childNodes.length) ul.appendChild(li);
 		});
-		return ul;
+		return ul.childNodes.length ? ul : null;
 	}
 
 	function learningHelpButton(responseId, source) {
@@ -220,16 +219,17 @@
 			'data-source': source
 		});
 		btn.addEventListener('click', function () {
+			btn.disabled = true;
 			LRC.api('/responses/' + responseId + '/learning-help', { method: 'POST', json: { source: source } })
 				.then(function (r) {
 					var modal = LRC.openDialog({
 						title: t('Learning help'),
-						body: r.html || r.message,
+						body: el('p', { text: r.duplicate ? t('Your confusion was already noted for this answer.') : t('Your confusion was noted. Use the additional help and targeted practice to review this objective.') }),
 						submitLabel: t('Close'),
 						onSubmit: function () { return true; }
 					});
 				})
-				.catch(LRC.handleError);
+				.catch(function (e) { btn.disabled = false; LRC.handleError(e); });
 		});
 		return btn;
 	}

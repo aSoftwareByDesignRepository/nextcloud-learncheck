@@ -480,9 +480,16 @@
 		}
 		Promise.all([
 			LRC.api('/courses/' + course.id + '/modules'),
-			LRC.api('/courses/' + course.id + '/learning/summary').catch(function () { return null; }),
-			LRC.api('/courses/' + course.id + '/daily-challenge').catch(function () { return null; })
-		]).then(function (res) {
+			LRC.api('/courses/' + course.id + '/learning/summary').catch(function () { return null; })
+		]).then(function (pre) {
+			var summary = pre[1];
+			if (!summary || summary.daily_challenge_available !== true) {
+				return [pre[0], summary, null];
+			}
+			return LRC.api('/courses/' + course.id + '/daily-challenge')
+				.catch(function () { return null; })
+				.then(function (daily) { return [pre[0], summary, daily]; });
+		}).then(function (res) {
 			renderHero(course, res[0].modules || [], transcript, res[1]);
 			renderDaily(res[2] && res[2].daily_challenge, course.id);
 		}).catch(function (e) {

@@ -153,6 +153,8 @@ test.describe('misconception-aware feedback', () => {
 
 			await page.locator('[data-learning-help="immediate"]').click();
 			await expect(page.locator('[data-learning-help="immediate"]')).toBeDisabled();
+			await page.locator('dialog.lrc-dialog button[type="submit"]').click();
+			await expect(page.locator('dialog.lrc-dialog')).toBeHidden();
 
 			await page.locator('#lrc-session-nav button.lrc-btn--primary').click();
 			const debrief = page.locator('.lrc-learning-debrief');

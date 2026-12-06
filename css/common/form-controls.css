@@ -181,12 +181,12 @@
 :is(#content.app-learncheck #app-content, .lrc-dialog) .form-checkbox input[type="checkbox"],
 :is(#content.app-learncheck #app-content, .lrc-dialog) .form-radio input[type="radio"],
 :is(#content.app-learncheck #app-content, .lrc-dialog) .lrc-checkbox input {
-	width: 1.25rem;
-	height: 1.25rem;
-	min-width: 1.25rem;
-	min-height: 1.25rem;
-	max-width: 1.25rem;
-	max-height: 1.25rem;
+	width: 1.75rem;
+	height: 1.75rem;
+	min-width: 1.75rem;
+	min-height: 1.75rem;
+	max-width: 1.75rem;
+	max-height: 1.75rem;
 	margin: 0;
 	padding: 0;
 	flex-shrink: 0;

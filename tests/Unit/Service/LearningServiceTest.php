@@ -512,6 +512,25 @@ final class LearningServiceTest extends TestCase
 		return $questions;
 	}
 
+	public function testDailyChallengeAvailabilityMirrorsGenerationFloor(): void
+	{
+		$this->seedActiveQuestions(4);
+		$this->assertFalse($this->s->dailyChallengeAvailable('u1', self::COURSE));
+	}
+
+	public function testDailyChallengeAvailabilityIgnoresFreetext(): void
+	{
+		$questions = $this->seedActiveQuestions(5);
+		$questions[0]->setType('freetext');
+		$this->assertFalse($this->s->dailyChallengeAvailable('u1', self::COURSE));
+	}
+
+	public function testDailyChallengeAvailabilityTrueAtFloor(): void
+	{
+		$this->seedActiveQuestions(5);
+		$this->assertTrue($this->s->dailyChallengeAvailable('u1', self::COURSE));
+	}
+
 	public function testDailyChallengeRequiresFiveActiveQuestions(): void
 	{
 		$this->seedActiveQuestions(4);

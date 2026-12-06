@@ -847,11 +847,24 @@
 		feedback.value = p.feedback === 'deferred' ? 'deferred' : 'immediate';
 		var cap = el('input', { class: 'lrc-input', type: 'number', name: 'session_cap', min: '1', step: '1' });
 		cap.value = p.session_cap ? String(p.session_cap) : '';
+		var recall = el('input', { type: 'checkbox', id: 'lrc-pool-recall-first', name: 'recall_first', class: 'lrc-switch-field__input' });
+		recall.checked = p.recall_first === true;
+		var recallRow = el('div', { class: 'lrc-switch-field' }, [
+			recall,
+			el('label', { class: 'lrc-switch-field__label', 'for': 'lrc-pool-recall-first' }, [
+				el('span', { class: 'lrc-switch-field__track', 'aria-hidden': 'true' }),
+				el('span', { class: 'lrc-switch-field__text' }, [
+					t('Recall first'),
+					el('span', { class: 'lrc-switch-field__hint', text: t('Learners commit to an answer before seeing the options.') })
+				])
+			])
+		]);
 
 		var body = el('div', { class: 'lrc-form' });
 		body.appendChild(labeledField(t('Title'), title));
 		body.appendChild(labeledField(t('Description'), description));
 		body.appendChild(labeledField(t('Feedback'), feedback));
+		body.appendChild(recallRow);
 		body.appendChild(labeledField(t('Session cap'), cap));
 
 		LRC.openDialog({
@@ -879,6 +892,7 @@
 						title: titleVal,
 						description: description.value,
 						feedback: feedback.value,
+						recall_first: recall.checked,
 						session_cap: capNum
 					}
 				}).then(function () {
