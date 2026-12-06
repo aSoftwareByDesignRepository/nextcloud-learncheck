@@ -267,6 +267,14 @@ final class AssignmentServiceTest extends TestCase
 		$this->assertSame($rows, $this->s->listForCourse('viewer', 3));
 	}
 
+
+	public function testListManageableDelegatesToAuthorizationBoundary(): void
+	{
+		$rows = [new Assignment()];
+		$this->authorization->expects($this->once())->method('listManageable')->with('mgr', true)->willReturn($rows);
+		$this->assertSame($rows, $this->s->listManageable('mgr', true));
+	}
+
 	// ── resolveTargets ───────────────────────────────────────────
 
 	private function assignee(string $type, string $id): Assignee

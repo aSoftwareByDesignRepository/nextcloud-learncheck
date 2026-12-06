@@ -40,6 +40,36 @@ class AssignmentAuthorizationService
 		}
 	}
 
+
+	/**
+	 * Bulk authorization projection for the manager collection endpoint.
+	 * App admins see all assignments; managers see their own; targeted-group
+	 * subadmins see assignments for groups they administer. Rows outside that
+	 * boundary are simply absent from the collection.
+	 *
+	 * @return list<Assignment>
+	 */
+	public function listManageable(string $uid, bool $activeOnly = false): array
+	{
+		$this->access->assertAccess($uid);
+		$user = $this->userManager->get($uid);
+		$subAdminGroupIds = [];
+		if ($user !== null && $this->subAdmin->isSubAdmin($user)) {
+			foreach ($this->subAdmin->getSubAdminsGroups($user) as $group) {
+				$subAdminGroupIds[] = $group->getGID();
+			}
+		}
+		if (!$this->access->isManager($uid) && $subAdminGroupIds === []) {
+			throw new RoleDeniedException('manager_required');
+		}
+		return $this->assignments->findManageable(
+			$uid,
+			array_values(array_unique($subAdminGroupIds)),
+			$this->access->isAppAdmin($uid),
+			$activeOnly,
+		);
+	}
+
 	public function requireManageable(string $uid, int $assignmentId): Assignment
 	{
 		$a = $this->assignments->findById($assignmentId);

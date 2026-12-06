@@ -34,6 +34,16 @@ class AssignmentApiController extends ApiController
 	}
 
 	#[NoAdminRequired]
+	public function index(): JSONResponse
+	{
+		$out = array_map(
+			fn ($a) => $this->out($a),
+			$this->assignments->listManageable($this->uid(), $this->boolParam('active', false)),
+		);
+		return $this->json(['assignments' => $out]);
+	}
+
+	#[NoAdminRequired]
 	public function create(): JSONResponse
 	{
 		$this->access->assertManager($this->uid());

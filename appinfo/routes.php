@@ -140,6 +140,7 @@ return [
 		['name' => 'gamificationApi#board', 'url' => '/api/v1/courses/{courseId}/leaderboard', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 
 		// ── Assignments / obligations ─────────────────────────────────
+		['name' => 'assignmentApi#index', 'url' => '/api/v1/assignments', 'verb' => 'GET'],
 		['name' => 'assignmentApi#create', 'url' => '/api/v1/assignments', 'verb' => 'POST'],
 		['name' => 'assignmentApi#archive', 'url' => '/api/v1/assignments/{assignmentId}/archive', 'verb' => 'POST', 'requirements' => ['assignmentId' => '\d+']],
 		['name' => 'assignmentApi#listForCourse', 'url' => '/api/v1/courses/{courseId}/assignments', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],

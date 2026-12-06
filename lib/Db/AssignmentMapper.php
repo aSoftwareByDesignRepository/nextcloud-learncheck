@@ -48,4 +48,34 @@ class AssignmentMapper extends LrcMapper
 			->where($qb->expr()->eq('active', $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT)));
 		return $this->findEntities($qb);
 	}
+	/**
+	 * Bulk manager collection for the assignments surface. The join is only
+	 * needed for targeted-group subadmins; creator/app-admin rows stay deduped
+	 * through DISTINCT over the assignment projection.
+	 *
+	 * @param list<string> $subAdminGroupIds
+	 * @return list<Assignment>
+	 */
+	public function findManageable(string $uid, array $subAdminGroupIds, bool $all, bool $activeOnly): array
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectDistinct('a.*')->from($this->getTableName(), 'a');
+		if (!$all) {
+			$conditions = [$qb->expr()->eq('a.creator_uid', $qb->createNamedParameter($uid))];
+			if ($subAdminGroupIds !== []) {
+				$qb->leftJoin('a', AssigneeMapper::TABLE, 'ae', $qb->expr()->eq('ae.assignment_id', 'a.id'));
+				$conditions[] = $qb->expr()->andX(
+					$qb->expr()->eq('ae.target_type', $qb->createNamedParameter('group')),
+					$qb->expr()->in('ae.target_id', $qb->createNamedParameter($subAdminGroupIds, IQueryBuilder::PARAM_STR_ARRAY)),
+				);
+			}
+			$qb->where($qb->expr()->orX(...$conditions));
+		}
+		if ($activeOnly) {
+			$qb->andWhere($qb->expr()->eq('a.active', $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT)));
+		}
+		$qb->orderBy('a.id', 'DESC');
+		return $this->findEntities($qb);
+	}
+
 }

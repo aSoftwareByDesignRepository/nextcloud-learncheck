@@ -147,14 +147,13 @@
 		host.textContent = '';
 		host.appendChild(el('p', { class: 'lrc-loading', role: 'status', text: t('Loading…') }));
 		assignments = [];
-		var fetches = courses.map(function (c) {
-			return LRC.api('/courses/' + c.id + '/assignments').then(function (r) {
-				(r.assignments || []).forEach(function (a) {
-					if (a.active) assignments.push({ course: c, assignment: a });
-				});
+		LRC.api('/assignments?active=1').then(function (r) {
+			var byId = {};
+			courses.forEach(function (c) { byId[String(c.id)] = c; });
+			(r.assignments || []).forEach(function (a) {
+				var course = byId[String(a.course_id)];
+				if (course && a.active) assignments.push({ course: course, assignment: a });
 			});
-		});
-		Promise.all(fetches).then(function () {
 			if (panel) panel.apply(); else render(new URLSearchParams(location.search));
 		}).catch(LRC.handleError);
 	}

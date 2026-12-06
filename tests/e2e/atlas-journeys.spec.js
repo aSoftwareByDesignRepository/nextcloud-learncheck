@@ -215,7 +215,9 @@ test.describe('ATLAS happy-path journeys', () => {
 			const managerPage = managerSession.page;
 			await managerPage.goto('/apps/learncheck/assignments');
 			await expect(managerPage.locator('.lrc-assignments')).toBeVisible();
+			await managerPage.locator('.lrc-create-panel > summary').click();
 			const courseSelect = managerPage.locator('#lrc-asg-course');
+			await expect(courseSelect).toBeVisible();
 			await expect(courseSelect.locator(`option[value="${fixture.courseId}"]`)).toHaveCount(1);
 			await courseSelect.selectOption(String(fixture.courseId));
 			await managerPage.locator('#lrc-asg-target-type').selectOption('users');

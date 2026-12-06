@@ -85,4 +85,47 @@ final class AssignmentAuthorizationServiceTest extends TestCase
 		$subAdmin->method('isSubAdminOfGroup')->with($user, $group)->willReturn(true);
 		$this->assertTrue($this->service($assignments, $assignees, $courses, $access, $users, $groups, $subAdmin)->canManage('lead', $a));
 	}
+	public function testListManageableUsesBulkMapperProjectionForManager(): void
+	{
+		[$assignments, $assignees, $courses, $access, $users, $groups, $subAdmin] = $this->mocks();
+		$user = $this->createMock(IUser::class);
+		$users->method('get')->with('mgr')->willReturn($user);
+		$subAdmin->method('isSubAdmin')->with($user)->willReturn(false);
+		$access->method('isManager')->with('mgr')->willReturn(true);
+		$access->method('isAppAdmin')->with('mgr')->willReturn(false);
+		$rows = [new Assignment()];
+		$assignments->expects($this->once())->method('findManageable')->with('mgr', [], false, true)->willReturn($rows);
+
+		$this->assertSame($rows, $this->service($assignments, $assignees, $courses, $access, $users, $groups, $subAdmin)->listManageable('mgr', true));
+	}
+
+	public function testListManageableIncludesTargetedSubadminGroups(): void
+	{
+		[$assignments, $assignees, $courses, $access, $users, $groups, $subAdmin] = $this->mocks();
+		$user = $this->createMock(IUser::class);
+		$group = $this->createMock(IGroup::class);
+		$group->method('getGID')->willReturn('ops');
+		$users->method('get')->with('lead')->willReturn($user);
+		$subAdmin->method('isSubAdmin')->with($user)->willReturn(true);
+		$subAdmin->method('getSubAdminsGroups')->with($user)->willReturn([$group]);
+		$access->method('isManager')->with('lead')->willReturn(false);
+		$access->method('isAppAdmin')->with('lead')->willReturn(false);
+		$assignments->expects($this->once())->method('findManageable')->with('lead', ['ops'], false, false)->willReturn([]);
+
+		$this->assertSame([], $this->service($assignments, $assignees, $courses, $access, $users, $groups, $subAdmin)->listManageable('lead'));
+	}
+
+	public function testListManageableDeniesPlainLearner(): void
+	{
+		[$assignments, $assignees, $courses, $access, $users, $groups, $subAdmin] = $this->mocks();
+		$user = $this->createMock(IUser::class);
+		$users->method('get')->with('learner')->willReturn($user);
+		$subAdmin->method('isSubAdmin')->with($user)->willReturn(false);
+		$access->method('isManager')->with('learner')->willReturn(false);
+		$assignments->expects($this->never())->method('findManageable');
+
+		$this->expectException(\OCA\LearnCheck\Exception\RoleDeniedException::class);
+		$this->service($assignments, $assignees, $courses, $access, $users, $groups, $subAdmin)->listManageable('learner');
+	}
+
 }

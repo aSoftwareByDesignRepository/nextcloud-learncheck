@@ -161,6 +161,12 @@ class AssignmentService
 		return $this->authorization->requireManageable($uid, $assignmentId);
 	}
 
+	/** Bulk collection for the manager assignments surface (avoids per-course N+1 calls). @return list<Assignment> */
+	public function listManageable(string $uid, bool $activeOnly = false): array
+	{
+		return $this->authorization->listManageable($uid, $activeOnly);
+	}
+
 	/** @return list<Assignment> */
 	public function listForCourse(string $uid, int $courseId): array
 	{
