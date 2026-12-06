@@ -129,6 +129,9 @@ class CompanionApiController extends Controller
 					'stem' => $q->getStem(),
 					'payload' => $payload,
 					'explanation' => $q->getExplanation(),
+					'mnemonic' => $payload['mnemonic'] ?? $q->getMnemonic(),
+					'feedback' => (string)($pool->getFeedback() ?: 'immediate'),
+					'session_cap' => $pool->getSessionCap(),
 					'recall_first' => (int)$pool->getRecallFirst() === 1 && RecallMetadata::supports((string)$q->getType()),
 				];
 			}
@@ -168,7 +171,9 @@ class CompanionApiController extends Controller
 			];
 		}
 		foreach ($outQuestions as $q) {
-			$versionParts[] = 'q' . $q['id'] . ':' . md5(json_encode($q['payload']));
+			// Pacing/feedback/explanation fields shape learner behavior just as
+			// much as the scoring payload; all of them must invalidate stale packs.
+			$versionParts[] = 'q' . $q['id'] . ':' . md5((string)json_encode($q));
 		}
 		$packVersion = substr(hash('sha256', implode('|', $versionParts)), 0, 32);
 		return new JSONResponse([

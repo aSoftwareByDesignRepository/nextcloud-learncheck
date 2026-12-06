@@ -150,11 +150,17 @@ class LearnApiController extends ApiController
 			if ($q->getActive() !== 1 || isset($examPoolIds[(int)$q->getPoolId()])) {
 				continue;
 			}
+			$rawPayload = json_decode($q->getPayload(), true) ?: [];
+			$pool = $this->questions->requirePool($this->uid(), (int)$q->getPoolId());
 			$queue[] = [
 				'question_id' => $q->getId(),
 				'type' => $q->getType(),
 				'stem' => $q->getStem(),
-				'payload' => $this->scoring->learnerPayload($q->getType(), json_decode($q->getPayload(), true) ?: [], 'card:' . $this->uid() . ':' . $q->getId()),
+				'payload' => $this->scoring->learnerPayload($q->getType(), $rawPayload, 'card:' . $this->uid() . ':' . $q->getId()),
+				'explanation' => $q->getExplanation(),
+				'mnemonic' => $rawPayload['mnemonic'] ?? $q->getMnemonic(),
+				'feedback' => (string)($pool->getFeedback() ?: 'immediate'),
+				'session_cap' => $pool->getSessionCap(),
 				'box' => $cs->getBox(),
 				'due_at' => $cs->getDueAt()->format('c'),
 				'recall_first' => $this->attempts->recallFirstForQuestion($q),

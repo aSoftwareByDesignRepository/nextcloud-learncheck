@@ -103,6 +103,7 @@
 				]));
 			}
 			if (q.explanation) card.appendChild(el('p', { class: 'lrc-hint', text: q.explanation }));
+			if (q.mnemonic) card.appendChild(el('p', { class: 'lrc-hint', text: q.mnemonic }));
 			var miss = el('button', { class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('I missed it'), disabled: state.answering });
 			var know = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('I knew it'), disabled: state.answering });
 			miss.addEventListener('click', function () { review(false); });

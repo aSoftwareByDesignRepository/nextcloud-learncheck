@@ -6,6 +6,7 @@ namespace OCA\LearnCheck\Tests\Unit\Controller;
 
 use OCA\LearnCheck\Controller\CompanionApiController;
 use OCA\LearnCheck\Db\Cardstate;
+use OCA\LearnCheck\Db\Course;
 use OCA\LearnCheck\Db\Pool;
 use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\ResponseMapper;
@@ -180,4 +181,76 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertSame(0, $data['applied']);
 		$this->assertSame(1, $data['skipped']);
 	}
+	public function testPackCarriesPracticeFeedbackPacingAndMnemonicContract(): void
+	{
+		$request = $this->createMock(IRequest::class);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('learner1');
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+
+		$course = new Course();
+		$course->setId(7);
+		$course->setTitle('Safety');
+		$course->setDescription(null);
+		$course->setPathMode('free');
+		$course->setAdaptivePractice(0);
+		$course->setInterleave(0);
+		$courses = $this->createMock(CourseService::class);
+		$courses->method('requireVisible')->with('learner1', 7)->willReturn($course);
+
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setCourseId(7);
+		$pool->setRecallFirst(0);
+		$pool->setFeedback('deferred');
+		$pool->setSessionCap(5);
+		$question = new Question();
+		$question->setId(21);
+		$question->setPoolId(10);
+		$question->setType('single');
+		$question->setStem('What protects your head?');
+		$question->setPayload(json_encode(['mnemonic' => 'Helmet first', 'options' => []], JSON_THROW_ON_ERROR));
+		$question->setExplanation('Head injuries are severe.');
+		$question->setActive(1);
+		$questions = $this->createMock(QuestionService::class);
+		$questions->method('poolsForCourse')->with('learner1', 7)->willReturn([$pool]);
+		$questions->method('listQuestions')->with('learner1', 10)->willReturn([$question]);
+
+		$settings = $this->createMock(SettingsService::class);
+		$settings->method('isOfflineSyncAllowed')->willReturn(true);
+		$settings->method('getPackMaxQuestions')->willReturn(50);
+		$modules = $this->createMock(ModuleService::class);
+		$modules->method('listFor')->willReturn([]);
+		$cards = $this->createMock(CardStateService::class);
+		$cards->method('dueQueue')->willReturn([]);
+		$preferences = $this->createMock(PreferenceService::class);
+		$preferences->method('get')->willReturn('1');
+
+		$controller = new CompanionApiController(
+			$request,
+			$session,
+			$this->createMock(AccessControlService::class),
+			$courses,
+			$questions,
+			$cards,
+			$this->createMock(AttemptService::class),
+			$this->createMock(GamificationService::class),
+			$this->createMock(ObligationService::class),
+			$modules,
+			$this->createMock(LicenseService::class),
+			$settings,
+			$this->createMock(SynceventMapper::class),
+			$this->createMock(ResponseMapper::class),
+			$preferences,
+			$this->createMock(IDBConnection::class),
+		);
+
+		$data = $controller->pack(7)->getData();
+		$this->assertSame('deferred', $data['questions'][0]['feedback']);
+		$this->assertSame(5, $data['questions'][0]['session_cap']);
+		$this->assertSame('Helmet first', $data['questions'][0]['mnemonic']);
+		$this->assertSame('Head injuries are severe.', $data['questions'][0]['explanation']);
+	}
+
 }

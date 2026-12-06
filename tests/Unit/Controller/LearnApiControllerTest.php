@@ -6,6 +6,9 @@ namespace OCA\LearnCheck\Tests\Unit\Controller;
 
 use OCA\LearnCheck\Controller\LearnApiController;
 use OCA\LearnCheck\Db\Assignment;
+use OCA\LearnCheck\Db\Cardstate;
+use OCA\LearnCheck\Db\Pool;
+use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\AssignmentMapper;
 use OCA\LearnCheck\Db\Course;
 use OCA\LearnCheck\Db\Obligation;
@@ -33,6 +36,11 @@ final class LearnApiControllerTest extends TestCase
 		ObligationService $obligations,
 		AssignmentMapper $assignmentMapper,
 		CourseService $courses,
+		?CardStateService $cards = null,
+		?ModuleService $modules = null,
+		?QuestionService $questions = null,
+		?ScoringService $scoring = null,
+		?AttemptService $attempts = null,
 	): LearnApiController {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('learner1');
@@ -46,15 +54,15 @@ final class LearnApiControllerTest extends TestCase
 			$this->createMock(IRequest::class),
 			$session,
 			$this->createMock(AccessControlService::class),
-			$this->createMock(AttemptService::class),
-			$this->createMock(CardStateService::class),
+			$attempts ?? $this->createMock(AttemptService::class),
+			$cards ?? $this->createMock(CardStateService::class),
 			$this->createMock(CompletionService::class),
 			$gamification,
-			$this->createMock(ModuleService::class),
+			$modules ?? $this->createMock(ModuleService::class),
 			$courses,
 			$obligations,
-			$this->createMock(QuestionService::class),
-			$this->createMock(ScoringService::class),
+			$questions ?? $this->createMock(QuestionService::class),
+			$scoring ?? $this->createMock(ScoringService::class),
 			$this->createMock(PreferenceService::class),
 			$this->createMock(MisconceptionFeedbackService::class),
 			$assignmentMapper,
@@ -112,4 +120,56 @@ final class LearnApiControllerTest extends TestCase
 		$this->assertNull($data['obligations'][0]['course_id']);
 		$this->assertNull($data['obligations'][0]['course_title']);
 	}
+	public function testCardQueueCarriesPracticeFeedbackPacingExplanationAndMnemonic(): void
+	{
+		$state = new Cardstate();
+		$state->setQuestionId(21);
+		$state->setBox(2);
+		$state->setDueAt(new \DateTime('2026-01-04T10:00:00+00:00'));
+		$cards = $this->createMock(CardStateService::class);
+		$cards->method('dueQueue')->with('learner1', 7)->willReturn([$state]);
+
+		$question = new Question();
+		$question->setId(21);
+		$question->setPoolId(10);
+		$question->setType('single');
+		$question->setStem('What protects your head?');
+		$question->setPayload(json_encode(['mnemonic' => 'Helmet first', 'options' => []], JSON_THROW_ON_ERROR));
+		$question->setExplanation('Head injuries are severe.');
+		$question->setActive(1);
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setCourseId(7);
+		$pool->setFeedback('deferred');
+		$pool->setSessionCap(5);
+		$questions = $this->createMock(QuestionService::class);
+		$questions->method('requireQuestion')->with('learner1', 21)->willReturn($question);
+		$questions->method('requirePool')->with('learner1', 10)->willReturn($pool);
+
+		$modules = $this->createMock(ModuleService::class);
+		$modules->method('examPoolIds')->with(7)->willReturn([]);
+		$scoring = $this->createMock(ScoringService::class);
+		$scoring->method('learnerPayload')->willReturn(['options' => []]);
+		$attempts = $this->createMock(AttemptService::class);
+		$attempts->method('recallFirstForQuestion')->with($question)->willReturn(false);
+		$courses = $this->createMock(CourseService::class);
+		$courses->method('requireVisible')->with('learner1', 7);
+
+		$data = $this->controller(
+			$this->createMock(ObligationService::class),
+			$this->createMock(AssignmentMapper::class),
+			$courses,
+			$cards,
+			$modules,
+			$questions,
+			$scoring,
+			$attempts,
+		)->cardQueue(7)->getData();
+
+		$this->assertSame('deferred', $data['queue'][0]['feedback']);
+		$this->assertSame(5, $data['queue'][0]['session_cap']);
+		$this->assertSame('Head injuries are severe.', $data['queue'][0]['explanation']);
+		$this->assertSame('Helmet first', $data['queue'][0]['mnemonic']);
+	}
+
 }
