@@ -36,14 +36,14 @@ function createMultiQuestion(mark) {
 	};
 }
 
-async function createCourseWithQuestions(page, mark, questions) {
+async function createCourseWithQuestions(page, mark, questions, poolOptions = {}) {
 	const created = await api(page, 'POST', '/courses', {
 		title: `${mark} course`,
 		description: 'session journey fixture',
 		published: 1,
 	});
 	const courseId = created.course.id;
-	const pool = await api(page, 'POST', `/courses/${courseId}/pools`, { title: `${mark} pool` });
+	const pool = await api(page, 'POST', `/courses/${courseId}/pools`, { title: `${mark} pool`, ...poolOptions });
 	const poolId = pool.pool.id;
 	for (const q of questions) {
 		await api(page, 'POST', `/pools/${poolId}/questions`, q);
@@ -63,12 +63,26 @@ async function startSession(page, courseId) {
 	await page.waitForURL(/\/apps\/learncheck\/session\/\d+$/);
 }
 
+async function confidencePreference(page) {
+	const current = await api(page, 'GET', '/me/preferences');
+	return (current.preferences || {}).confidence_capture || '1';
+}
+
+async function setConfidencePreference(page, enabled) {
+	await api(page, 'PUT', '/me/preferences', {
+		preferences: { confidence_capture: enabled ? '1' : '0' },
+	});
+}
+
 test.describe('session UX', () => {
 	test('single-choice: tapping an answer submits instantly, feedback shows, selection stays visible', async ({ page }) => {
 		const mark = 's1' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
 		let courseId = null;
+		let originalConfidence = null;
 		await page.goto('/apps/learncheck/author');
 		try {
+			originalConfidence = await confidencePreference(page);
+			await setConfidencePreference(page, true);
 			const created = await api(page, 'POST', '/courses', {
 				title: `${mark} course`,
 				description: 'session journey fixture',
@@ -86,9 +100,8 @@ test.describe('session UX', () => {
 
 			await startSession(page, courseId);
 
-			// Question page loads; no confidence chips, no recall panel
 			await expect(page.locator('#lrc-session-form')).toBeVisible();
-			await expect(page.locator('.lrc-confidence, [class*="confidence"]')).toHaveCount(0);
+			await expect(page.locator('.lrc-confidence')).toBeVisible();
 			await expect(page.locator('.lrc-recall')).toHaveCount(0);
 
 			// Select an option -> immediate auto-submit (no Check button needed)
@@ -109,6 +122,7 @@ test.describe('session UX', () => {
 			await expect(page.locator('#lrc-session-result')).toBeVisible();
 		} finally {
 			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
+			if (originalConfidence !== null) await setConfidencePreference(page, originalConfidence === '1').catch(() => {});
 		}
 	});
 
@@ -145,24 +159,26 @@ test.describe('session UX', () => {
 		}
 	});
 
-	test('no confidence chips rendered before answering', async ({ page }) => {
+	test('confidence chips stay hidden when the learner preference is off', async ({ page }) => {
 		const mark = 'nc' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
 		let courseId = null;
+		let originalConfidence = null;
 		await page.goto('/apps/learncheck/author');
 		try {
+			originalConfidence = await confidencePreference(page);
+			await setConfidencePreference(page, false);
 			const { courseId: cid } = await createCourseWithQuestions(page, mark, [createSingleQuestion(mark)]);
 			courseId = cid;
 			await startSession(page, courseId);
-			// No .lrc-confidence container
+			await expect(page.locator('#lrc-session-form')).toBeVisible();
 			await expect(page.locator('.lrc-confidence')).toHaveCount(0);
-			// No "How confident are you" text
-			await expect(page.locator('text=How confident are you?')).toHaveCount(0);
 		} finally {
 			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
+			if (originalConfidence !== null) await setConfidencePreference(page, originalConfidence === '1').catch(() => {});
 		}
 	});
 
-	test('no recall-first panel rendered', async ({ page }) => {
+	test('recall-first panel stays hidden when the pool does not opt in', async ({ page }) => {
 		const mark = 'nr' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
 		let courseId = null;
 		await page.goto('/apps/learncheck/author');
@@ -170,10 +186,73 @@ test.describe('session UX', () => {
 			const { courseId: cid } = await createCourseWithQuestions(page, mark, [createSingleQuestion(mark)]);
 			courseId = cid;
 			await startSession(page, courseId);
+			await expect(page.locator('#lrc-session-form')).toBeVisible();
 			await expect(page.locator('.lrc-recall')).toHaveCount(0);
-			await expect(page.locator('text=Commit to an answer before seeing the options')).toHaveCount(0);
 		} finally {
 			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
+		}
+	});
+
+	test('recall-first practice sends confidence and recall metadata without raw recall text', async ({ page }) => {
+		const mark = 'rf' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
+		let courseId = null;
+		let originalConfidence = null;
+		const responsePayloads = [];
+		await page.route(/\/(?:index\.php\/)?apps\/learncheck\/api\/v1\/attempts\/\d+\/responses/, async (route) => {
+			const body = route.request().postData();
+			responsePayloads.push(body ? JSON.parse(body) : null);
+			await route.continue();
+		});
+		await page.goto('/apps/learncheck/author');
+		try {
+			originalConfidence = await confidencePreference(page);
+			await setConfidencePreference(page, true);
+			const { courseId: cid } = await createCourseWithQuestions(page, mark, [createSingleQuestion(mark)], { recall_first: true });
+			courseId = cid;
+			await startSession(page, courseId);
+
+			await expect(page.locator('.lrc-recall')).toBeVisible();
+			await expect(page.locator('#lrc-session-form')).toHaveCount(0);
+			await page.locator('.lrc-recall input').fill('my private retrieval attempt');
+			await page.locator('.lrc-recall__actions .lrc-btn--primary').click();
+
+			await expect(page.locator('#lrc-session-form')).toBeVisible();
+			await expect(page.locator('.lrc-recall')).toHaveCount(0);
+			await expect(page.locator('.lrc-confidence')).toBeVisible();
+			await page.locator('.lrc-confidence__chip').nth(2).click();
+			await page.locator('#lrc-session-form input[type="radio"]').first().check();
+			await expect(page.locator('#lrc-session-callout, .lrc-callout')).toHaveText(/Correct|Not quite/);
+
+			expect(responsePayloads).toHaveLength(1);
+			expect(responsePayloads[0]).toMatchObject({
+				confidence: 2,
+				recall: {
+					mode: 'typed_recall',
+					committed: true,
+					options_revealed: true,
+				},
+			});
+			expect(responsePayloads[0].recall).not.toHaveProperty('recall_text');
+			expect(JSON.stringify(responsePayloads[0])).not.toContain('my private retrieval attempt');
+
+			const attemptId = page.url().match(/session\/(\d+)/)?.[1];
+			expect(attemptId).toBeTruthy();
+			await page.locator('#lrc-session-nav .lrc-btn--primary').click();
+			await expect(page.locator('#lrc-session-result')).toBeVisible();
+			const reread = await api(page, 'GET', `/attempts/${attemptId}`);
+			const persisted = (reread.attempt.questions || [])[0]?.response;
+			expect(persisted).toBeTruthy();
+			expect(persisted.confidence).toBe(2);
+			expect(persisted.recall).toMatchObject({
+				mode: 'typed_recall',
+				committed: true,
+				options_revealed: true,
+			});
+			expect(persisted.recall).not.toHaveProperty('recall_text');
+		} finally {
+			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
+			if (originalConfidence !== null) await setConfidencePreference(page, originalConfidence === '1').catch(() => {});
+			await page.unroute(/\/(?:index\.php\/)?apps\/learncheck\/api\/v1\/attempts\/\d+\/responses/).catch(() => {});
 		}
 	});
 

@@ -270,7 +270,7 @@
         {
           "file": "js/pages/session.js",
           "needles": [
-            "confidence",
+            "payload.confidence",
             "confidence_enabled"
           ]
         }
@@ -312,7 +312,7 @@
         {
           "file": "js/pages/session.js",
           "needles": [
-            "recall",
+            "payload.recall",
             "recall_first"
           ]
         }

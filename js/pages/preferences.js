@@ -87,6 +87,7 @@
 		return {
 			srs_engine: srs ? srs.value : (state.srs_engine || 'leitner'),
 			daily_goal: goalInput ? goalInput.value.trim() : (state.daily_goal || '10'),
+			confidence_capture: root.querySelector('[name="confidence_capture"]').checked ? '1' : '0',
 			gamification_off: (!showXp && !showStreaks) ? '1' : '0',
 			xp_opt_out: inverse(showXp ? '1' : '0'),
 			streaks_opt_out: inverse(showStreaks ? '1' : '0'),
@@ -197,7 +198,8 @@
 		form.appendChild(section('lrc-pref-privacy-title', t('Motivation and privacy'), t('You control what is collected and shown. Turning something off here does not affect course completion.'), [
 			el('div', { class: 'lrc-pref-switch-list' }, [
 				switchRow('show_xp', t('Show XP and badges'), t('When off, LearnCheck stops awarding XP points and hides badges.'), !masterGamificationOff && state.xp_opt_out !== '1'),
-				switchRow('show_streaks', t('Show streaks'), t('When off, LearnCheck stops counting consecutive learning days.'), !masterGamificationOff && state.streaks_opt_out !== '1')
+				switchRow('show_streaks', t('Show streaks'), t('When off, LearnCheck stops counting consecutive learning days.'), !masterGamificationOff && state.streaks_opt_out !== '1'),
+				switchRow('confidence_capture', t('Ask how confident I feel'), t('Short confidence questions help LearnCheck separate lucky guesses from secure knowledge.'), state.confidence_capture !== '0')
 			])
 		]));
 
