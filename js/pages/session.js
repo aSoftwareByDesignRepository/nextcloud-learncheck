@@ -54,11 +54,19 @@
 	}
 
 	function fmtCorrect(q) {
-		if (q.type === 'single') return optionText(q, q.correct);
-		if (q.type === 'multi') return (q.correct || []).map(optionText).join(', ');
-		if (q.type === 'truefalse') return q.correct ? t('True') : t('False');
-		if (q.type === 'ordering') return (q.payload.items || []).map(text).join(' → ');
-		return '';
+		var correct = correctAnswerValue(q);
+		if (correct === null || correct === undefined) return '';
+		if (q.type === 'single') return optionText(q, correct);
+		if (q.type === 'multi') return (Array.isArray(correct) ? correct : [correct]).map(function (id) { return optionText(q, id); }).join(', ');
+		if (q.type === 'truefalse') {
+			var v = correct;
+			if (typeof v === 'string') v = v.toLowerCase() === 'true' || v === '1' || v.toLowerCase() === 'yes';
+			return v ? t('True') : t('False');
+		}
+		if (q.type === 'ordering') return (Array.isArray(correct) ? correct : [correct]).map(text).join(' → ');
+		if (q.type === 'freetext') return (Array.isArray(correct) ? correct : [correct]).map(text).join(', ');
+		if (q.type === 'numeric' && typeof correct === 'object' && correct !== null) return text(correct.value);
+		return text(correct);
 	}
 
 	function clearValidation() {
@@ -216,7 +224,8 @@
 			class: 'lrc-btn lrc-btn--secondary', type: 'button',
 			text: t('Why is this wrong?'),
 			'data-response-id': responseId,
-			'data-source': source
+			'data-source': source,
+			'data-learning-help': source
 		});
 		btn.addEventListener('click', function () {
 			btn.disabled = true;
@@ -505,7 +514,7 @@
 		LRC.api('/attempts/' + attemptId + '/submit', { method: 'POST' })
 			.then(function (r) {
 				state.done = true;
-				renderResult(r.attempt, r.questions || [], null, r.learning_debrief);
+				renderResult(r.attempt, (r.attempt && r.attempt.questions) || r.questions || [], null, r.learning_debrief);
 				result.hidden = false;
 				result.focus();
 			})
@@ -515,10 +524,27 @@
 			});
 	}
 
+	function responseAnswer(response) {
+		if (!response) return null;
+		if (response.answer !== undefined) return response.answer;
+		return response.payload !== undefined ? response.payload : null;
+	}
+
+	function responseCorrect(response) {
+		if (!response || response.correct === null || response.correct === undefined) return null;
+		return response.correct === true || response.correct === 1;
+	}
+
+	function correctAnswerValue(q) {
+		return q.correct_answer !== undefined ? q.correct_answer : q.correct;
+	}
+
 	function resultBadge(q) {
-		if (q.correct === true) return el('span', { class: 'lrc-badge lrc-badge--success', text: t('Correct') });
-		if (q.correct === false) return el('span', { class: 'lrc-badge lrc-badge--warning', text: t('Not quite') });
-		if (q.needs_review) return el('span', { class: 'lrc-badge lrc-badge--info', text: t('Under review') });
+		var correct = responseCorrect(q.response);
+		if (!q.response) return el('span', { class: 'lrc-badge lrc-badge--info', text: t('No answer') });
+		if (correct === true) return el('span', { class: 'lrc-badge lrc-badge--success', text: t('Correct') });
+		if (correct === false) return el('span', { class: 'lrc-badge lrc-badge--warning', text: t('Not quite') });
+		if (q.response.needs_review) return el('span', { class: 'lrc-badge lrc-badge--info', text: t('Under review') });
 		return el('span', { class: 'lrc-badge lrc-badge--info', text: t('Answered') });
 	}
 
@@ -534,7 +560,8 @@
 
 	function selectedOptionFeedback(q) {
 		if (!q.response || !q.response.option_feedback) return null;
-		var fb = q.response.option_feedback.filter(function (r) { return r.id === q.response.answer; });
+		var answer = responseAnswer(q.response);
+		var fb = q.response.option_feedback.filter(function (r) { return r.id === answer; });
 		return fb.length ? optionFeedbackList(fb) : null;
 	}
 
@@ -542,22 +569,11 @@
 		var card = el('div', { class: 'lrc-result-card' });
 		card.appendChild(el('h3', { class: 'lrc-result-card__title', text: t('Question') + ' ' + (i + 1) }));
 		card.appendChild(el('p', { class: 'lrc-result-card__stem', text: q.stem }));
-		if (q.type === 'single' || q.type === 'truefalse') {
-			var ans = q.response ? optionText(q, q.response.answer) : t('No answer');
-			card.appendChild(el('p', { class: 'lrc-result-card__answer', text: t('Your answer') + ': ' + ans }));
-		} else if (q.type === 'multi') {
-			var ans = q.response ? (q.response.answer || []).map(optionText).join(', ') : t('No answer');
-			card.appendChild(el('p', { class: 'lrc-result-card__answer', text: t('Your answer') + ': ' + ans }));
-		} else if (q.type === 'freetext' || q.type === 'numeric') {
-			var ans = q.response ? q.response.answer : '';
-			card.appendChild(el('p', { class: 'lrc-result-card__answer', text: t('Your answer') + ': ' + text(ans) }));
-		}
+		card.appendChild(el('p', { class: 'lrc-result-card__answer', text: t('Your answer') + ': ' + fmtAnswer(q, responseAnswer(q.response)) }));
 		card.appendChild(resultBadge(q));
-		if (q.correct !== null) {
-			if (q.type === 'single' || q.type === 'truefalse') {
-				var corr = optionText(q, q.correct);
-				card.appendChild(el('p', { class: 'lrc-hint', text: t('Correct answer') + ': ' + corr }));
-			}
+		var correctText = fmtCorrect(q);
+		if (correctText !== '') {
+			card.appendChild(el('p', { class: 'lrc-hint', text: t('Correct answer') + ': ' + correctText }));
 		}
 		if (q.explanation) card.appendChild(el('p', { class: 'lrc-hint', text: q.explanation }));
 		var fb = selectedOptionFeedback(q);
@@ -569,13 +585,48 @@
 	function learningDebriefView(debrief) {
 		if (!debrief) return null;
 		var body = el('div', { class: 'lrc-debrief-body' });
-		if (debrief.weak_spots && debrief.weak_spots.length) {
+		var rows = Array.isArray(debrief.objective_results) ? debrief.objective_results : [];
+		var weakRows = rows.filter(function (row) { return (row.incorrect || 0) > 0; });
+		if (weakRows.length) {
+			body.appendChild(el('h3', { class: 'lrc-debrief-title', text: t('Areas to review') }));
+			weakRows.forEach(function (row) {
+				var item = el('div', { class: 'lrc-debrief__objective', 'data-objective-id': String(row.objective_id || '') });
+				item.appendChild(el('strong', { text: row.title || t('Untitled objective') }));
+				item.appendChild(el('p', { class: 'lrc-hint', text: t('%s of %s correct', [String(row.correct || 0), String(row.answered || 0)]) }));
+				if (row.top_misconception && row.top_misconception.title) {
+					item.appendChild(el('p', { class: 'lrc-debrief__misconception', text: t('Most frequent misconception: %s', [row.top_misconception.title]) }));
+				}
+				body.appendChild(item);
+			});
+		}
+		if (debrief.calibration && (debrief.calibration.confidence_answered || 0) > 0) {
+			body.appendChild(el('p', { class: 'lrc-hint', text: t('Confidence signals recorded for %s answers.', [String(debrief.calibration.confidence_answered)]) }));
+		}
+		var action = debrief.next_action || null;
+		if (action && action.type && action.type !== 'none' && action.deeplink) {
+			var labels = {
+				practice_objective: t('Practice this objective'),
+				open_lesson: t('Review the linked lesson'),
+				review_deferred_feedback: t('Review feedback'),
+				continue_course: t('Continue the course')
+			};
+			body.appendChild(el('h3', { class: 'lrc-debrief-title', text: t('Next step') }));
+			body.appendChild(el('div', { class: 'lrc-actions' }, [el('a', {
+				class: 'lrc-btn lrc-btn--primary',
+				href: action.deeplink,
+				'data-next-action': action.type,
+				text: labels[action.type] || t('Continue the course')
+			})]));
+		}
+		// Backward-compatible rendering for the original weak_spots/next_steps
+		// projection while old cached clients or tests exercise it.
+		if (!weakRows.length && debrief.weak_spots && debrief.weak_spots.length) {
 			body.appendChild(el('h3', { class: 'lrc-debrief-title', text: t('Areas to review') }));
 			debrief.weak_spots.forEach(function (ws) {
 				body.appendChild(el('p', { class: 'lrc-hint', text: ws }));
 			});
 		}
-		if (debrief.next_steps && debrief.next_steps.length) {
+		if ((!action || !action.deeplink) && debrief.next_steps && debrief.next_steps.length) {
 			body.appendChild(el('h3', { class: 'lrc-debrief-title', text: t('Next steps') }));
 			debrief.next_steps.forEach(function (ns) {
 				body.appendChild(el('p', { class: 'lrc-hint', text: ns }));
@@ -588,13 +639,13 @@
 		var res = document.getElementById('lrc-session-result');
 		res.hidden = false;
 		res.textContent = '';
-		var score = (a.score !== null && a.score !== undefined) ? a.score : 0;
+		var score = (a.score_percent !== null && a.score_percent !== undefined) ? a.score_percent : ((a.score !== null && a.score !== undefined) ? a.score : 0);
 		var total = questions.length;
 		var passed = a.passed ? t('Passed') : t('Not passed');
 		var summary = el('div', { class: 'lrc-result-summary' }, [
 			el('h2', { text: t('Session complete') }),
-			el('p', { class: 'lrc-result-score', text: score + ' / ' + total + ' — ' + passed }),
-			el('p', { class: 'lrc-hint', text: t('Time') + ': ' + LRC.fmtDateTime(a.finished_at || a.completed_at) })
+			el('p', { class: 'lrc-result-score', text: String(score) + t('% correct') + ' — ' + passed + ' · ' + String(total) + ' ' + t('questions') }),
+			el('p', { class: 'lrc-hint', text: t('Time') + ': ' + LRC.fmtDateTime(a.submitted_at || a.finished_at || a.completed_at) })
 		]);
 		res.appendChild(summary);
 		if (reviewError) {

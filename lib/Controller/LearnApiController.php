@@ -120,7 +120,7 @@ class LearnApiController extends ApiController
 			$completion = $this->completions->evaluate($this->uid(), (int)$course->getId());
 			$this->obligations->onCourseCompleted($this->uid(), (int)$course->getId(), $completion?->getId());
 		}
-		$out = ['attempt' => $this->attemptOut($a)];
+		$out = ['attempt' => $this->attemptOut($a, true)];
 		$debrief = $this->misconceptionFeedback->debriefForAttempt($a);
 		if ($debrief !== null) {
 			$out['learning_debrief'] = $debrief;
@@ -279,6 +279,7 @@ class LearnApiController extends ApiController
 			'score_percent' => $a->getScore(),
 			'passed' => $a->getPassed() === null ? null : $a->getPassed() === 1,
 			'submitted' => $a->getSubmittedAt() !== null,
+			'submitted_at' => $a->getSubmittedAt()?->format('c'),
 			'deadline_at' => $a->getExpiresAt()?->format('c'),
 			'recall_first' => $a->getQuizKind() === 'practice' && $this->attempts->recallFirstFor($a),
 			'confidence_enabled' => $a->getQuizKind() === 'practice'

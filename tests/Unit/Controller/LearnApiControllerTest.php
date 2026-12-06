@@ -10,6 +10,7 @@ use OCA\LearnCheck\Db\Cardstate;
 use OCA\LearnCheck\Db\Pool;
 use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\AssignmentMapper;
+use OCA\LearnCheck\Db\Attempt;
 use OCA\LearnCheck\Db\Course;
 use OCA\LearnCheck\Db\Obligation;
 use OCA\LearnCheck\Service\AccessControlService;
@@ -170,6 +171,42 @@ final class LearnApiControllerTest extends TestCase
 		$this->assertSame(5, $data['queue'][0]['session_cap']);
 		$this->assertSame('Head injuries are severe.', $data['queue'][0]['explanation']);
 		$this->assertSame('Helmet first', $data['queue'][0]['mnemonic']);
+	}
+
+	public function testSubmitReturnsReviewSnapshotsAndSubmittedTimestamp(): void
+	{
+		$attempt = new Attempt();
+		$attempt->setId(99);
+		$attempt->setQuizKind('practice');
+		$attempt->setPoolId(10);
+		$attempt->setModuleId(null);
+		$attempt->setState('submitted');
+		$attempt->setScore(100.0);
+		$attempt->setPassed(1);
+		$attempt->setSubmittedAt(new \DateTime('2026-03-04T12:30:00+00:00'));
+
+		$attempts = $this->createMock(AttemptService::class);
+		$attempts->method('submit')->with('learner1', 99)->willReturn($attempt);
+		$attempts->method('reviewSnapshots')->with($attempt)->willReturn([
+			['question_id' => 21, 'type' => 'single', 'stem' => 'What protects your head?'],
+		]);
+		$attempts->method('recallFirstFor')->with($attempt)->willReturn(false);
+
+		$data = $this->controller(
+			$this->createMock(ObligationService::class),
+			$this->createMock(AssignmentMapper::class),
+			$this->createMock(CourseService::class),
+			null,
+			null,
+			null,
+			null,
+			$attempts,
+		)->submit(99)->getData();
+
+		$this->assertTrue($data['attempt']['submitted']);
+		$this->assertSame('2026-03-04T12:30:00+00:00', $data['attempt']['submitted_at']);
+		$this->assertTrue($data['attempt']['review_mode']);
+		$this->assertSame(21, $data['attempt']['questions'][0]['question_id']);
 	}
 
 }

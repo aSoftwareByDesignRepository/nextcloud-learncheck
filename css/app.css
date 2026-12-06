@@ -2249,7 +2249,8 @@ html.lrc-reduced-motion #content.app-learncheck *::after {
 	margin-bottom: 0;
 }
 
-.lrc-option-feedback__misconception {
+.lrc-option-feedback__misconception,
+.lrc-debrief__misconception {
 	font-weight: 600;
 }
 
