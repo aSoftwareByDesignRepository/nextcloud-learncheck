@@ -67,6 +67,37 @@ class ResponseMapper extends LrcMapper
 		}
 	}
 
+	/**
+	 * Raw correctness counts feeding the server-internal adaptive-practice
+	 * difficulty signal. This deliberately mirrors pool-health numerator
+	 * semantics; no learner identity or row payload is exposed.
+	 *
+	 * @param list<int> $questionIds
+	 * @return array<int,array{n:int,correct_n:int}>
+	 */
+	public function correctnessStatsForQuestions(array $questionIds): array
+	{
+		$ids = array_values(array_unique(array_map('intval', $questionIds)));
+		if ($ids === []) {
+			return [];
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('question_id')
+			->selectAlias($qb->func()->count('id'), 'n')
+			->selectAlias($qb->createFunction('SUM(CASE WHEN correct = 1 THEN 1 ELSE 0 END)'), 'correct_n')
+			->from($this->getTableName())
+			->where($qb->expr()->in('question_id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)))
+			->groupBy('question_id');
+		$out = [];
+		foreach ($qb->executeQuery()->fetchAll() as $row) {
+			$out[(int)$row['question_id']] = [
+				'n' => (int)$row['n'],
+				'correct_n' => (int)$row['correct_n'],
+			];
+		}
+		return $out;
+	}
+
 	public function countByPool(int $poolId): int
 	{
 		$qb = $this->db->getQueryBuilder();

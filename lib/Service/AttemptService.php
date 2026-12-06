@@ -22,6 +22,7 @@ use OCA\LearnCheck\Db\ReviewMapper;
 use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
+use OCA\LearnCheck\Support\AdaptivePractice;
 use OCA\LearnCheck\Support\RecallMetadata;
 use OCP\IDBConnection;
 
@@ -566,14 +567,21 @@ class AttemptService
 	 */
 	private function adaptiveSample(string $uid, array $pool, int $count, int $seed): array
 	{
+		$questionIds = array_map(fn ($q) => (int)$q->getId(), $pool);
+		$difficultyStats = $this->responses->correctnessStatsForQuestions($questionIds);
 		$weighted = [];
+		$maxWeight = 0.0;
 		foreach ($pool as $q) {
-			$state = $this->cardStates->findForUserQuestion($uid, (int)$q->getId());
-			$box = $state?->getBox() ?? 0;
-			$difficulty = $state?->getDifficulty() ?? 5.0;
-			$weight = 1.0 + max(0, LeitnerScheduler::MAX_BOX - $box) * 1.35 + max(0.0, $difficulty - 5.0) * 0.2;
-			$u = (hexdec(substr(hash('sha256', 'lrc-weight:' . $seed . ':' . $q->getId()), 0, 12)) + 1) / 0x1000000000000;
-			$weighted[] = ['key' => pow($u, 1.0 / $weight), 'q' => $q];
+			$qid = (int)$q->getId();
+			$state = $this->cardStates->findForUserQuestion($uid, $qid);
+			$stats = $difficultyStats[$qid] ?? ['n' => 0, 'correct_n' => 0];
+			$weight = AdaptivePractice::weight($state?->getBox(), (int)$stats['n'], (int)$stats['correct_n']);
+			$maxWeight = max($maxWeight, $weight);
+			$u = (hexdec(substr(hash('sha256', 'lrc-weight:' . $seed . ':' . $qid), 0, 12)) + 1) / 0x1000000000000;
+			$weighted[] = ['key' => $weight > 0.0 ? pow($u, 1.0 / $weight) : 0.0, 'q' => $q];
+		}
+		if ($maxWeight < 0.000001) {
+			return $this->sample($pool, $count, $seed);
 		}
 		usort($weighted, fn ($a, $b) => $b['key'] <=> $a['key']);
 		return array_map(fn ($x) => $x['q'], array_slice($weighted, 0, $count));

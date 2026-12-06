@@ -112,4 +112,28 @@ final class SynceventMapperIntegrationTest extends TestCase
 			self::assertNull($row->getAttemptId());
 		}
 	}
+
+	public function testCorrectnessStatsForQuestionsUsesRawPoolHealthCounts(): void
+	{
+		$questionId = 990000002;
+		foreach ([1, 0] as $index => $correct) {
+			$response = new Response();
+			$response->setAttemptId(null);
+			$response->setQuestionId($questionId);
+			$response->setUserId($this->uid);
+			$response->setPayload('{"answer":{"option_id":"a"}}');
+			$response->setCorrect($correct);
+			$response->setAutoScored(1);
+			$response->setNeedsReview(0);
+			$response->setRespondedAt(new \DateTime('2026-01-01 12:00:0' . (string)($index + 3)));
+			$response->setClientUuid('it-correctness-' . $index . '-' . bin2hex(random_bytes(4)));
+			$this->responses->insert($response);
+		}
+
+		self::assertSame(
+			[$questionId => ['n' => 2, 'correct_n' => 1]],
+			$this->responses->correctnessStatsForQuestions([$questionId])
+		);
+		self::assertSame([], $this->responses->correctnessStatsForQuestions([]));
+	}
 }

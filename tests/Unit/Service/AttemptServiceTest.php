@@ -11,10 +11,13 @@ use OCA\LearnCheck\Db\AttemptProjection;
 use OCA\LearnCheck\Db\AttemptProjectionMapper;
 use OCA\LearnCheck\Db\Attsnap;
 use OCA\LearnCheck\Db\AttsnapMapper;
+use OCA\LearnCheck\Db\Cardstate;
+use OCA\LearnCheck\Db\Course;
 use OCA\LearnCheck\Db\Module;
 use OCA\LearnCheck\Db\ModuleMapper;
 use OCA\LearnCheck\Db\Pool;
 use OCA\LearnCheck\Db\PoolMapper;
+use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\QuestionMapper;
 use OCA\LearnCheck\Db\Response;
 use OCA\LearnCheck\Db\ResponseMapper;
@@ -334,5 +337,61 @@ final class AttemptServiceTest extends TestCase
 
 		$this->assertSame($existing, $r);
 		$this->assertSame(0, $r->getConfidence());
+	}
+
+	public function testAdaptiveStartPrefersSpecWeightedHardLowMasteryQuestion(): void
+	{
+		$module = new Module();
+		$module->setId(21);
+		$module->setCourseId(7);
+		$module->setKind('quiz');
+		$module->setRefPoolId(10);
+		$module->setPayloadJson('{"question_count":1}');
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setCourseId(7);
+		$course = new Course();
+		$course->setId(7);
+		$course->setAdaptivePractice(1);
+		$course->setInterleave(0);
+
+		$questions = [];
+		foreach ([101, 102, 103] as $id) {
+			$q = new Question();
+			$q->setId($id);
+			$q->setPoolId(10);
+			$q->setType('truefalse');
+			$q->setStem('q' . $id);
+			$q->setPayload('{"correct":true}');
+			$q->setActive(1);
+			$questions[] = $q;
+		}
+
+		$this->moduleService->method('requireModule')->with('u1', 21)->willReturn($module);
+		$this->moduleService->method('isUnlocked')->with('u1', $module)->willReturn(true);
+		$this->moduleService->method('examPoolIds')->with(7)->willReturn([]);
+		$this->attempts->method('findInProgress')->with('u1', 21)->willReturn(null);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+		$this->questions->method('findByPool')->with(10)->willReturn($questions);
+		$this->courses->method('get')->with(7)->willReturn($course);
+		$this->responses->method('correctnessStatsForQuestions')->with([101, 102, 103])->willReturn([
+			101 => ['n' => 20, 'correct_n' => 0],
+			102 => ['n' => 20, 'correct_n' => 20],
+			103 => ['n' => 20, 'correct_n' => 20],
+		]);
+		$this->cardStates->method('findForUserQuestion')->willReturnCallback(static function (string $uid, int $questionId): ?Cardstate {
+			$state = new Cardstate();
+			$state->setUserId($uid);
+			$state->setQuestionId($questionId);
+			$state->setBox($questionId === 101 ? 1 : 5);
+			return $state;
+		});
+		$this->attempts->method('insert')->willReturnArgument(0);
+		$this->snaps->method('insert')->willReturnArgument(0);
+		$this->projections->method('insert')->willReturnArgument(0);
+
+		$attempt = $this->s->start('u1', 21, 'req-adaptive-spec');
+
+		$this->assertSame([101], array_map('intval', json_decode((string)$attempt->getQuestionIds(), true)));
 	}
 }
