@@ -1563,6 +1563,112 @@
 	color: var(--lrc-muted, var(--color-text-maxcontrast));
 }
 
+.lrc-ordering__handle {
+	flex: 0 0 auto;
+	margin-inline-end: var(--lrc-space-2, 8px);
+	color: var(--lrc-muted, var(--color-text-maxcontrast));
+	font-weight: 700;
+}
+
+.lrc-ordering__text {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.lrc-feedback-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-2, 8px);
+	margin: var(--lrc-space-2, 8px) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.lrc-feedback-item {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--lrc-space-2, 8px);
+	min-width: 0;
+}
+
+.lrc-feedback-icon {
+	flex: 0 0 auto;
+	font-weight: 700;
+	line-height: var(--lrc-line-base, 1.45);
+}
+
+.lrc-feedback-text {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.lrc-result-summary {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-2, 8px);
+	padding: var(--lrc-space-4, 16px);
+	border: 1px solid var(--lrc-border, var(--color-border));
+	border-radius: var(--lrc-radius-md, 12px);
+	background: var(--lrc-bg-card, var(--color-main-background));
+}
+
+.lrc-result-score {
+	margin: 0;
+	font-size: var(--lrc-fs-xl, 1.375rem);
+	font-weight: 700;
+	line-height: var(--lrc-line-tight, 1.25);
+}
+
+.lrc-result-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-3, 12px);
+	margin-block-start: var(--lrc-space-4, 16px);
+}
+
+.lrc-result-card {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--lrc-space-2, 8px);
+	padding: var(--lrc-space-4, 16px);
+	border: 1px solid var(--lrc-border, var(--color-border));
+	border-radius: var(--lrc-radius-md, 12px);
+	background: var(--lrc-bg-card, var(--color-main-background));
+}
+
+.lrc-result-card__title {
+	margin: 0;
+	font-size: var(--lrc-fs-lg, 1.125rem);
+	font-weight: 700;
+}
+
+.lrc-result-card__stem,
+.lrc-result-card__answer {
+	margin: 0;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	line-height: var(--lrc-line-base, 1.45);
+}
+
+.lrc-result-card__stem {
+	font-weight: 600;
+}
+
+.lrc-debrief-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-2, 8px);
+}
+
+.lrc-debrief-title {
+	margin: var(--lrc-space-2, 8px) 0 0;
+	font-size: var(--lrc-fs-lg, 1.125rem);
+	font-weight: 700;
+}
+
 .lrc-hint,
 .lrc-note {
 	font-size: var(--lrc-fs-sm, 0.875rem);
@@ -2336,10 +2442,10 @@ html.lrc-reduced-motion #content.app-learncheck *::after {
 	padding: var(--lrc-space-5, 24px);
 	border: 1px dashed var(--lrc-border-strong, var(--color-border));
 	border-radius: var(--lrc-radius-md, 12px);
-	background: var(--lrc-bg-subtle, var(--color-background-hover));
+	background: var(--lrc-bg-soft, var(--color-background-hover));
 }
 
-@media (max-width: 767px) {
+@media (max-width: 768.98px) {
 	#app-content.lrc-app .lrc-assignment-card {
 		padding: var(--lrc-space-4, 16px);
 	}

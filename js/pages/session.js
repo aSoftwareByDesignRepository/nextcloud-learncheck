@@ -185,7 +185,15 @@
 		box.appendChild(el('p', { class: 'lrc-callout__title', text: t('Additional help') }));
 		box.appendChild(el('p', { text: remediation.message }));
 		if (remediation.link) {
-			box.appendChild(el('a', { class: 'lrc-btn lrc-btn--secondary', href: appLink(remediation.link), target: '_blank', text: t('Open course section') }));
+			box.appendChild(el('a', {
+				class: 'lrc-btn lrc-btn--secondary',
+				href: appLink(remediation.link),
+				target: '_blank',
+				rel: 'noopener noreferrer'
+			}, [
+				t('Open course section'),
+				el('span', { class: 'lrc-sr-only lrc-new-tab', text: t('(opens in a new tab)') })
+			]));
 		}
 		return box;
 	}

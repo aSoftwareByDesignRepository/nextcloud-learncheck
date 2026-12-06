@@ -34,7 +34,7 @@
 
 	function table(headers, rows) {
 		var wrap = el('div', { class: 'lrc-table-wrap' });
-		var tbl = el('table', { class: 'lrc-table' });
+		var tbl = el('table', { class: 'lrc-table lrc-table--responsive' });
 		var thead = el('thead');
 		var hrow = el('tr');
 		headers.forEach(function (h) { hrow.appendChild(el('th', { scope: 'col', text: h })); });
@@ -43,8 +43,10 @@
 		var tbody = el('tbody');
 		rows.forEach(function (cells) {
 			var tr = el('tr');
-			cells.forEach(function (c) {
-				tr.appendChild(el('td', typeof c === 'object' && c && c.nodeType ? {} : { text: String(c) },
+			cells.forEach(function (c, idx) {
+				var attrs = { 'data-label': headers[idx] || '' };
+				if (!(typeof c === 'object' && c && c.nodeType)) attrs.text = String(c);
+				tr.appendChild(el('td', attrs,
 					typeof c === 'object' && c && c.nodeType ? [c] : []));
 			});
 			tbody.appendChild(tr);
