@@ -669,7 +669,9 @@
           "needles": [
             "streakFreezes",
             "freezeStatus.available",
-            "stats?.freezes"
+            "stats?.freezes",
+            "MaterialIcons",
+            "name=\"shield\""
           ]
         },
         {
