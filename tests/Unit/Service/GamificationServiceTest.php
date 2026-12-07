@@ -275,7 +275,7 @@ final class GamificationServiceTest extends TestCase
 			fn (string $uid, string $kind): int => $kind === 'freeze_earned' ? 2 : 0
 		);
 		$this->ledger->method('findByClientUuid')->willReturn(null);
-		$this->ledger->method('daysForUser')->willReturn([]);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn(['2026-01-01']);
 		$this->ledger->method('xpSumForUserDay')->willReturn(0);
 		$inserted = [];
 		$this->ledger->expects($this->exactly(3))
@@ -314,7 +314,7 @@ final class GamificationServiceTest extends TestCase
 			fn (string $uid, string $kind): int => $kind === 'freeze_earned' ? 2 : 0
 		);
 		$this->ledger->method('findByClientUuid')->willReturn(null);
-		$this->ledger->method('daysForUser')->willReturn([]);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn(['2026-01-01', '2026-01-03']);
 		$this->ledger->method('xpSumForUserDay')->willReturn(0);
 		$kinds = [];
 		$this->ledger->expects($this->once())
@@ -341,8 +341,8 @@ final class GamificationServiceTest extends TestCase
 		$this->ledger->method('findForUser')->willReturn([]);
 		$this->ledger->method('countKindForUser')->willReturn(0);
 		$this->ledger->method('findByClientUuid')->willReturn(null);
-		$this->ledger->method('daysForUser')->willReturn([]);
-		$this->ledger->method('xpSumForUserDay')->willReturn(99);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn([]);
+		$this->ledger->method('reviewCountForUserDay')->willReturn(10);
 		$inserted = [];
 		$this->ledger->expects($this->exactly(2))
 			->method('insert')
@@ -506,11 +506,131 @@ final class GamificationServiceTest extends TestCase
 		$this->assertSame($rows, $this->s->history('u1', 50));
 	}
 
+	// ── daily-goal / daily-challenge streak semantics ─────────────
+
+	public function testReviewBelowGoalDoesNotAwardDailyGoalRow(): void
+	{
+		// 9 of 10 reviews: XP accrues per review but the daily_goal row (and
+		// thus the streak-qualifying day) must not materialize early.
+		$this->ledger->method('findByClientUuid')->willReturn(null);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn([]);
+		$this->ledger->method('countKindForUser')->willReturn(0);
+		$this->ledger->method('reviewCountForUserDay')->willReturn(9);
+		$kinds = [];
+		$this->ledger->method('insert')->willReturnCallback(function (Ledger $e) use (&$kinds) {
+			$kinds[] = $e->getKind();
+			return $e;
+		});
+		$this->s->recordReview('u1', 5, true, 9, 'cu-below-goal');
+		$this->assertSame(['review'], $kinds);
+	}
+
+	public function testReviewAtGoalAwardsDailyGoalRow(): void
+	{
+		$this->ledger->method('findByClientUuid')->willReturn(null);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn([]);
+		$this->ledger->method('countKindForUser')->willReturn(0);
+		$this->ledger->method('reviewCountForUserDay')->willReturn(10);
+		$kinds = [];
+		$this->ledger->method('insert')->willReturnCallback(function (Ledger $e) use (&$kinds) {
+			$kinds[] = $e->getKind();
+			return $e;
+		});
+		$this->s->recordReview('u1', 5, true, 9, 'cu-at-goal');
+		$this->assertSame(['review', 'daily_goal'], $kinds);
+	}
+
+	public function testDailyChallengeClaimConsumesFreezeForGapBeforeInsert(): void
+	{
+		// Last qualifying day Jan 1, daily challenge completed Jan 4 with two
+		// freezes held: the missed Jan 2/3 are filled BEFORE the challenge row
+		// lands, so the streak survives unbroken.
+		$this->ledger->method('findByClientUuid')->willReturn(null);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn(['2026-01-01']);
+		$this->ledger->method('countKindForUser')->willReturnCallback(
+			fn (string $uid, string $kind): int => $kind === 'freeze_earned' ? 2 : 0
+		);
+		$this->ledger->method('reviewCountForUserDay')->willReturn(0);
+		$inserted = [];
+		$this->ledger->method('insert')->willReturnCallback(function (Ledger $e) use (&$inserted) {
+			$inserted[] = [$e->getKind(), $e->getDay()];
+			return $e;
+		});
+		$this->assertTrue($this->s->awardClaimed('u1', 'daily_challenge', 15, 9, 'cu-dc-gap', null, '2026-01-04'));
+		$this->assertSame([
+			['freeze_used', '2026-01-02'],
+			['freeze_used', '2026-01-03'],
+			['daily_challenge', '2026-01-04'],
+		], $inserted);
+	}
+
+	public function testContiguousDailyChallengeConsumesNoFreeze(): void
+	{
+		$this->ledger->method('findByClientUuid')->willReturn(null);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn(['2026-01-04']);
+		$this->ledger->method('countKindForUser')->willReturnCallback(
+			fn (string $uid, string $kind): int => $kind === 'freeze_earned' ? 2 : 0
+		);
+		$this->ledger->method('reviewCountForUserDay')->willReturn(0);
+		$kinds = [];
+		$this->ledger->method('insert')->willReturnCallback(function (Ledger $e) use (&$kinds) {
+			$kinds[] = $e->getKind();
+			return $e;
+		});
+		$this->assertTrue($this->s->awardClaimed('u1', 'daily_challenge', 5, 9, 'cu-dc-contig', null, '2026-01-05'));
+		$this->assertSame(['daily_challenge'], $kinds);
+	}
+
+	public function testProfileDailyGoalMetByReviewCount(): void
+	{
+		$this->ledger->method('xpSumForUser')->willReturn(0);
+		$this->ledger->method('findForUser')->willReturn([]);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn([]);
+		$this->ledger->method('xpSumForUserDay')->willReturn(0);
+		$this->ledger->method('countKindForUser')->willReturn(0);
+		$this->ledger->method('reviewCountForUserDay')->willReturn(10);
+		$this->ledger->method('countKindForUserDay')->willReturn(0);
+		$profile = $this->s->profile('u1');
+		$this->assertSame(10, $profile['daily_goal']['reviews_today']);
+		$this->assertTrue($profile['daily_goal']['met']);
+		$this->assertFalse($profile['daily_goal']['daily_challenge_completed']);
+	}
+
+	public function testProfileDailyGoalMetByChallengeCompletion(): void
+	{
+		$this->ledger->method('xpSumForUser')->willReturn(0);
+		$this->ledger->method('findForUser')->willReturn([]);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn([]);
+		$this->ledger->method('xpSumForUserDay')->willReturn(0);
+		$this->ledger->method('countKindForUser')->willReturn(0);
+		$this->ledger->method('reviewCountForUserDay')->willReturn(0);
+		$this->ledger->method('countKindForUserDay')->willReturnCallback(
+			fn (string $uid, string $kind, string $day): int => $kind === 'daily_challenge' ? 1 : 0
+		);
+		$profile = $this->s->profile('u1');
+		$this->assertTrue($profile['daily_goal']['met']);
+		$this->assertTrue($profile['daily_goal']['daily_challenge_completed']);
+	}
+
+	public function testProfileDailyGoalUnmetBelowCountWithoutChallenge(): void
+	{
+		$this->ledger->method('xpSumForUser')->willReturn(0);
+		$this->ledger->method('findForUser')->willReturn([]);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn([]);
+		$this->ledger->method('xpSumForUserDay')->willReturn(999);
+		$this->ledger->method('countKindForUser')->willReturn(0);
+		$this->ledger->method('reviewCountForUserDay')->willReturn(9);
+		$this->ledger->method('countKindForUserDay')->willReturn(0);
+		$profile = $this->s->profile('u1');
+		// High XP (e.g. a passed attempt) must not fake a met card-review goal.
+		$this->assertFalse($profile['daily_goal']['met']);
+	}
+
 	// ── streaks ───────────────────────────────────────────────────
 
 	public function testStreakEmptyIsZero(): void
 	{
-		$this->ledger->method('daysForUser')->willReturn([]);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn([]);
 		$this->assertSame(0, $this->s->streak('u1'));
 	}
 
@@ -522,7 +642,7 @@ final class GamificationServiceTest extends TestCase
 			(new \DateTimeImmutable('today', $tz))->modify('-1 day')->format('Y-m-d'),
 			(new \DateTimeImmutable('today', $tz))->modify('-2 days')->format('Y-m-d'),
 		];
-		$this->ledger->method('daysForUser')->willReturn($days);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn($days);
 		$this->assertSame(3, $this->s->streak('u1'));
 	}
 
@@ -534,7 +654,7 @@ final class GamificationServiceTest extends TestCase
 			(new \DateTimeImmutable('today', $tz))->modify('-1 day')->format('Y-m-d'),
 			(new \DateTimeImmutable('today', $tz))->modify('-2 days')->format('Y-m-d'),
 		];
-		$this->ledger->method('daysForUser')->willReturn($days);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn($days);
 		$this->assertSame(2, $this->s->streak('u1'));
 	}
 
@@ -545,7 +665,7 @@ final class GamificationServiceTest extends TestCase
 			(new \DateTimeImmutable('today', $tz))->format('Y-m-d'),
 			(new \DateTimeImmutable('today', $tz))->modify('-3 days')->format('Y-m-d'),
 		];
-		$this->ledger->method('daysForUser')->willReturn($days);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn($days);
 		$this->assertSame(1, $this->s->streak('u1'));
 	}
 
@@ -553,7 +673,7 @@ final class GamificationServiceTest extends TestCase
 	{
 		$tz = new \DateTimeZone('UTC');
 		$days = [(new \DateTimeImmutable('today', $tz))->modify('-2 days')->format('Y-m-d')];
-		$this->ledger->method('daysForUser')->willReturn($days);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn($days);
 		$this->assertSame(0, $this->s->streak('u1'));
 	}
 

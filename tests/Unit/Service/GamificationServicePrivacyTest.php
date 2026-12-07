@@ -171,7 +171,7 @@ final class GamificationServicePrivacyTest extends TestCase
 	public function testMasterGamificationOffDisablesStreaks(): void
 	{
 		$this->prefValues['gamification_off'] = '1';
-		$this->ledger->expects($this->never())->method('daysForUser');
+		$this->ledger->expects($this->never())->method('streakQualifyingDaysForUser');
 		$this->assertSame(0, $this->s->streak('u1'));
 	}
 
@@ -180,7 +180,7 @@ final class GamificationServicePrivacyTest extends TestCase
 		$this->prefValues['streaks_opt_out'] = '1';
 		// Even with activity rows present, an opted-out user must see no
 		// streak — and the ledger must not even be probed (kills guard removal).
-		$this->ledger->expects($this->never())->method('daysForUser');
+		$this->ledger->expects($this->never())->method('streakQualifyingDaysForUser');
 		$this->assertSame(0, $this->s->streak('u1'));
 	}
 
@@ -191,7 +191,7 @@ final class GamificationServicePrivacyTest extends TestCase
 			(new \DateTimeImmutable('today', $tz))->format('Y-m-d'),
 			(new \DateTimeImmutable('today', $tz))->modify('-1 day')->format('Y-m-d'),
 		];
-		$this->ledger->method('daysForUser')->willReturn($days);
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn($days);
 		$this->assertSame(2, $this->s->streak('u1'));
 	}
 
@@ -201,7 +201,7 @@ final class GamificationServicePrivacyTest extends TestCase
 		// disable streaks. Anything looser silently strips user stats.
 		$this->prefValues['streaks_opt_out'] = '0';
 		$tz = new \DateTimeZone('UTC');
-		$this->ledger->method('daysForUser')->willReturn([
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturn([
 			(new \DateTimeImmutable('today', $tz))->format('Y-m-d'),
 		]);
 		$this->assertSame(1, $this->s->streak('u1'));

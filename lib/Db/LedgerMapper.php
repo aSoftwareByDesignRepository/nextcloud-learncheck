@@ -62,13 +62,77 @@ class LedgerMapper extends LrcMapper
 		return $v === false || $v === null ? 0 : (int)$v;
 	}
 
-	/** Distinct activity days (user-local 'YYYY-MM-DD') for streaks. */
+	/** Distinct activity days (user-local 'YYYY-MM-DD') for legacy reads. */
 	public function daysForUser(string $uid): array
 	{
 		$qb = $this->db->getQueryBuilder();
 		$qb->selectDistinct('day')->from($this->getTableName())
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($uid)));
 		return array_map('strval', array_column($qb->executeQuery()->fetchAll(), 'day'));
+	}
+
+	/**
+	 * Days that qualify for a streak: enough card reviews to meet the daily
+	 * goal, a completed daily challenge, or a consumed freeze filling a missed
+	 * day. A persisted daily_goal row is itself durable evidence that the goal
+	 * was met on that day (including rows written before the count-based
+	 * trigger), so it qualifies as well; badge/attempt/XP side-effect rows
+	 * never qualify by themselves.
+	 *
+	 * @return list<string>
+	 */
+	public function streakQualifyingDaysForUser(string $uid, int $reviewGoal): array
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('day', 'kind')
+			->selectAlias($qb->func()->count('id'), 'n')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($uid)))
+			->andWhere($qb->expr()->in('kind', $qb->createNamedParameter(['review', 'daily_challenge', 'freeze_used', 'daily_goal'], IQueryBuilder::PARAM_STR_ARRAY)))
+			->groupBy('day')
+			->addGroupBy('kind');
+		$reviewCounts = [];
+		$qualified = [];
+		foreach ($qb->executeQuery()->fetchAll() as $row) {
+			$day = (string)$row['day'];
+			$kind = (string)$row['kind'];
+			$n = (int)$row['n'];
+			if ($kind === 'review') {
+				$reviewCounts[$day] = $n;
+				continue;
+			}
+			if ($n > 0) {
+				$qualified[$day] = true;
+			}
+		}
+		foreach ($reviewCounts as $day => $n) {
+			if ($n >= max(1, $reviewGoal)) {
+				$qualified[$day] = true;
+			}
+		}
+		return array_keys($qualified);
+	}
+
+	/** Count rows of one ledger kind on one user-local day. */
+	public function countKindForUserDay(string $uid, string $kind, string $day): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('id'))->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($uid)))
+			->andWhere($qb->expr()->eq('kind', $qb->createNamedParameter($kind)))
+			->andWhere($qb->expr()->eq('day', $qb->createNamedParameter($day)));
+		return (int)$qb->executeQuery()->fetchOne();
+	}
+
+	/** Count card-review events on one user-local day. */
+	public function reviewCountForUserDay(string $uid, string $day): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('id'))->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($uid)))
+			->andWhere($qb->expr()->eq('day', $qb->createNamedParameter($day)))
+			->andWhere($qb->expr()->eq('kind', $qb->createNamedParameter('review')));
+		return (int)$qb->executeQuery()->fetchOne();
 	}
 
 	public function findByClientUuid(string $uid, string $uuid): ?Ledger

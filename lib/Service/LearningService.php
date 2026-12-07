@@ -265,7 +265,7 @@ class LearningService
 		// Claim before mutating card state: concurrent submissions can both
 		// score locally, but exactly one wins the unique ledger row and applies
 		// SRS/XP side effects. The loser is a complete no-op.
-		if (!$this->gamification->awardClaimed($uid, 'daily_challenge', $correct >= 4 ? 15 : 5, $courseId, $claim, $payload)) {
+		if (!$this->gamification->awardClaimed($uid, 'daily_challenge', $correct >= 4 ? 15 : 5, $courseId, $claim, $payload, $day)) {
 			return ['completed' => true, 'deduplicated' => true, 'correct' => null, 'total' => $total];
 		}
 		foreach ($results as $row) {

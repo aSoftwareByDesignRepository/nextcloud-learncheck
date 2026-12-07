@@ -73,11 +73,13 @@ class GamificationService
 	 * ledger claim itself (daily challenge). Returns false when the unique
 	 * client_uuid already exists or was concurrently claimed.
 	 */
-	public function awardClaimed(string $uid, string $kind, int $points, ?int $courseId, string $clientUuid, ?string $payload = null): bool
+	public function awardClaimed(string $uid, string $kind, int $points, ?int $courseId, string $clientUuid, ?string $payload = null, ?string $day = null): bool
 	{
 		if ($this->ledger->findByClientUuid($uid, $clientUuid) !== null) {
 			return false;
 		}
+		$activityDay = $day ?? $this->clock->dayFor($uid);
+		$this->consumeFreezesForGap($uid, $activityDay);
 		$entry = new Ledger();
 		$entry->setUserId($uid);
 		$entry->setKind($kind);
@@ -85,10 +87,11 @@ class GamificationService
 		$entry->setCourseId($courseId);
 		$entry->setClientUuid($clientUuid);
 		$entry->setPayload($payload);
-		$entry->setDay($this->clock->dayFor($uid));
+		$entry->setDay($activityDay);
 		$entry->setCreatedAt(new \DateTime());
 		try {
 			$this->ledger->insert($entry);
+			$this->postReviewProgress($uid, $courseId, $activityDay);
 			return true;
 		} catch (\Throwable $e) {
 			if ($this->isUniqueViolation($e)) {
@@ -200,7 +203,7 @@ class GamificationService
 		if ($this->streaksOptedOut($uid)) {
 			return 0;
 		}
-		$days = array_flip($this->ledger->daysForUser($uid));
+		$days = array_flip($this->ledger->streakQualifyingDaysForUser($uid, max(1, (int)$this->pref($uid, 'daily_goal'))));
 		if ($days === []) {
 			return 0;
 		}
@@ -308,7 +311,10 @@ class GamificationService
 			}
 		}
 		$goal = max(1, (int)$this->pref($uid, 'daily_goal'));
-		$todayXp = $this->ledger->xpSumForUserDay($uid, $this->clock->dayFor($uid));
+		$today = $this->clock->dayFor($uid);
+		$todayXp = $this->ledger->xpSumForUserDay($uid, $today);
+		$reviewsToday = $this->ledger->reviewCountForUserDay($uid, $today);
+		$challengeToday = $this->ledger->countKindForUserDay($uid, 'daily_challenge', $today) > 0;
 		return [
 			'xp' => $xp,
 			'level' => (int)floor(sqrt(max(0, $xp) / 100)) + 1,
@@ -316,7 +322,13 @@ class GamificationService
 			'badges' => array_values(array_unique($badges)),
 			'streak' => $this->streak($uid),
 			'freezes' => $this->freezeStatus($uid),
-			'daily_goal' => ['target' => $goal, 'xp_today' => $todayXp, 'met' => $todayXp >= $goal],
+			'daily_goal' => [
+				'target' => $goal,
+				'reviews_today' => $reviewsToday,
+				'xp_today' => $todayXp,
+				'daily_challenge_completed' => $challengeToday,
+				'met' => $reviewsToday >= $goal || $challengeToday,
+			],
 		];
 	}
 
@@ -347,7 +359,7 @@ class GamificationService
 			$this->awardBadge($uid, 'streak_7', $courseId, $activityDay);
 		}
 		$goal = max(1, (int)$this->pref($uid, 'daily_goal'));
-		if ($this->ledger->xpSumForUserDay($uid, $activityDay) >= $goal) {
+		if ($this->ledger->reviewCountForUserDay($uid, $activityDay) >= $goal) {
 			$this->award($uid, 'daily_goal', 5, $courseId, 'srv:dailygoal:' . substr(hash('sha256', $uid . '|' . $activityDay), 0, 32), null, $activityDay);
 		}
 	}
@@ -360,12 +372,12 @@ class GamificationService
 	 */
 	private function consumeFreezesForGap(string $uid, string $activityDay): void
 	{
+		if ($this->streaksOptedOut($uid)) {
+			return;
+		}
 		$latest = null;
-		foreach ($this->ledger->findForUser($uid, 500) as $entry) {
-			if (in_array($entry->getKind(), ['freeze_earned', 'freeze_used'], true)) {
-				continue;
-			}
-			$day = (string)$entry->getDay();
+		foreach ($this->ledger->streakQualifyingDaysForUser($uid, max(1, (int)$this->pref($uid, 'daily_goal'))) as $day) {
+			$day = (string)$day;
 			if ($latest === null || $day > $latest) {
 				$latest = $day;
 			}
