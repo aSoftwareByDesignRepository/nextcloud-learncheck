@@ -263,11 +263,23 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertSame('Head injuries are severe.', $data['questions'][0]['explanation']);
 		$this->assertTrue($data['modules'][0]['pretest']);
 		$this->assertFalse($data['modules'][0]['required']);
+
+		$version = $controller->packVersion(7)->getData();
+		$this->assertSame($data['pack_version'], $version['pack_version']);
+		$this->assertSame(7, $version['course_id']);
+		$this->assertArrayNotHasKey('questions', $version);
+		$this->assertArrayNotHasKey('modules', $version);
+		$this->assertArrayNotHasKey('course', $version);
+
 		$module->setPretest(0);
 		$this->assertNotSame($data['pack_version'], $controller->pack(7)->getData()['pack_version']);
 		$module->setPretest(1);
 		$module->setTitle('Diagnostic pretest renamed');
 		$this->assertNotSame($data['pack_version'], $controller->pack(7)->getData()['pack_version']);
+		$module->setTitle('Diagnostic pretest');
+		$this->assertSame($data['pack_version'], $controller->pack(7)->getData()['pack_version']);
+		$question->setStem('What protects your head on a bike?');
+		$this->assertNotSame($data['pack_version'], $controller->packVersion(7)->getData()['pack_version']);
 	}
 
 

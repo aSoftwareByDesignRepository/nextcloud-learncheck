@@ -1150,6 +1150,55 @@
    ],
    "mobile": null,
    "mobileReason": "companion authoring is intentionally n/a: capabilities expose editor.authoring=false and the mobile app only consumes rendered lesson content read-only"
+  },
+  {
+   "id": "companion-pack-version",
+   "param": "pack_version",
+   "description": "GET /companion/api/v1/courses/{id}/pack-version exposes the additive read-only content-version contract for a cached offline pack. The companion compares server pack_version with the saved pack, renders a localized stale warning on mismatch, and refreshes through the existing full-pack download; the web app has no offline pack cache.",
+   "errorCodes": [],
+   "server": [
+    {
+     "file": "lib/Controller/CompanionApiController.php",
+     "needles": [
+      "function packVersion",
+      "'course_id' => $courseId",
+      "'pack_version' => $payload['pack_version']"
+     ]
+    },
+    {
+     "file": "appinfo/routes.php",
+     "needles": [
+      "companionApi#packVersion",
+      "/companion/api/v1/courses/{courseId}/pack-version"
+     ]
+    }
+   ],
+   "web": null,
+   "mobile": [
+    {
+     "file": "src/api/client.ts",
+     "needles": [
+      "packVersion(courseId",
+      "/pack-version"
+     ]
+    },
+    {
+     "file": "src/screens/CoursePathScreen.tsx",
+     "needles": [
+      "serverPackVersion",
+      "packStaleTitle",
+      "refreshPack"
+     ]
+    },
+    {
+     "file": "src/screens/__tests__/CoursePathScreen.test.tsx",
+     "needles": [
+      "warns on a server pack-version mismatch",
+      "does not cry stale"
+     ]
+    }
+   ],
+   "mobileReason": null
   }
  ]
 }

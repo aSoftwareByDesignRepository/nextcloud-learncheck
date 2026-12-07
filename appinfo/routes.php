@@ -207,6 +207,7 @@ return [
 		// ── Companion (app-password auth via middleware) ──────────────
 		['name' => 'companionApi#bootstrap', 'url' => '/companion/api/v1/bootstrap', 'verb' => 'GET'],
 		['name' => 'companionApi#pack', 'url' => '/companion/api/v1/courses/{courseId}/pack', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'companionApi#packVersion', 'url' => '/companion/api/v1/courses/{courseId}/pack-version', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'companionApi#sync', 'url' => '/companion/api/v1/sync', 'verb' => 'POST'],
 		['name' => 'companionApi#stats', 'url' => '/companion/api/v1/stats', 'verb' => 'GET'],
 	],

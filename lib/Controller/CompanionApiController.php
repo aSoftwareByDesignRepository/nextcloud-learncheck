@@ -99,10 +99,32 @@ class CompanionApiController extends Controller
 	#[NoCSRFRequired]
 	public function pack(int $courseId): JSONResponse
 	{
+		$this->requireOfflinePackAccess();
+		return new JSONResponse($this->packPayload($this->uid(), $courseId));
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function packVersion(int $courseId): JSONResponse
+	{
+		$this->requireOfflinePackAccess();
+		$payload = $this->packPayload($this->uid(), $courseId);
+		return new JSONResponse([
+			'course_id' => $courseId,
+			'pack_version' => $payload['pack_version'],
+			'generated_at' => $payload['generated_at'],
+		]);
+	}
+
+	private function requireOfflinePackAccess(): void
+	{
 		if (!$this->settings->isOfflineSyncAllowed()) {
 			throw new LicenseException('offline_disabled', 'Offline sync disabled on this instance', 403);
 		}
-		$uid = $this->uid();
+	}
+
+	private function packPayload(string $uid, int $courseId): array
+	{
 		$course = $this->courses->requireVisible($uid, $courseId);
 		$limit = $this->settings->getPackMaxQuestions();
 		$outQuestions = [];
@@ -185,7 +207,7 @@ class CompanionApiController extends Controller
 			$versionParts[] = 'q' . $q['id'] . ':' . md5((string)json_encode($q));
 		}
 		$packVersion = substr(hash('sha256', implode('|', $versionParts)), 0, 32);
-		return new JSONResponse([
+		return [
 			'pack_version' => $packVersion,
 			'generated_at' => (new \DateTime())->format('c'),
 			'course' => [
@@ -207,7 +229,7 @@ class CompanionApiController extends Controller
 				'daily_challenge' => true,
 				'study_plans' => true,
 			],
-		]);
+		];
 	}
 
 	/**
