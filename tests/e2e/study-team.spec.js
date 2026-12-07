@@ -130,6 +130,11 @@ test.describe('study team card', () => {
 
 			await authorPage.goto(`/apps/learncheck/author/course/${courseId}`);
 			await expect(authorPage.locator('.lrc-author-course')).toBeVisible();
+			const circlesPayload = await api(authorPage, 'GET', '/study-circles');
+			expect(circlesPayload.available).toBe(true);
+			expect((circlesPayload.circles || []).map((circle) => circle.id)).toContain(circleId);
+			expect(JSON.stringify(circlesPayload)).not.toContain(outsider.uid);
+
 			const select = authorPage.locator('#lrc-ac-course-study-team');
 			await expect(select).toBeEnabled({ timeout: 15_000 });
 			await expect(select.locator(`option[value="${circleId}"]`)).toHaveCount(1);
@@ -165,6 +170,12 @@ test.describe('study team card', () => {
 			expect(outsiderCourse.team_circle_id).toBeUndefined();
 			const outsiderPayload = await api(outsiderPage, 'GET', `/courses/${courseId}/study-team`);
 			expect(outsiderPayload.study_team.state).toBe('not_member');
+			expect(outsiderPayload.study_team.progress).toBeUndefined();
+			expect(outsiderPayload.study_team.team_streak).toBeUndefined();
+			const outsiderCircles = await api(outsiderPage, 'GET', '/study-circles');
+			expect((outsiderCircles.circles || []).map((circle) => circle.id)).not.toContain(circleId);
+			const invalidCard = await apiFailure(outsiderPage, 'GET', '/courses/not-a-number/study-team');
+			expect(invalidCard.status).toBe(404);
 
 			const invalid = await apiFailure(authorPage, 'PUT', `/courses/${courseId}`, { team_circle_id: `${circleId}-ghost` });
 			expect(invalid.status).toBe(422);
