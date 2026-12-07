@@ -19,6 +19,7 @@ class ErasureService
 	private const WIPE_TABLES = [
 		'lrc_objmast' => 'user_id',
 		'lrc_modprog' => 'user_id',
+		'lrc_cardtrans' => 'user_id',
 		'lrc_cardstate' => 'user_id',
 		'lrc_ledger' => 'user_id',
 		'lrc_leaderoptin' => 'user_id',

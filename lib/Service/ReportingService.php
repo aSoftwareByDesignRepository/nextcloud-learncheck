@@ -817,6 +817,7 @@ class ReportingService
 			'objective_mastery' => ['lrc_objmast', 'user_id'],
 			'module_progress' => ['lrc_modprog', 'user_id'],
 			'card_states' => ['lrc_cardstate', 'user_id'],
+			'card_transitions' => ['lrc_cardtrans', 'user_id'],
 			'xp_ledger' => ['lrc_ledger', 'user_id'],
 			'leaderboard_optins' => ['lrc_leaderoptin', 'user_id'],
 			'preferences' => ['lrc_pref', 'user_id'],

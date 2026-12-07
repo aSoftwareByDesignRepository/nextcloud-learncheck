@@ -22,7 +22,7 @@ final class LearnCheckSchema
 	public const TABLES = [
 		'lrc_course', 'lrc_module', 'lrc_modprog', 'lrc_pool', 'lrc_share',
 		'lrc_question', 'lrc_media', 'lrc_attempt', 'lrc_attempt_proj', 'lrc_attempt_event',
-		'lrc_attsnap', 'lrc_response', 'lrc_review', 'lrc_qflag', 'lrc_cardstate', 'lrc_assignment', 'lrc_assignee',
+		'lrc_attsnap', 'lrc_response', 'lrc_review', 'lrc_qflag', 'lrc_cardstate', 'lrc_cardtrans', 'lrc_assignment', 'lrc_assignee',
 		'lrc_obligation', 'lrc_completion', 'lrc_ledger', 'lrc_leaderoptin',
 		'lrc_pubshare', 'lrc_anonattempt', 'lrc_anonresp', 'lrc_import',
 		'lrc_aijob', 'lrc_aiusage', 'lrc_extgate', 'lrc_studyplan', 'lrc_daily', 'lrc_pref',
@@ -540,6 +540,33 @@ final class LearnCheckSchema
 					$changed = true;
 				}
 			}
+		}
+
+
+		// ── lrc_cardtrans (append-only scheduler transition facts) ─────
+		// Cardstate is only the current projection. This append-only log records
+		// which concrete scheduler engine produced each transition, together with
+		// the stability/difficulty snapshot, so FSRS fitting and later engine
+		// switches never have to reinterpret a mutable row.
+		if (!$schema->hasTable('lrc_cardtrans')) {
+			$t = $schema->createTable('lrc_cardtrans');
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('question_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('engine', Types::STRING, ['notnull' => true, 'length' => 16]);
+			$t->addColumn('correct', Types::SMALLINT, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('box', Types::SMALLINT, ['notnull' => true, 'default' => 1]);
+			$t->addColumn('due_at', Types::DATETIME, ['notnull' => false]);
+			$t->addColumn('lapses', Types::INTEGER, ['notnull' => true, 'default' => 0, 'unsigned' => true]);
+			$t->addColumn('stability', Types::FLOAT, ['notnull' => false]);
+			$t->addColumn('difficulty', Types::FLOAT, ['notnull' => false]);
+			$t->addColumn('reps', Types::INTEGER, ['notnull' => true, 'default' => 0, 'unsigned' => true]);
+			$t->addColumn('occurred_at', Types::DATETIME, ['notnull' => true]);
+			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
+			$t->setPrimaryKey(['id'], 'lrc_cardtrans_pk');
+			$t->addIndex(['user_id', 'occurred_at'], 'lrc_ct_user_time');
+			$t->addIndex(['user_id', 'question_id', 'occurred_at'], 'lrc_ct_card_time');
+			$changed = true;
 		}
 
 		// ── lrc_assignment ──────────────────────────────────────────

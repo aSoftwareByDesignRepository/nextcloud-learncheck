@@ -6,12 +6,15 @@ namespace OCA\LearnCheck\Service;
 
 use OCA\LearnCheck\Db\Cardstate;
 use OCA\LearnCheck\Db\CardstateMapper;
+use OCA\LearnCheck\Db\Cardtransition;
+use OCA\LearnCheck\Db\CardtransitionMapper;
 use OCA\LearnCheck\Db\QuestionMapper;
 use OCA\LearnCheck\Db\PoolMapper;
 use OCA\LearnCheck\Db\AttemptMapper;
 use OCA\LearnCheck\Db\PrefMapper;
 use OCA\LearnCheck\Event\CardStateChangedEvent;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IDBConnection;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -32,6 +35,8 @@ class CardStateService
 		private readonly ?FsrsLiteScheduler $fsrs = null,
 		private readonly ?PrefMapper $prefs = null,
 		private readonly ?AttemptMapper $attempts = null,
+		private readonly ?IDBConnection $db = null,
+		private readonly ?CardtransitionMapper $transitions = null,
 	) {
 	}
 
@@ -43,6 +48,7 @@ class CardStateService
 		// row and applies its own event on top. Bounded retries; a real
 		// DB error still surfaces on the last pass.
 		for ($try = 0; $try < 3; $try++) {
+			$engine = $this->engineFor($uid);
 			$state = $this->states->findForUserQuestion($uid, $questionId);
 			if ($state === null) {
 				$state = new Cardstate();
@@ -50,7 +56,7 @@ class CardStateService
 				$state->setQuestionId($questionId);
 				$state->setBox(0);
 				$state->setLapses(0);
-				$state->setEngine($this->engineFor($uid));
+				$state->setEngine($engine);
 			}
 			$now = $occurredAt !== null
 				? \DateTimeImmutable::createFromInterface($occurredAt)
@@ -63,7 +69,6 @@ class CardStateService
 			}
 			$previousBox = (int)$state->getBox();
 			$tz = $this->clock->timezoneFor($uid);
-			$engine = $this->engineFor($uid);
 			$scheduler = $engine === FsrsLiteScheduler::ENGINE_NAME && $this->fsrs !== null ? $this->fsrs : $this->scheduler;
 			$sched = $scheduler->schedule($state, $correct, $now, $tz);
 			$state->setEngine($engine === FsrsLiteScheduler::ENGINE_NAME && $this->fsrs !== null ? FsrsLiteScheduler::ENGINE_NAME : CardScheduler::ENGINE);
@@ -83,9 +88,20 @@ class CardStateService
 			if (!$correct) {
 				$state->setLapses($state->getLapses() + 1);
 			}
+			$ownTransaction = $this->db !== null && !$this->db->inTransaction();
+			if ($ownTransaction) {
+				$this->db->beginTransaction();
+			}
 			try {
 				$saved = $this->states->save($state);
+				$this->recordTransition($saved, $correct, $now);
+				if ($ownTransaction) {
+					$this->db->commit();
+				}
 			} catch (\Throwable $e) {
+				if ($ownTransaction && $this->db !== null && $this->db->inTransaction()) {
+					$this->db->rollBack();
+				}
 				if ($try < 2 && $this->isUniqueViolation($e)) {
 					continue;
 				}
@@ -101,6 +117,26 @@ class CardStateService
 			return $saved;
 		}
 		throw new \LogicException('unreachable');
+	}
+
+	private function recordTransition(Cardstate $state, bool $correct, \DateTimeInterface $occurredAt): void
+	{
+		if ($this->transitions === null) {
+			return;
+		}
+		$transition = new Cardtransition();
+		$transition->setUserId((string)$state->getUserId());
+		$transition->setQuestionId((int)$state->getQuestionId());
+		$transition->setEngine((string)$state->getEngine());
+		$transition->setCorrect($correct ? 1 : 0);
+		$transition->setBox((int)$state->getBox());
+		$transition->setDueAt($state->getDueAt());
+		$transition->setLapses((int)$state->getLapses());
+		$transition->setStability($state->getStability());
+		$transition->setDifficulty($state->getDifficulty());
+		$transition->setReps((int)$state->getReps());
+		$transition->setOccurredAt(new \DateTime($occurredAt->format('c')));
+		$this->transitions->insert($transition);
 	}
 
 	private function isUniqueViolation(\Throwable $e): bool

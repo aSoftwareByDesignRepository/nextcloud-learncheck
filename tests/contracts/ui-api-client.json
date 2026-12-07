@@ -1152,6 +1152,65 @@
    "mobileReason": "companion authoring is intentionally n/a: capabilities expose editor.authoring=false and the mobile app only consumes rendered lesson content read-only"
   },
   {
+   "id": "preference-srs-engine",
+   "param": "srs_engine",
+   "description": "PUT /me/preferences accepts srs_engine only as leitner|fsrs. Web and companion expose the same two choices, and companion bootstrap carries the server-selected value.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/PreferenceService.php",
+     "needles": [
+      "srs_engine",
+      "leitner",
+      "fsrs"
+     ]
+    },
+    {
+     "file": "lib/Controller/CompanionApiController.php",
+     "needles": [
+      "srs_engine"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/preferences.js",
+     "needles": [
+      "srs_engine",
+      "leitner",
+      "fsrs"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/screens/SettingsScreen.tsx",
+     "needles": [
+      "srs_engine",
+      "chooseSrsEngine",
+      "leitner",
+      "fsrs"
+     ]
+    },
+    {
+     "file": "src/api/client.ts",
+     "needles": [
+      "savePreferences",
+      "/api/v1/me/preferences"
+     ]
+    },
+    {
+     "file": "src/screens/__tests__/SettingsScreen.test.tsx",
+     "needles": [
+      "srs_engine",
+      "Adaptive review"
+     ]
+    }
+   ]
+  },
+  {
    "id": "companion-pack-version",
    "param": "pack_version",
    "description": "GET /companion/api/v1/courses/{id}/pack-version exposes the additive read-only content-version contract for a cached offline pack. The companion compares server pack_version with the saved pack, renders a localized stale warning on mismatch, and refreshes through the existing full-pack download; the web app has no offline pack cache.",

@@ -79,6 +79,7 @@ class CompanionApiController extends Controller
 				'leaderboards_offline' => false,
 				'confidence' => $this->preferences->get($uid, 'confidence_capture') === '1',
 				'fsrs' => true,
+				'srs_engine' => $this->preferences->get($uid, 'srs_engine') === 'fsrs' ? 'fsrs' : 'leitner',
 				'daily_challenge' => true,
 				'study_plans' => true,
 				'pack_max_questions' => $this->settings->getPackMaxQuestions(),

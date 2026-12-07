@@ -86,6 +86,29 @@ class Application extends App implements IBootstrap
 			return new BackupBeforeUpdate($c->get(UpgradeBackupService::class));
 		});
 
+		// ── Spaced repetition (explicit factories pin optional scheduler/history
+		//    dependencies; autowiring nullable constructor arguments is not a DI contract) ──
+		$context->registerService(\OCA\LearnCheck\Service\FsrsLiteScheduler::class, function ($c): \OCA\LearnCheck\Service\FsrsLiteScheduler {
+			return new \OCA\LearnCheck\Service\FsrsLiteScheduler($c->get(\OCA\LearnCheck\Db\CardtransitionMapper::class));
+		});
+		$context->registerService(\OCA\LearnCheck\Service\CardStateService::class, function ($c): \OCA\LearnCheck\Service\CardStateService {
+			return new \OCA\LearnCheck\Service\CardStateService(
+				$c->get(\OCA\LearnCheck\Db\CardstateMapper::class),
+				$c->get(\OCA\LearnCheck\Db\QuestionMapper::class),
+				$c->get(\OCA\LearnCheck\Db\PoolMapper::class),
+				$c->get(\OCA\LearnCheck\Service\ModuleService::class),
+				$c->get(\OCA\LearnCheck\Service\LeitnerScheduler::class),
+				$c->get(\OCA\LearnCheck\Service\UserClock::class),
+				$c->get(\OCP\EventDispatcher\IEventDispatcher::class),
+				$c->get(LoggerInterface::class),
+				$c->get(\OCA\LearnCheck\Service\FsrsLiteScheduler::class),
+				$c->get(\OCA\LearnCheck\Db\PrefMapper::class),
+				$c->get(\OCA\LearnCheck\Db\AttemptMapper::class),
+				$c->get(IDBConnection::class),
+				$c->get(\OCA\LearnCheck\Db\CardtransitionMapper::class),
+			);
+		});
+
 		// ── Repair steps (every repair-steps class in info.xml needs a
 		//    factory — occ upgrade resolves them via the container) ─────
 		$context->registerService(EnsureLearnCheckSchema::class, function ($c): EnsureLearnCheckSchema {

@@ -202,6 +202,7 @@ final class TransferManifest extends AbstractTransferManifest
 
 			// ══ internal / derived / log / credential-bound — NEVER transferred ══
 			'lrc_attempt_event' => ['class' => 'log'],
+			'lrc_cardtrans' => ['class' => 'log'],
 			'lrc_ledger' => ['class' => 'log'],
 			'lrc_import' => ['class' => 'log'],
 			'lrc_aijob' => ['class' => 'log'],

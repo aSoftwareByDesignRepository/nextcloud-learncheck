@@ -35,4 +35,12 @@ final class UpgradeBackupCatalogTest extends TestCase
 			'learncheck: upgrade backup and uninstall table lists must match.',
 		);
 	}
+
+	public function testSchedulerTransitionFactsAreBackedUpRestoredAndUninstalled(): void
+	{
+		self::assertContains('lrc_cardtrans', UpgradeBackupCatalog::BACKUP_TABLES);
+		self::assertContains('lrc_cardtrans', UpgradeBackupCatalog::RESTORE_TABLE_ORDER);
+		self::assertContains('lrc_cardtrans', \OCA\LearnCheck\Repair\UninstallDropTables::TABLES);
+		self::assertContains('lrc_cardtrans', \OCA\LearnCheck\Repair\SchemaTableCatalog::EXPECTED_TABLES);
+	}
 }

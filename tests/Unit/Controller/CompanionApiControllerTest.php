@@ -340,11 +340,16 @@ final class CompanionApiControllerTest extends TestCase
 		$settings->method('allToggles')->willReturn(['editor_default' => 'markdown']);
 		$settings->method('getPackMaxQuestions')->willReturn(50);
 		$settings->method('getEditorDefault')->willReturn('markdown');
+		$srsEngine = 'fsrs';
 		$preferences = $this->createMock(PreferenceService::class);
-		$preferences->method('get')->willReturnMap([
-			['author1', 'confidence_capture', '0'],
-			['author1', 'editor_mode', 'rich'],
-		]);
+		$preferences->method('get')->willReturnCallback(static function (string $uid, string $key) use (&$srsEngine): string {
+			return match ($key) {
+				'confidence_capture' => '0',
+				'editor_mode' => 'rich',
+				'srs_engine' => $srsEngine,
+				default => '',
+			};
+		});
 
 		$controller = new CompanionApiController(
 			$request,
@@ -369,6 +374,9 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertSame('markdown', $data['capabilities']['editor']['default']);
 		$this->assertSame('rich', $data['capabilities']['editor']['mode']);
 		$this->assertFalse($data['capabilities']['editor']['authoring']);
+		$this->assertSame('fsrs', $data['capabilities']['srs_engine']);
+		$srsEngine = 'sm2';
+		$this->assertSame('leitner', $controller->bootstrap()->getData()['capabilities']['srs_engine']);
 	}
 
 }

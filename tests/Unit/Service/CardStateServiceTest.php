@@ -8,16 +8,22 @@ use OCA\LearnCheck\Db\Attempt;
 use OCA\LearnCheck\Db\AttemptMapper;
 use OCA\LearnCheck\Db\Cardstate;
 use OCA\LearnCheck\Db\CardstateMapper;
+use OCA\LearnCheck\Db\Cardtransition;
+use OCA\LearnCheck\Db\CardtransitionMapper;
+use OCA\LearnCheck\Db\Pref;
+use OCA\LearnCheck\Db\PrefMapper;
 use OCA\LearnCheck\Db\Pool;
 use OCA\LearnCheck\Db\PoolMapper;
 use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\QuestionMapper;
 use OCA\LearnCheck\Event\CardStateChangedEvent;
 use OCA\LearnCheck\Service\CardStateService;
+use OCA\LearnCheck\Service\FsrsLiteScheduler;
 use OCA\LearnCheck\Service\LeitnerScheduler;
 use OCA\LearnCheck\Service\ModuleService;
 use OCA\LearnCheck\Service\UserClock;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IDBConnection;
 use Test\TestCase;
 
 final class CardStateServiceTest extends TestCase
@@ -120,6 +126,120 @@ final class CardStateServiceTest extends TestCase
 		$this->assertInstanceOf(CardStateChangedEvent::class, $dispatched);
 		$this->assertSame(4, $dispatched->getPreviousBox());
 		$this->assertSame(5, $dispatched->getNewBox());
+	}
+
+	public function testEngineSwitchIsRecordedPerTransitionWithoutRewritingHistory(): void
+	{
+		$stored = null;
+		$this->states->method('findForUserQuestion')->willReturnCallback(static function () use (&$stored): ?Cardstate {
+			return $stored;
+		});
+		$this->states->method('save')->willReturnCallback(static function (Cardstate $state) use (&$stored): Cardstate {
+			if ($state->getId() === null) {
+				$state->setId(77);
+			}
+			$stored = $state;
+			return $state;
+		});
+
+		$leitner = new Pref();
+		$leitner->setValue('leitner');
+		$fsrs = new Pref();
+		$fsrs->setValue('fsrs');
+		$prefs = $this->createMock(PrefMapper::class);
+		$prefs->method('findForUserKey')->willReturnOnConsecutiveCalls($leitner, $fsrs);
+
+		$logged = [];
+		$transitions = $this->createMock(CardtransitionMapper::class);
+		$transitions->expects($this->exactly(2))
+			->method('insert')
+			->willReturnCallback(static function (Cardtransition $row) use (&$logged): Cardtransition {
+				$logged[] = $row;
+				return $row;
+			});
+		$db = $this->createMock(IDBConnection::class);
+		$inTx = false;
+		$db->method('inTransaction')->willReturnCallback(static function () use (&$inTx): bool {
+			return $inTx;
+		});
+		$db->expects($this->exactly(2))->method('beginTransaction')->willReturnCallback(static function () use (&$inTx): void {
+			$inTx = true;
+		});
+		$db->expects($this->exactly(2))->method('commit')->willReturnCallback(static function () use (&$inTx): void {
+			$inTx = false;
+		});
+
+		$clock = $this->createMock(UserClock::class);
+		$clock->method('timezoneFor')->willReturn(new \DateTimeZone('UTC'));
+		$service = new CardStateService(
+			$this->states,
+			$this->questions,
+			$this->pools,
+			$this->moduleService,
+			new LeitnerScheduler(),
+			$clock,
+			$this->events,
+			$this->createMock(\Psr\Log\LoggerInterface::class),
+			new FsrsLiteScheduler(),
+			$prefs,
+			$this->attempts,
+			$db,
+			$transitions,
+		);
+
+		$service->applyResult('u1', 42, true, new \DateTimeImmutable('2026-01-01 15:00:00'));
+		$service->applyResult('u1', 42, true, new \DateTimeImmutable('2026-01-10 15:00:00'));
+
+		$this->assertCount(2, $logged);
+		$this->assertSame(['leitner', 'fsrs'], array_map(static fn (Cardtransition $row): string => $row->getEngine(), $logged));
+		$this->assertSame([1, 1], array_map(static fn (Cardtransition $row): int => (int)$row->getCorrect(), $logged));
+		$this->assertSame('2026-01-01 15:00:00', $logged[0]->getOccurredAt()->format('Y-m-d H:i:s'));
+		$this->assertSame('2026-01-10 15:00:00', $logged[1]->getOccurredAt()->format('Y-m-d H:i:s'));
+		$this->assertSame('fsrs', $stored->getEngine(), 'current projection follows the learner preference while old rows keep their engine');
+	}
+
+	public function testTransitionInsertAndCardProjectionAreAtomic(): void
+	{
+		$this->states->method('findForUserQuestion')->willReturn(null);
+		$this->states->method('save')->willReturnArgument(0);
+		$transitions = $this->createMock(CardtransitionMapper::class);
+		$transitions->expects($this->once())
+			->method('insert')
+			->willThrowException(new \RuntimeException('transition write failed'));
+		$db = $this->createMock(IDBConnection::class);
+		$inTx = false;
+		$db->method('inTransaction')->willReturnCallback(static function () use (&$inTx): bool {
+			return $inTx;
+		});
+		$db->expects($this->once())->method('beginTransaction')->willReturnCallback(static function () use (&$inTx): void {
+			$inTx = true;
+		});
+		$db->expects($this->never())->method('commit');
+		$db->expects($this->once())->method('rollBack')->willReturnCallback(static function () use (&$inTx): void {
+			$inTx = false;
+		});
+
+		$clock = $this->createMock(UserClock::class);
+		$clock->method('timezoneFor')->willReturn(new \DateTimeZone('UTC'));
+		$service = new CardStateService(
+			$this->states,
+			$this->questions,
+			$this->pools,
+			$this->moduleService,
+			new LeitnerScheduler(),
+			$clock,
+			$this->events,
+			$this->createMock(\Psr\Log\LoggerInterface::class),
+			null,
+			null,
+			$this->attempts,
+			$db,
+			$transitions,
+		);
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('transition write failed');
+		$service->applyResult('u1', 42, true, new \DateTimeImmutable('2026-01-01 15:00:00'));
 	}
 
 	public function testDueQueueCutoffStopsBeforeTomorrowLocalMidnight(): void

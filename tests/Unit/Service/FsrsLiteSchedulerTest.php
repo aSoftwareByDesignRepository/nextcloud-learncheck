@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Tests\Unit\Service;
 
 use OCA\LearnCheck\Db\Cardstate;
+use OCA\LearnCheck\Db\Cardtransition;
+use OCA\LearnCheck\Db\CardtransitionMapper;
 use OCA\LearnCheck\Service\FsrsLiteScheduler;
 use Test\TestCase;
 
@@ -49,6 +51,115 @@ final class FsrsLiteSchedulerTest extends TestCase
 		$this->assertSame(1, $r['box']);
 		$this->assertSame('00:00', $r['due_at']->format('H:i'));
 		$this->assertSame('2026-01-11', $r['due_at']->format('Y-m-d'));
+	}
+
+
+	/** @return list<Cardtransition> */
+	private function fittedHistory(): array
+	{
+		// Three cards create independent evidence shapes: an easy card recalled at
+		// short intervals, a hard card with repeated short-interval lapses, and a
+		// mixed card whose long intervals decay into lapses. The deterministic fit
+		// must therefore use both interval and prior-lapse evidence instead of
+		// collapsing either coefficient away through collinearity.
+		$patterns = [
+			42 => [[1.0, true], [2.0, true], [1.0, true], [8.0, false], [1.0, true], [2.0, true], [10.0, false], [1.0, true]],
+			43 => [[1.0, false], [0.2, true], [1.0, false], [0.2, true], [2.0, false], [0.2, true], [4.0, false], [0.5, true]],
+			44 => [[1.0, true], [3.0, true], [5.0, false], [1.0, true], [2.0, true], [7.0, false], [1.0, true], [2.0, true]],
+		];
+		$rows = [];
+		$id = 1;
+		foreach ($patterns as $questionId => $events) {
+			$at = new \DateTimeImmutable('2026-01-01 00:00:00', new \DateTimeZone('UTC'));
+			foreach ($events as [$gapDays, $correct]) {
+				$at = $at->modify('+' . (int)round($gapDays * 24 * 60) . ' minutes');
+				$row = new Cardtransition();
+				$row->setId($id++);
+				$row->setUserId('learner-fit');
+				$row->setQuestionId((int)$questionId);
+				$row->setEngine('fsrs');
+				$row->setCorrect($correct ? 1 : 0);
+				$row->setOccurredAt(\DateTime::createFromImmutable($at));
+				$rows[] = $row;
+			}
+		}
+		return $rows;
+	}
+
+	private function schedulerWithHistory(array $rows): FsrsLiteScheduler
+	{
+		$mapper = $this->createMock(CardtransitionMapper::class);
+		$mapper->method('findRecentForUser')->with('learner-fit', 240)->willReturn($rows);
+		return new FsrsLiteScheduler($mapper);
+	}
+
+	public function testFittedParametersUseIntervalsAndLapsesDeterministically(): void
+	{
+		$scheduler = $this->schedulerWithHistory($this->fittedHistory());
+		$params = $scheduler->fittedParametersForUser('learner-fit');
+		$this->assertNotNull($params);
+		$this->assertSame(
+			['intercept', 'interval_decay', 'success_evidence', 'lapse_penalty'],
+			array_keys($params),
+			'exactly the four documented FSRS-lite parameters are fitted'
+		);
+		$this->assertEqualsWithDelta(1.421223, $params['intercept'], 0.000001);
+		$this->assertEqualsWithDelta(-1.850007, $params['interval_decay'], 0.000001, 'recall must decay as elapsed interval grows');
+		$this->assertEqualsWithDelta(0.991662, $params['success_evidence'], 0.000001);
+		$this->assertEqualsWithDelta(-0.048142, $params['lapse_penalty'], 0.000001, 'prior lapses must measurably enter the fit');
+		$this->assertSame($params, $scheduler->fittedParametersForUser('learner-fit'), 'fit is deterministic for identical history');
+	}
+
+	public function testFittedSchedulingIsBoundedAndEngineStateRemainsPerCard(): void
+	{
+		$scheduler = $this->schedulerWithHistory($this->fittedHistory());
+		$state = new Cardstate();
+		$state->setUserId('learner-fit');
+		$state->setQuestionId(42);
+		$state->setBox(2);
+		$state->setStability(1.0);
+		$state->setDifficulty(5.0);
+		$state->setReps(0);
+		$now = new \DateTime('2026-02-01 15:00', new \DateTimeZone('UTC'));
+		$tz = new \DateTimeZone('UTC');
+
+		$correct = $scheduler->schedule($state, true, $now, $tz);
+		$correctAgain = $scheduler->schedule($state, true, $now, $tz);
+		$this->assertSame($correct['stability'], $correctAgain['stability']);
+		$this->assertSame($correct['difficulty'], $correctAgain['difficulty']);
+		$this->assertGreaterThanOrEqual(1.0, $correct['stability']);
+		$this->assertLessThanOrEqual(365.0, $correct['stability']);
+		$this->assertGreaterThanOrEqual(1.0, $correct['difficulty']);
+		$this->assertLessThanOrEqual(10.0, $correct['difficulty']);
+		$this->assertSame(1, $correct['reps']);
+
+		$wrong = $scheduler->schedule($state, false, $now, $tz);
+		$this->assertSame(0, $wrong['reps']);
+		$this->assertGreaterThanOrEqual(0.25, $wrong['stability']);
+		$this->assertLessThanOrEqual(1.0, $wrong['stability']);
+		$this->assertSame('2026-02-01', $wrong['due_at']->format('Y-m-d'), 'wrong fitted review remains a same-day repair');
+		$this->assertSame(1, $wrong['box']);
+	}
+
+	public function testInsufficientOrMalformedHistoryFallsBackToDeterministicBaseline(): void
+	{
+		$rows = array_slice($this->fittedHistory(), 0, 4);
+		$malformed = new Cardtransition();
+		$malformed->setId(99);
+		$malformed->setUserId('learner-fit');
+		$malformed->setQuestionId(42);
+		$malformed->setCorrect(7);
+		$malformed->setOccurredAt(new \DateTime('2026-01-20'));
+		$rows[] = $malformed;
+		$scheduler = $this->schedulerWithHistory($rows);
+		$this->assertNull($scheduler->fittedParametersForUser('learner-fit'));
+
+		$state = new Cardstate();
+		$state->setUserId('learner-fit');
+		$state->setQuestionId(42);
+		$r = $scheduler->schedule($state, true, new \DateTime('2026-02-01'), new \DateTimeZone('UTC'));
+		$this->assertSame(1.2, $r['stability'], 'insufficient history must not partially apply a fit');
+		$this->assertSame(4.75, $r['difficulty']);
 	}
 
 	private function state(?float $stability, ?float $difficulty, ?int $reps): Cardstate

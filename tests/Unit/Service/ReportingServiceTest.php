@@ -378,6 +378,15 @@ final class ReportingServiceTest extends TestCase
 		$this->assertStringContainsString(',"600"', $dataLines[599]);
 	}
 
+	public function testGdprExportIncludesAppendOnlySchedulerTransitions(): void
+	{
+		$this->withSqlRows([
+			['FROM oc_lrc_cardtrans WHERE user_id', [['id' => 9, 'user_id' => 'alice', 'engine' => 'fsrs', 'correct' => 0]]],
+		]);
+		$export = $this->service()->gdprExport('alice');
+		$this->assertSame([['id' => 9, 'user_id' => 'alice', 'engine' => 'fsrs', 'correct' => 0]], $export['card_transitions']);
+	}
+
 	public function testGdprZipContainsCanonicalJsonAndCsvSections(): void
 	{
 		$this->withSqlRows([
