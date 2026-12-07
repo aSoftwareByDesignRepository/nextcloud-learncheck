@@ -94,6 +94,7 @@ Etwas holprig, etwas fehlt? Öffnen Sie ein GitHub Issue (https://github.com/aSo
 		<job>OCA\LearnCheck\BackgroundJob\ReminderJob</job>
 		<job>OCA\LearnCheck\BackgroundJob\RetentionPurgeJob</job>
 		<job>OCA\LearnCheck\BackgroundJob\IdempotencyPurgeJob</job>
+		<job>OCA\LearnCheck\BackgroundJob\StudyPlanJob</job>
 	</background-jobs>
 	<repair-steps>
 		<pre-migration>

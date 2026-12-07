@@ -626,14 +626,26 @@
 		});
 	}
 
-	function toggleMisconception(misconception) {
-		LRC.api('/misconceptions/' + misconception.id, {
-			method: 'PUT',
-			json: { expected_revision: misconception.revision, active: !misconception.active }
-		}).then(function () {
-			LRC.toast(misconception.active ? t('Misconception archived.') : t('Misconception reactivated.'), 'success');
-			load();
-		}).catch(LRC.handleError);
+	function toggleMisconception(misconception, button) {
+		if (button) button.disabled = true;
+		LRC.api('/courses/' + courseId + '/misconceptions').then(function (r) {
+			var current = (r.misconceptions || []).filter(function (m) { return m.id === misconception.id; })[0];
+			if (!current) {
+				LRC.toast(t('The misconception changed meanwhile. Reload and retry.'), 'error');
+				load();
+				return null;
+			}
+			return LRC.api('/misconceptions/' + current.id, {
+				method: 'PUT',
+				json: { expected_revision: current.revision, active: !current.active }
+			}).then(function () {
+				LRC.toast(current.active ? t('Misconception archived.') : t('Misconception reactivated.'), 'success');
+				load();
+			});
+		}).catch(function (e) {
+			if (button) button.disabled = false;
+			LRC.handleError(e);
+		});
 	}
 
 	function renderMisconceptions(rows) {
@@ -649,7 +661,7 @@
 			var edit = el('button', { class: 'lrc-btn lrc-btn--secondary lrc-btn--small', type: 'button', text: t('Edit') });
 			edit.addEventListener('click', function () { misconceptionDialog(m); });
 			var toggle = el('button', { class: 'lrc-btn lrc-btn--ghost lrc-btn--small', type: 'button', text: m.active ? t('Archive') : t('Reactivate'), 'data-action': m.active ? 'archive-misconception' : 'reactivate-misconception' });
-			toggle.addEventListener('click', function () { toggleMisconception(m); });
+			toggle.addEventListener('click', function () { toggleMisconception(m, toggle); });
 			host.appendChild(el('div', { class: 'lrc-objective-row lrc-card', 'data-misconception-id': String(m.id), 'data-active': m.active ? '1' : '0' }, [
 				el('div', { class: 'lrc-objective-row__main' }, [
 					el('strong', { text: m.title }),

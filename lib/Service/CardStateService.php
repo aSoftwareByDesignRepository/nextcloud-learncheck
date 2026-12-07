@@ -10,6 +10,9 @@ use OCA\LearnCheck\Db\QuestionMapper;
 use OCA\LearnCheck\Db\PoolMapper;
 use OCA\LearnCheck\Db\AttemptMapper;
 use OCA\LearnCheck\Db\PrefMapper;
+use OCA\LearnCheck\Event\CardStateChangedEvent;
+use OCP\EventDispatcher\IEventDispatcher;
+use Psr\Log\LoggerInterface;
 
 /**
  * Per-learner card state — the single write path for Leitner updates
@@ -24,6 +27,8 @@ class CardStateService
 		private readonly ModuleService $moduleService,
 		private readonly LeitnerScheduler $scheduler,
 		private readonly UserClock $clock,
+		private readonly IEventDispatcher $events,
+		private readonly LoggerInterface $logger,
 		private readonly ?FsrsLiteScheduler $fsrs = null,
 		private readonly ?PrefMapper $prefs = null,
 		private readonly ?AttemptMapper $attempts = null,
@@ -56,6 +61,7 @@ class CardStateService
 				// newer web review (US-050 AC-2).
 				return $state;
 			}
+			$previousBox = (int)$state->getBox();
 			$tz = $this->clock->timezoneFor($uid);
 			$engine = $this->engineFor($uid);
 			$scheduler = $engine === FsrsLiteScheduler::ENGINE_NAME && $this->fsrs !== null ? $this->fsrs : $this->scheduler;
@@ -78,13 +84,21 @@ class CardStateService
 				$state->setLapses($state->getLapses() + 1);
 			}
 			try {
-				return $this->states->save($state);
+				$saved = $this->states->save($state);
 			} catch (\Throwable $e) {
 				if ($try < 2 && $this->isUniqueViolation($e)) {
 					continue;
 				}
 				throw $e;
 			}
+			try {
+				$this->events->dispatchTyped(new CardStateChangedEvent($uid, $questionId, $previousBox, (int)$saved->getBox()));
+			} catch (\Throwable $e) {
+				// Derived recompute listeners are post-commit side effects. They must
+				// never turn a durable review write into a failed learner response.
+				$this->logger->warning('LearnCheck card-state listener dispatch failed', ['exception' => $e]);
+			}
+			return $saved;
 		}
 		throw new \LogicException('unreachable');
 	}

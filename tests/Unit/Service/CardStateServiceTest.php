@@ -12,10 +12,12 @@ use OCA\LearnCheck\Db\Pool;
 use OCA\LearnCheck\Db\PoolMapper;
 use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\QuestionMapper;
+use OCA\LearnCheck\Event\CardStateChangedEvent;
 use OCA\LearnCheck\Service\CardStateService;
 use OCA\LearnCheck\Service\LeitnerScheduler;
 use OCA\LearnCheck\Service\ModuleService;
 use OCA\LearnCheck\Service\UserClock;
+use OCP\EventDispatcher\IEventDispatcher;
 use Test\TestCase;
 
 final class CardStateServiceTest extends TestCase
@@ -25,6 +27,7 @@ final class CardStateServiceTest extends TestCase
 	private PoolMapper $pools;
 	private ModuleService $moduleService;
 	private AttemptMapper $attempts;
+	private IEventDispatcher $events;
 	private CardStateService $service;
 
 	protected function setUp(): void
@@ -35,6 +38,7 @@ final class CardStateServiceTest extends TestCase
 		$this->moduleService = $this->createMock(ModuleService::class);
 		$this->moduleService->method('examPoolIds')->willReturn([]);
 		$this->attempts = $this->createMock(AttemptMapper::class);
+		$this->events = $this->createMock(IEventDispatcher::class);
 		$clock = $this->createMock(UserClock::class);
 		$clock->method('timezoneFor')->willReturn(new \DateTimeZone('UTC'));
 		$this->service = new CardStateService(
@@ -44,6 +48,8 @@ final class CardStateServiceTest extends TestCase
 			$this->moduleService,
 			new LeitnerScheduler(),
 			$clock,
+			$this->events,
+			$this->createMock(\Psr\Log\LoggerInterface::class),
 			null,
 			null,
 			$this->attempts,
@@ -78,10 +84,42 @@ final class CardStateServiceTest extends TestCase
 				return $state;
 			});
 
+		$dispatched = null;
+		$this->events->expects($this->once())
+			->method('dispatchTyped')
+			->willReturnCallback(function (object $event) use (&$dispatched) {
+				$dispatched = $event;
+			});
 		$this->service->applyResult('u1', 42, true, new \DateTimeImmutable('2026-01-01 15:00:00'));
 		$this->assertSame(1, $saved->getBox());
+		$this->assertInstanceOf(CardStateChangedEvent::class, $dispatched);
+		$this->assertSame(0, $dispatched->getPreviousBox());
+		$this->assertSame(1, $dispatched->getNewBox());
 		$this->assertSame('2026-01-02 00:00:00', $saved->getDueAt()->format('Y-m-d H:i:s'));
 		$this->assertSame('2026-01-01 15:00:00', $saved->getLastEventAt()->format('Y-m-d H:i:s'));
+	}
+
+	public function testExistingCardEventCarriesPreMutationBox(): void
+	{
+		$state = new Cardstate();
+		$state->setUserId('u1');
+		$state->setQuestionId(42);
+		$state->setBox(4);
+		$state->setLapses(0);
+		$this->states->method('findForUserQuestion')->willReturn($state);
+		$this->states->method('save')->willReturnArgument(0);
+		$dispatched = null;
+		$this->events->expects($this->once())
+			->method('dispatchTyped')
+			->willReturnCallback(function (object $event) use (&$dispatched) {
+				$dispatched = $event;
+			});
+
+		$this->service->applyResult('u1', 42, true, new \DateTimeImmutable('2026-01-01 15:00:00'));
+
+		$this->assertInstanceOf(CardStateChangedEvent::class, $dispatched);
+		$this->assertSame(4, $dispatched->getPreviousBox());
+		$this->assertSame(5, $dispatched->getNewBox());
 	}
 
 	public function testDueQueueCutoffStopsBeforeTomorrowLocalMidnight(): void
@@ -223,7 +261,7 @@ final class CardStateServiceTest extends TestCase
 		$this->moduleService->method('examPoolIds')->with(7)->willReturn([2]);
 		$clock = $this->createMock(UserClock::class);
 		$clock->method('timezoneFor')->willReturn(new \DateTimeZone('UTC'));
-		$service = new CardStateService($this->states, $this->questions, $this->pools, $this->moduleService, new LeitnerScheduler(), $clock, null, null, $this->attempts);
+		$service = new CardStateService($this->states, $this->questions, $this->pools, $this->moduleService, new LeitnerScheduler(), $clock, $this->events, $this->createMock(\Psr\Log\LoggerInterface::class), null, null, $this->attempts);
 		$this->attempts->method('findForUserCourse')->willReturn([$this->examAttempt(100.0)]);
 
 		$r = $service->readiness('u1', 7);
@@ -246,6 +284,8 @@ final class CardStateServiceTest extends TestCase
 			$this->moduleService,
 			new LeitnerScheduler(),
 			$clock,
+			$this->events,
+			$this->createMock(\Psr\Log\LoggerInterface::class),
 		);
 
 		$r = $service->readiness('u1', 7);

@@ -79,8 +79,7 @@ class LearningApiController extends ApiController
 		$plan = $this->learning->saveStudyPlan(
 			$this->uid(),
 			$courseId,
-			(string)$this->request->getParam('target_date', ''),
-			(int)$this->request->getParam('daily_target', 0)
+			(string)$this->request->getParam('target_date', '')
 		);
 		return $this->json(['study_plan' => $this->learning->studyPlanOut($plan, $this->uid())]);
 	}

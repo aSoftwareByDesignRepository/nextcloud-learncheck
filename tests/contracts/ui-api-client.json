@@ -6,7 +6,7 @@
     {
       "id": "assignment-targets",
       "param": "targets",
-      "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects; empty/misspelled keys are a 422 \u2014 the server never defaults to all-users.",
+      "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects; empty/misspelled keys are a 422 — the server never defaults to all-users.",
       "errorCodes": [
         "validation_failed"
       ],
@@ -77,7 +77,7 @@
     {
       "id": "public-answer-client-uuid",
       "param": "client_uuid",
-      "description": "POST /s/{token}/answer requires client_uuid (8-64 chars) \u2014 dedupe key for anonymous responses.",
+      "description": "POST /s/{token}/answer requires client_uuid (8-64 chars) — dedupe key for anonymous responses.",
       "errorCodes": [
         "bad_client_uuid"
       ],
@@ -140,7 +140,7 @@
     {
       "id": "ai-master-acknowledgement",
       "param": "ai_acknowledge",
-      "description": "POST /api/v1/settings/toggles with ai_master_enabled=1 requires ai_acknowledge=1 while no ack is recorded \u2014 the settings AI section renders the notice checkbox under the same condition (!ai_ack_recorded).",
+      "description": "POST /api/v1/settings/toggles with ai_master_enabled=1 requires ai_acknowledge=1 while no ack is recorded — the settings AI section renders the notice checkbox under the same condition (!ai_ack_recorded).",
       "errorCodes": [
         "validation_failed"
       ],
@@ -169,7 +169,7 @@
     {
       "id": "ai-draft-source",
       "param": "source_kind",
-      "description": "POST /api/v1/ai/draft resolves source via source_kind: text (source_text), file (file_path), tck_kb (kb_article_id). Allowlist-built input \u2014 learner-PII fields are structurally dropped.",
+      "description": "POST /api/v1/ai/draft resolves source via source_kind: text (source_text), file (file_path), tck_kb (kb_article_id). Allowlist-built input — learner-PII fields are structurally dropped.",
       "errorCodes": [
         "validation_failed",
         "ai_role_required",
@@ -203,7 +203,7 @@
     {
       "id": "license-key-apply",
       "param": "license_key",
-      "description": "POST /api/v1/settings/license requires the signed LRC2 wire key; invalid keys are rejected before persisting with a stable error code. The shared license-page JS posts licenseKey/key/license_key \u2014 the server accepts license_key or licenseKey.",
+      "description": "POST /api/v1/settings/license requires the signed LRC2 wire key; invalid keys are rejected before persisting with a stable error code. The shared license-page JS posts licenseKey/key/license_key — the server accepts license_key or licenseKey.",
       "errorCodes": [
         "license_invalid"
       ],
@@ -336,7 +336,7 @@
     {
       "id": "study-plan",
       "param": "study_plan",
-      "description": "GET/PUT/DELETE /api/v1/courses/{id}/study-plan round-trips one active plan (target_date, daily_target); the companion Today surface creates, saves and deletes it through the same endpoint.",
+      "description": "GET/PUT/DELETE /api/v1/courses/{id}/study-plan round-trips one active plan. Clients submit target_date only; the server computes daily_target from unmastered questions and exposes band/readiness progress. The companion Today surface creates, saves, renders and deletes it through the same endpoint.",
       "errorCodes": [
         "validation_failed"
       ],
@@ -356,7 +356,17 @@
             "saveStudyPlan",
             "studyPlanOut",
             "target_date",
-            "daily_target"
+            "studyPlanner"
+          ]
+        },
+        {
+          "file": "lib/Service/StudyPlannerService.php",
+          "needles": [
+            "applyComputedTarget",
+            "projection",
+            "unmastered_questions",
+            "band",
+            "readiness"
           ]
         }
       ],
@@ -376,7 +386,8 @@
           "needles": [
             "saveStudyPlan",
             "deleteStudyPlan",
-            "study_plan"
+            "planToday",
+            "planBandLabel"
           ]
         }
       ]
@@ -543,7 +554,7 @@
           "file": "lib/Service/MisconceptionService.php",
           "needles": [
             "code",
-            "code length must be 1\u201364 characters",
+            "code length must be 1–64 characters",
             "misconception_code_duplicate"
           ]
         }
@@ -574,7 +585,7 @@
           "file": "lib/Service/MisconceptionService.php",
           "needles": [
             "title",
-            "title length must be 1\u2013191 characters"
+            "title length must be 1–191 characters"
           ]
         }
       ],

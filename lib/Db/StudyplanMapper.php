@@ -44,4 +44,16 @@ class StudyplanMapper extends LrcMapper
 			return null;
 		}
 	}
+
+	/** Active plans, bounded for the nightly recompute sweep. */
+	public function findActive(int $limit = 500, int $afterId = 0): array
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('active', $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->gt('id', $qb->createNamedParameter($afterId, IQueryBuilder::PARAM_INT)))
+			->orderBy('id', 'ASC')
+			->setMaxResults($limit);
+		return $this->findEntities($qb);
+	}
 }

@@ -24,6 +24,7 @@ use OCA\LearnCheck\Service\LearningService;
 use OCA\LearnCheck\Service\ModuleService;
 use OCA\LearnCheck\Service\QuestionService;
 use OCA\LearnCheck\Service\ScoringService;
+use OCA\LearnCheck\Service\StudyPlannerService;
 use OCA\LearnCheck\Service\UserClock;
 use OCP\IConfig;
 use Test\TestCase;
@@ -39,6 +40,7 @@ final class LearningServiceTest extends TestCase
 	private DailyMapper $dailies;
 	private CardStateService $cards;
 	private GamificationService $gamification;
+	private StudyPlannerService $studyPlanner;
 	private LearningService $s;
 	/** @var list<int> */
 	private array $examPoolIds = [];
@@ -57,6 +59,11 @@ final class LearningServiceTest extends TestCase
 		$this->dailies = $this->createMock(DailyMapper::class);
 		$this->cards = $this->createMock(CardStateService::class);
 		$this->gamification = $this->createMock(GamificationService::class);
+		$this->studyPlanner = $this->createMock(StudyPlannerService::class);
+		$this->studyPlanner->method('applyComputedTarget')->willReturnCallback(static function (Studyplan $plan): int {
+			$plan->setDailyTarget(7);
+			return 7;
+		});
 		$config = $this->createMock(IConfig::class);
 		$config->method('getUserValue')->willReturn('');
 		$this->s = new LearningService(
@@ -71,6 +78,7 @@ final class LearningServiceTest extends TestCase
 			new ScoringService(),
 			$this->cards,
 			$this->gamification,
+			$this->studyPlanner,
 			new UserClock($config),
 		);
 	}
@@ -353,11 +361,11 @@ final class LearningServiceTest extends TestCase
 			});
 		$this->plans->expects($this->never())->method('update');
 		$target = $this->todayPlus('+30 days');
-		$this->s->saveStudyPlan('u1', self::COURSE, $target, 20);
+		$this->s->saveStudyPlan('u1', self::COURSE, $target);
 		$this->assertSame(self::COURSE, $inserted->getCourseId());
 		$this->assertSame('u1', $inserted->getUserId());
 		$this->assertSame($target, $inserted->getTargetDate());
-		$this->assertSame(20, $inserted->getDailyTarget());
+		$this->assertSame(7, $inserted->getDailyTarget());
 		$this->assertSame(1, $inserted->getActive());
 		$this->assertNotNull($inserted->getCreatedAt());
 	}
@@ -372,23 +380,35 @@ final class LearningServiceTest extends TestCase
 			->method('update')
 			->with($this->identicalTo($existing))
 			->willReturnArgument(0);
-		$this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+10 days'), 15);
+		$this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+10 days'));
 	}
 
 	public function testSaveStudyPlanRejectsGarbageDate(): void
 	{
 		try {
-			$this->s->saveStudyPlan('u1', self::COURSE, 'not-a-date', 10);
+			$this->s->saveStudyPlan('u1', self::COURSE, 'not-a-date');
 			$this->fail('expected ValidationException');
 		} catch (ValidationException $e) {
 			$this->assertArrayHasKey('target_date', $e->getFields());
 		}
 	}
 
+	public function testSaveStudyPlanRejectsNonIsoOrImpossibleDate(): void
+	{
+		foreach (['2026-1-01', '2026-01-1', '2026-02-31'] as $bad) {
+			try {
+				$this->s->saveStudyPlan('u1', self::COURSE, $bad);
+				$this->fail('expected validation for '.$bad);
+			} catch (ValidationException $e) {
+				$this->assertArrayHasKey('target_date', $e->getFields());
+			}
+		}
+	}
+
 	public function testSaveStudyPlanRejectsPastDate(): void
 	{
 		$this->expectException(ValidationException::class);
-		$this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('-1 day'), 10);
+		$this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('-1 day'));
 	}
 
 	public function testSaveStudyPlanAcceptsTodayAsBoundary(): void
@@ -396,14 +416,14 @@ final class LearningServiceTest extends TestCase
 		// `$dt < $today` is strict — today itself is a valid target.
 		$this->plans->method('findForUserCourse')->willReturn(null);
 		$this->plans->method('insert')->willReturnArgument(0);
-		$plan = $this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+0 days'), 10);
+		$plan = $this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+0 days'));
 		$this->assertInstanceOf(Studyplan::class, $plan);
 	}
 
 	public function testSaveStudyPlanRejectsBeyondTwoYears(): void
 	{
 		$this->expectException(ValidationException::class);
-		$this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+2 years +1 day'), 10);
+		$this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+2 years +1 day'));
 	}
 
 	public function testSaveStudyPlanAcceptsExactlyTwoYears(): void
@@ -411,35 +431,8 @@ final class LearningServiceTest extends TestCase
 		// `$dt > today+2y` is strict — exactly +2y is still valid.
 		$this->plans->method('findForUserCourse')->willReturn(null);
 		$this->plans->method('insert')->willReturnArgument(0);
-		$plan = $this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+2 years'), 10);
+		$plan = $this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+2 years'));
 		$this->assertInstanceOf(Studyplan::class, $plan);
-	}
-
-	/**
-	 * @dataProvider dailyTargetProvider
-	 */
-	public function testSaveStudyPlanDailyTargetBoundaries(int $target, bool $valid): void
-	{
-		$this->plans->method('findForUserCourse')->willReturn(null);
-		$this->plans->method('insert')->willReturnArgument(0);
-		if (!$valid) {
-			$this->expectException(ValidationException::class);
-		}
-		$plan = $this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+5 days'), $target);
-		if ($valid) {
-			$this->assertSame($target, $plan->getDailyTarget());
-		}
-	}
-
-	public static function dailyTargetProvider(): array
-	{
-		return [
-			'zero rejected' => [0, false],
-			'negative rejected' => [-3, false],
-			'lower boundary' => [1, true],
-			'upper boundary' => [200, true],
-			'201 rejected' => [201, false],
-		];
 	}
 
 	public function testSaveStudyPlanUniqueRaceFallsBackToWinnerRow(): void
@@ -451,14 +444,15 @@ final class LearningServiceTest extends TestCase
 		$this->plans->method('findForUserCourse')
 			->willReturnOnConsecutiveCalls(null, $winner);
 		$this->plans->method('insert')->willThrowException($this->uniqueViolation());
-		$this->plans->expects($this->once())
-			->method('update')
-			->with($this->identicalTo($winner))
-			->willReturnArgument(0);
-		$result = $this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+5 days'), 10);
-		// Last-writer-wins: the winner row already carries the concurrent
-		// request's values; the loser must not overwrite them.
+		$winner->setTargetDate($this->todayPlus('+9 days'));
+		$winner->setDailyTarget(3);
+		$this->plans->expects($this->never())->method('update');
+		$result = $this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+5 days'));
+		// The winner already committed concurrent user-visible values; the loser
+		// receives that row but must not overwrite it after losing the race.
 		$this->assertSame($winner, $result);
+		$this->assertSame($this->todayPlus('+9 days'), $winner->getTargetDate());
+		$this->assertSame(3, $winner->getDailyTarget());
 	}
 
 	public function testSaveStudyPlanRethrowsUniqueViolationWhenNoWinnerFound(): void
@@ -466,7 +460,7 @@ final class LearningServiceTest extends TestCase
 		$this->plans->method('findForUserCourse')->willReturn(null);
 		$this->plans->method('insert')->willThrowException($this->uniqueViolation());
 		$this->expectException(\OCP\DB\Exception::class);
-		$this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+5 days'), 10);
+		$this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+5 days'));
 	}
 
 	public function testSaveStudyPlanRethrowsNonUniqueInsertErrors(): void
@@ -474,7 +468,7 @@ final class LearningServiceTest extends TestCase
 		$this->plans->method('findForUserCourse')->willReturn(null);
 		$this->plans->method('insert')->willThrowException(new \RuntimeException('db down'));
 		$this->expectException(\RuntimeException::class);
-		$this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+5 days'), 10);
+		$this->s->saveStudyPlan('u1', self::COURSE, $this->todayPlus('+5 days'));
 	}
 
 	public function testDeleteStudyPlanDeactivatesExistingPlan(): void
@@ -903,35 +897,15 @@ final class LearningServiceTest extends TestCase
 
 	// ── studyPlanOut / planFor ────────────────────────────────────
 
-	public function testStudyPlanOutNullForMissingOrInactivePlan(): void
-	{
-		$this->assertNull($this->s->studyPlanOut(null));
-		$plan = new Studyplan();
-		$plan->setActive(0);
-		$plan->setTargetDate($this->todayPlus('+10 days'));
-		$plan->setDailyTarget(10);
-		$this->assertNull($this->s->studyPlanOut($plan));
-	}
-
-	public function testStudyPlanOutComputesDaysLeft(): void
+	public function testStudyPlanOutDelegatesToServerPlanner(): void
 	{
 		$plan = new Studyplan();
-		$plan->setActive(1);
-		$plan->setTargetDate($this->todayPlus('+30 days'));
-		$plan->setDailyTarget(15);
-		$out = $this->s->studyPlanOut($plan);
-		$this->assertSame($this->todayPlus('+30 days'), $out['target_date']);
-		$this->assertSame(15, $out['daily_target']);
-		$this->assertSame(30, $out['days_left']);
-	}
-
-	public function testStudyPlanOutTodayIsZeroDaysLeft(): void
-	{
-		$plan = new Studyplan();
-		$plan->setActive(1);
-		$plan->setTargetDate($this->todayPlus('+0 days'));
-		$plan->setDailyTarget(10);
-		$this->assertSame(0, $this->s->studyPlanOut($plan)['days_left']);
+		$expected = ['daily_target' => 7, 'band' => 'on_track'];
+		$this->studyPlanner->expects($this->once())
+			->method('projection')
+			->with($this->identicalTo($plan), 'u1')
+			->willReturn($expected);
+		$this->assertSame($expected, $this->s->studyPlanOut($plan, 'u1'));
 	}
 
 	public function testPlanForPassesThroughMapperResult(): void
@@ -941,44 +915,4 @@ final class LearningServiceTest extends TestCase
 		$this->assertSame($plan, $this->s->planFor('u1', self::COURSE));
 	}
 
-	public function testStudyPlanOutComputesOnTrackFromDueQueue(): void
-	{
-		$plan = new Studyplan();
-		$plan->setActive(1);
-		$plan->setCourseId(self::COURSE);
-		$plan->setTargetDate($this->todayPlus('+30 days'));
-		$plan->setDailyTarget(10);
-		$this->seedPool(array_map(fn (int $id) => $this->question($id), range(1, 5)));
-		$this->cards->method('dueQueue')->with('u1', self::COURSE, 500)->willReturn(array_map(fn (int $id) => $this->cardstate($id), range(1, 5)));
-		$out = $this->s->studyPlanOut($plan, 'u1');
-		$this->assertSame(5, $out['remaining_due']);
-		$this->assertTrue($out['on_track']);
-	}
-
-	public function testStudyPlanOutBehindWhenDueExceedsRemainingCapacity(): void
-	{
-		$plan = new Studyplan();
-		$plan->setActive(1);
-		$plan->setCourseId(self::COURSE);
-		$plan->setTargetDate($this->todayPlus('+0 days'));
-		$plan->setDailyTarget(10);
-		$this->seedPool(array_map(fn (int $id) => $this->question($id), range(1, 11)));
-		$this->cards->method('dueQueue')->willReturn(array_map(fn (int $id) => $this->cardstate($id), range(1, 11)));
-		$out = $this->s->studyPlanOut($plan, 'u1');
-		$this->assertSame(11, $out['remaining_due']);
-		$this->assertFalse($out['on_track']);
-	}
-
-	public function testStudyPlanOutOmitsOnTrackWithoutUidProbe(): void
-	{
-		$plan = new Studyplan();
-		$plan->setActive(1);
-		$plan->setCourseId(self::COURSE);
-		$plan->setTargetDate($this->todayPlus('+5 days'));
-		$plan->setDailyTarget(10);
-		$this->cards->expects($this->never())->method('dueQueue');
-		$out = $this->s->studyPlanOut($plan);
-		$this->assertNull($out['remaining_due']);
-		$this->assertNull($out['on_track']);
-	}
 }

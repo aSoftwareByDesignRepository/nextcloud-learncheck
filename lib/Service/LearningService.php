@@ -34,6 +34,7 @@ class LearningService
 		private readonly ScoringService $scoring,
 		private readonly CardStateService $cards,
 		private readonly GamificationService $gamification,
+		private readonly StudyPlannerService $studyPlanner,
 		private readonly UserClock $clock,
 	) {
 	}
@@ -136,24 +137,24 @@ class LearningService
 		];
 	}
 
-	/** Upsert the one active study plan per user+course. */
-	public function saveStudyPlan(string $uid, int $courseId, string $targetDate, int $dailyTarget): Studyplan
+	/** Upsert the one active study plan per user+course; the server owns pace. */
+	public function saveStudyPlan(string $uid, int $courseId, string $targetDate): Studyplan
 	{
 		$this->courses->requireVisible($uid, $courseId);
-		$dt = \DateTimeImmutable::createFromFormat('!Y-m-d', $targetDate);
-		$today = new \DateTimeImmutable('today', $this->clock->timezoneFor($uid));
-		if (!$dt || $dt < $today || $dt > $today->modify('+2 years')) {
+		$tz = $this->clock->timezoneFor($uid);
+		$dt = preg_match('/^\d{4}-\d{2}-\d{2}$/', $targetDate) === 1
+			? \DateTimeImmutable::createFromFormat('!Y-m-d', $targetDate, $tz)
+			: false;
+		$today = new \DateTimeImmutable('today', $tz);
+		if (!$dt || $dt->format('Y-m-d') !== $targetDate || $dt < $today || $dt > $today->modify('+2 years')) {
 			throw new ValidationException(['target_date' => 'YYYY-MM-DD, today through +2 years']);
-		}
-		if ($dailyTarget < 1 || $dailyTarget > 200) {
-			throw new ValidationException(['daily_target' => '1..200']);
 		}
 		$plan = $this->plans->findForUserCourse($uid, $courseId) ?? new Studyplan();
 		$plan->setCourseId($courseId);
 		$plan->setUserId($uid);
 		$plan->setTargetDate($dt->format('Y-m-d'));
-		$plan->setDailyTarget($dailyTarget);
 		$plan->setActive(1);
+		$this->studyPlanner->applyComputedTarget($plan);
 		if ($plan->getId() === null) {
 			$plan->setCreatedAt(new \DateTime());
 			try {
@@ -163,7 +164,10 @@ class LearningService
 				if ($existing === null || !$this->isUniqueViolation($e)) {
 					throw $e;
 				}
-				$plan = $existing;
+				// The concurrent winner already committed its user-visible values.
+				// Return it unchanged rather than overwriting it with this losing
+				// request after the unique-index race has been decided.
+				return $existing;
 			}
 		}
 		return $this->plans->update($plan);
@@ -286,32 +290,7 @@ class LearningService
 
 	public function studyPlanOut(?Studyplan $plan, ?string $uid = null): ?array
 	{
-		if ($plan === null || $plan->getActive() !== 1) {
-			return null;
-		}
-		$target = \DateTimeImmutable::createFromFormat('!Y-m-d', $plan->getTargetDate());
-		$daysLeft = $target === false ? null : max(0, (int)(new \DateTimeImmutable('today'))->diff($target)->format('%r%a'));
-		$remainingDue = null;
-		$onTrack = null;
-		if ($uid !== null && $plan->getCourseId() !== null) {
-			// Honest v1 signal: today's outstanding due practice cards vs the
-			// plan's remaining capacity. Exam-pool and inactive questions never
-			// count toward a practice plan (NN-LMX-02).
-			$practiceQuestions = $this->activeQuestions((int)$plan->getCourseId());
-			$remainingDue = count(array_filter(
-				$this->cards->dueQueue($uid, (int)$plan->getCourseId(), 500),
-				fn ($cs) => isset($practiceQuestions[(int)$cs->getQuestionId()])
-			));
-			$capacity = $plan->getDailyTarget() * max(1, $daysLeft ?? 1);
-			$onTrack = $remainingDue <= $capacity;
-		}
-		return [
-			'target_date' => $plan->getTargetDate(),
-			'daily_target' => $plan->getDailyTarget(),
-			'days_left' => $daysLeft,
-			'remaining_due' => $remainingDue,
-			'on_track' => $onTrack,
-		];
+		return $this->studyPlanner->projection($plan, $uid);
 	}
 
 	public function planFor(string $uid, int $courseId): ?Studyplan

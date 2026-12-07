@@ -322,6 +322,7 @@
 		var total = rows.length;
 		var pct = total > 0 ? Math.round(done * 100 / total) : 0;
 		var hero = heroShell();
+		hero.setAttribute('data-course-id', String(course.id));
 
 		if (!total) {
 			hero.appendChild(el('div', { class: 'lrc-hero__main lrc-home-hero__main' }, [
@@ -374,14 +375,30 @@
 		main.appendChild(actions);
 		hero.appendChild(main);
 
-		var planText = summary && summary.study_plan
-			? t('Daily goal') + ': ' + summary.study_plan.daily_target + ' ' + t('cards')
-			: t('%s of %s steps done', [String(done), String(total)]);
+		var planText = t('%s of %s steps done', [String(done), String(total)]);
+		var planNoteAttrs = { class: 'lrc-home-hero__progress-note', text: planText };
+		if (summary && summary.study_plan) {
+			var sp = summary.study_plan;
+			var band = sp.band === 'ready' ? t('Ready')
+				: sp.band === 'at_risk' ? t('At risk')
+				: sp.band === 'behind' ? t('Behind')
+				: t('On track');
+			planText = t('Today\'s plan: %s cards', [String(sp.daily_target)]) + ' · ' + band;
+			if (typeof sp.unmastered_questions === 'number' && typeof sp.total_questions === 'number') {
+				planText += ' · ' + t('%s of %s questions still unmastered', [String(sp.unmastered_questions), String(sp.total_questions)]);
+			}
+			if (sp.readiness && typeof sp.readiness.score === 'number') {
+				planText += ' · ' + t('Readiness %s%', [String(Math.round(sp.readiness.score))]);
+			}
+			planNoteAttrs.text = planText;
+			planNoteAttrs['data-plan-band'] = sp.band || '';
+			planNoteAttrs['data-daily-target'] = String(sp.daily_target);
+		}
 		hero.appendChild(el('div', { class: 'lrc-home-hero__progress' }, [
 			el('span', { class: 'lrc-home-hero__progress-value', text: pct + '%' }),
 			el('span', { class: 'lrc-home-hero__progress-label', text: t('course complete') }),
 			progressBar(pct, t('Progress for %s', [course.title])),
-			el('span', { class: 'lrc-home-hero__progress-note', text: planText })
+			el('span', planNoteAttrs)
 		]));
 	}
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\AppInfo;
 
 use OCA\LearnCheck\Capabilities;
+use OCA\LearnCheck\Event\CardStateChangedEvent;
+use OCA\LearnCheck\Listener\StudyPlanCardStateListener;
 use OCA\LearnCheck\Listener\UserDeletedListener;
 use OCA\LearnCheck\Middleware\ApiExceptionMiddleware;
 use OCA\LearnCheck\Middleware\AppAccessMiddleware;
@@ -67,6 +69,7 @@ class Application extends App implements IBootstrap
 		$context->registerSearchProvider(\OCA\LearnCheck\Search\CourseSearchProvider::class);
 		$context->registerNotifierService(Notifier::class);
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
+		$context->registerEventListener(CardStateChangedEvent::class, StudyPlanCardStateListener::class);
 
 		// ── Upgrade backup (synced pack) ──────────────────────────────
 		$context->registerService(UpgradeBackupService::class, function ($c): UpgradeBackupService {

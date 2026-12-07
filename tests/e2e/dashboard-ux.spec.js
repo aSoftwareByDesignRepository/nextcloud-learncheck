@@ -90,6 +90,42 @@ test.describe('dashboard user experience', () => {
 		await expect(progress).toHaveAttribute('aria-valuetext', `${value}%`);
 	});
 
+	test('study-plan server projection renders its computed band and target structurally', async ({ page }) => {
+		await openDashboard(page);
+		const heroCourseId = await page.locator('.lrc-home-hero').getAttribute('data-course-id');
+		expect(heroCourseId, 'dashboard fixture must expose the selected hero course').toBeTruthy();
+		const course = { id: Number(heroCourseId) };
+		const targetDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+		const before = await page.evaluate((courseId) => window.LRC.api('/courses/' + courseId + '/study-plan').catch(() => null), course.id);
+		let saved = null;
+		try {
+			saved = await page.evaluate(async ({ courseId, target }) => window.LRC.api('/courses/' + courseId + '/study-plan', {
+				method: 'PUT',
+				json: { target_date: target, daily_target: 99 },
+			}), { courseId: course.id, target: targetDate });
+			const plan = saved.study_plan || {};
+			expect(Number.isInteger(plan.daily_target)).toBe(true);
+			expect(plan.daily_target).not.toBe(99);
+			expect(['on_track', 'behind', 'at_risk', 'ready']).toContain(plan.band);
+
+			await page.goto('/apps/learncheck/dashboard');
+			await expect(page.locator('.lrc-home-hero__progress-note')).toHaveAttribute('data-daily-target', String(plan.daily_target), { timeout: 20000 });
+			await expect(page.locator('.lrc-home-hero__progress-note')).toHaveAttribute('data-plan-band', plan.band);
+			await expect(page.locator('.lrc-home-hero__progress-note')).toContainText(/\d/);
+		} finally {
+			if (saved) {
+				if (before && before.study_plan) {
+					await page.evaluate(({ courseId, target }) => window.LRC.api('/courses/' + courseId + '/study-plan', {
+						method: 'PUT',
+						json: { target_date: target },
+					}), { courseId: course.id, target: before.study_plan.target_date }).catch(() => undefined);
+				} else {
+					await page.evaluate((courseId) => window.LRC.api('/courses/' + courseId + '/study-plan', { method: 'DELETE' }), course.id).catch(() => undefined);
+				}
+			}
+		}
+	});
+
 	test('primary next action reaches a real lesson, course step, or resumed session without a dead end', async ({ page }) => {
 		await openDashboard(page);
 		const primary = page.locator('.lrc-home-hero__actions .lrc-btn--primary');
