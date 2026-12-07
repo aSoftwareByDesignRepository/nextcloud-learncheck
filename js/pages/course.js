@@ -6,6 +6,12 @@
 	if (!root) return;
 	var courseId = root.dataset.courseId;
 
+	function n(singular, plural, count) {
+		var c = Number.isFinite(Number(count)) ? Number(count) : 0;
+		if (typeof window.n === 'function') return window.n('learncheck', singular, plural, c);
+		return String(c === 1 ? singular : plural).replace('%n', String(c));
+	}
+
 
 	function progressBar(pct, label) {
 		var value = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
@@ -31,7 +37,9 @@
 		if (!team) {
 			body.appendChild(el('p', { class: 'lrc-field-error', text: t('The study team could not be loaded. Your own course progress is unaffected.') }));
 		} else if (team.state === 'active') {
-			body.appendChild(el('p', { class: 'lrc-muted', text: t('%s · %s members', [team.circle && team.circle.name ? team.circle.name : t('Circle'), String(team.member_count || 0)]) }));
+			var memberCount = Number(team.member_count || 0);
+			var circleName = team.circle && team.circle.name ? team.circle.name : t('Circle');
+			body.appendChild(el('p', { class: 'lrc-muted', text: circleName + ' · ' + n('1 member', '%n members', memberCount) }));
 			if (team.progress && team.progress.percent !== null && team.progress.percent !== undefined) {
 				body.appendChild(el('div', { class: 'lrc-actions' }, [
 					progressBar(team.progress.percent, t('Study team aggregate completion')),
@@ -41,7 +49,8 @@
 			} else {
 				body.appendChild(el('p', { class: 'lrc-hint', text: t('No required modules yet, so there is no team progress bar.') }));
 			}
-			body.appendChild(el('p', { class: 'lrc-hint', text: t('Team streak: %s days. Every member met their own daily minimum on each counted day.', [String(team.team_streak && team.team_streak.days ? team.team_streak.days : 0)]) }));
+			var streakDays = Number(team.team_streak && team.team_streak.days ? team.team_streak.days : 0);
+			body.appendChild(el('p', { class: 'lrc-hint', text: n('Team streak: 1 day. Every member met their own daily minimum on each counted day.', 'Team streak: %n days. Every member met their own daily minimum on each counted day.', streakDays) }));
 			body.appendChild(el('p', { class: 'lrc-field-hint', text: t('Only team totals are shown. Individual member scores stay private.') }));
 		} else if (team.state === 'circles_unavailable') {
 			body.appendChild(el('p', { class: 'lrc-field-error', text: t('Study teams are temporarily unavailable because the Circles app is not available.') }));

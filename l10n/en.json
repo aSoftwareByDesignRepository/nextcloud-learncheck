@@ -18,8 +18,15 @@
 		"%s stays free (AGPL) on your Nextcloud. Bug reports and ideas on GitHub stay welcome — that is free open-source care. If your organisation needs bookable help on an invoice, choose an option below:": "%s stays free (AGPL) on your Nextcloud. Bug reports and ideas on GitHub stay welcome — that is free open-source care. If your organisation needs bookable help on an invoice, choose an option below:",
 		"%s waiting: %s answers, %s question reports": "%s waiting: %s answers, %s question reports",
 		"%s waiting: %s, %s": "%s waiting: %s, %s",
-		"%s · %s members": "%s · %s members",
 		"%s: %s of %s high-confidence answers were wrong": "%s: %s of %s high-confidence answers were wrong",
+		"_1 member_::_%n members_": [
+			"1 member",
+			"%n members"
+		],
+		"_Team streak: 1 day. Every member met their own daily minimum on each counted day._::_Team streak: %n days. Every member met their own daily minimum on each counted day._": [
+			"Team streak: 1 day. Every member met their own daily minimum on each counted day.",
+			"Team streak: %n days. Every member met their own daily minimum on each counted day."
+		],
 		"(1 env-bound value emptied)": "(1 env-bound value emptied)",
 		"(1 filtered)": "(1 filtered)",
 		"(1 secret redacted)": "(1 secret redacted)",
@@ -1089,7 +1096,6 @@
 		"Targeted practice": "Targeted practice",
 		"Targets (comma separated)": "Targets (comma separated)",
 		"Taught": "Taught",
-		"Team streak: %s days. Every member met their own daily minimum on each counted day.": "Team streak: %s days. Every member met their own daily minimum on each counted day.",
 		"Thank you — the question was reported.": "Thank you — the question was reported.",
 		"Thanks — this answer needs review": "Thanks — this answer needs review",
 		"The acknowledgement text changed. Review the current statement again.": "The acknowledgement text changed. Review the current statement again.",

@@ -18,8 +18,15 @@
 		"%s stays free (AGPL) on your Nextcloud. Bug reports and ideas on GitHub stay welcome — that is free open-source care. If your organisation needs bookable help on an invoice, choose an option below:": "%s ist auf Ihrer Nextcloud kostenlos (AGPL). Fehler und Ideen über GitHub bleiben willkommen — das gehört zur kostenlosen Open-Source-Pflege. Wenn Ihre Organisation planbare Hilfe mit Rechnung braucht, wählen Sie unten eine Option:",
 		"%s waiting: %s answers, %s question reports": "%s ausstehend: %s Antworten, %s Fragenmeldungen",
 		"%s waiting: %s, %s": "%s ausstehend: %s, %s",
-		"%s · %s members": "%s · %s Mitglieder",
 		"%s: %s of %s high-confidence answers were wrong": "%s: %s von %s Antworten mit hoher Selbstsicherheit waren falsch",
+		"_1 member_::_%n members_": [
+			"1 Mitglied",
+			"%n Mitglieder"
+		],
+		"_Team streak: 1 day. Every member met their own daily minimum on each counted day._::_Team streak: %n days. Every member met their own daily minimum on each counted day._": [
+			"Team-Serie: 1 Tag. Jedes Mitglied hat an jedem gezählten Tag sein eigenes Tagesminimum erreicht.",
+			"Team-Serie: %n Tage. Jedes Mitglied hat an jedem gezählten Tag sein eigenes Tagesminimum erreicht."
+		],
 		"(1 env-bound value emptied)": "(1 instanzgebundener Wert geleert)",
 		"(1 filtered)": "(1 gefiltert)",
 		"(1 secret redacted)": "(1 Geheimnis geschwärzt)",
@@ -1073,7 +1080,7 @@
 		"Study team saved": "Lernteam gespeichert",
 		"Study teams are temporarily unavailable because the Circles app is not available.": "Lernteams sind vorübergehend nicht verfügbar, weil die Circles-App nicht verfügbar ist.",
 		"Study teams could not be loaded. Existing course settings were not changed.": "Lernteams konnten nicht geladen werden. Bestehende Kurseinstellungen wurden nicht geändert.",
-		"Study teams need the Circles app. Ask an administrator to enable it.": "Lernteams brauchen die Circles-App. Bitte eine Administration, sie zu aktivieren.",
+		"Study teams need the Circles app. Ask an administrator to enable it.": "Lernteams benötigen die Circles-App. Bitte die Administration, sie zu aktivieren.",
 		"Submit answer": "Antwort einreichen",
 		"Submit daily challenge": "Tägliche Herausforderung einreichen",
 		"Suggest an improvement": "Verbesserung vorschlagen",
@@ -1089,7 +1096,6 @@
 		"Targeted practice": "Gezielte Übung",
 		"Targets (comma separated)": "Ziele (kommagetrennt)",
 		"Taught": "Vermittelt",
-		"Team streak: %s days. Every member met their own daily minimum on each counted day.": "Team-Serie: %s Tage. An jedem gezählten Tag hat jedes Mitglied sein eigenes Tagesziel erreicht.",
 		"Thank you — the question was reported.": "Vielen Dank – die Frage wurde gemeldet.",
 		"Thanks — this answer needs review": "Danke – diese Antwort muss überprüft werden",
 		"The acknowledgement text changed. Review the current statement again.": "Der Kenntnisnahmetext hat sich geändert. Prüfen Sie die aktuelle Formulierung erneut.",

@@ -18,6 +18,19 @@ async function api(page, method, path, body) {
 	}, { method, path, body });
 }
 
+async function apiFailure(page, method, path, body) {
+	return page.evaluate(async ({ method, path, body }) => {
+		const opts = { method };
+		if (body !== undefined) opts.json = body;
+		try {
+			await window.LRC.api(path, opts);
+			return { status: 0, code: 'unexpected_success', fields: {} };
+		} catch (e) {
+			return { status: e.status || 0, code: e.code || 'unknown', fields: e.fields || {} };
+		}
+	}, { method, path, body });
+}
+
 function occ(args, env = {}) {
 	return execFileSync('docker', ['compose', 'exec', '-T', ...args], {
 		cwd: COMPOSE_ROOT,
@@ -152,6 +165,17 @@ test.describe('study team card', () => {
 			expect(outsiderCourse.team_circle_id).toBeUndefined();
 			const outsiderPayload = await api(outsiderPage, 'GET', `/courses/${courseId}/study-team`);
 			expect(outsiderPayload.study_team.state).toBe('not_member');
+
+			const invalid = await apiFailure(authorPage, 'PUT', `/courses/${courseId}`, { team_circle_id: `${circleId}-ghost` });
+			expect(invalid.status).toBe(422);
+			expect(invalid.fields.team_circle_id).toBeTruthy();
+			persisted = (await api(authorPage, 'GET', `/courses/${courseId}`)).course;
+			expect(persisted.team_circle_id).toBe(circleId);
+
+			await api(authorPage, 'PUT', `/courses/${courseId}`, { team_circle_id: null });
+			persisted = (await api(authorPage, 'GET', `/courses/${courseId}`)).course;
+			expect(persisted.team_circle_id).toBeNull();
+			expect(persisted.team_configured).toBe(false);
 		} finally {
 			if (authorSession) {
 				if (courseId) {

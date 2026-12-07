@@ -13,6 +13,7 @@ use OCA\LearnCheck\Db\ModuleMapper;
 use OCA\LearnCheck\Service\CourseService;
 use OCA\LearnCheck\Service\StudyTeamService;
 use OCA\LearnCheck\Service\UserClock;
+use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use Test\TestCase;
@@ -34,10 +35,13 @@ final class StudyTeamIntegrationTest extends TestCase
 	private ModprogMapper $progress;
 	private LedgerMapper $ledger;
 	private UserClock $clock;
-	private string $token;
-	private string $memberUid;
-	private string $outsiderUid;
-	private string $circleId;
+	private IConfig $config;
+	private string $ownerTimezoneBackup = '';
+	private bool $timezonePinned = false;
+	private string $token = '';
+	private string $memberUid = '';
+	private string $outsiderUid = '';
+	private string $circleId = '';
 	private int $courseId = 0;
 	/** @var list<int> */
 	private array $moduleIds = [];
@@ -63,17 +67,33 @@ final class StudyTeamIntegrationTest extends TestCase
 		$this->progress = \OCP\Server::get(ModprogMapper::class);
 		$this->ledger = \OCP\Server::get(LedgerMapper::class);
 		$this->clock = \OCP\Server::get(UserClock::class);
+		$this->config = \OCP\Server::get(IConfig::class);
 		$this->token = bin2hex(random_bytes(6));
 		$this->memberUid = 'lrcstb' . $this->token;
 		$this->outsiderUid = 'lrcsto' . $this->token;
 		$this->circleId = substr('it' . $this->token, 0, 31);
 		$this->users->createUser($this->memberUid, 'Lrc-study-' . bin2hex(random_bytes(8)));
 		$this->users->createUser($this->outsiderUid, 'Lrc-study-' . bin2hex(random_bytes(8)));
+		// Kiritimati and Midway are 25 hours apart, so their current local
+		// calendar dates are never identical. This fixture deliberately proves
+		// team streak offsets are per-member local days rather than one global
+		// Y-m-d date.
+		$this->ownerTimezoneBackup = $this->config->getUserValue(self::OWNER, 'core', 'timezone', '');
+		$this->config->setUserValue(self::OWNER, 'core', 'timezone', 'Pacific/Kiritimati');
+		$this->config->setUserValue($this->memberUid, 'core', 'timezone', 'Pacific/Midway');
+		$this->timezonePinned = true;
 		$this->insertCircle();
 	}
 
 	protected function tearDown(): void
 	{
+		if ($this->timezonePinned && isset($this->config)) {
+			if ($this->ownerTimezoneBackup === '') {
+				$this->config->deleteUserValue(self::OWNER, 'core', 'timezone');
+			} else {
+				$this->config->setUserValue(self::OWNER, 'core', 'timezone', $this->ownerTimezoneBackup);
+			}
+		}
 		foreach ($this->ledgerIds as $id) {
 			$this->deleteWhere('lrc_ledger', 'id', $id);
 		}

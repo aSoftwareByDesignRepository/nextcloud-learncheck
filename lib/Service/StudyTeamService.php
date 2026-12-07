@@ -161,18 +161,23 @@ final class StudyTeamService
 				$allMetToday = false;
 				$today = (new \DateTimeImmutable($today . ' 00:00:00', new \DateTimeZone('UTC')))->modify('-1 day')->format('Y-m-d');
 			}
-			$endDates[] = $today;
+			$endDates[$uid] = $today;
 		}
-		$cursor = min($endDates);
+		// Streak offsets are per-member, not one global calendar date: members
+		// can live on opposite sides of the date line, so offset zero may be
+		// different Y-m-d strings while still representing each member's own
+		// current day.
 		$streak = 0;
-		for ($i = 0; $i < 370; $i++) {
-			foreach ($uids as $uid) {
-				if (!isset(($qualifying[$uid] ?? [])[$cursor])) {
+		for ($offset = 0; $offset < 370; $offset++) {
+			foreach ($endDates as $uid => $endDate) {
+				$day = (new \DateTimeImmutable($endDate . ' 00:00:00', new \DateTimeZone('UTC')))
+					->modify('-' . $offset . ' days')
+					->format('Y-m-d');
+				if (!isset(($qualifying[$uid] ?? [])[$day])) {
 					break 2;
 				}
 			}
 			$streak++;
-			$cursor = (new \DateTimeImmutable($cursor . ' 00:00:00', new \DateTimeZone('UTC')))->modify('-1 day')->format('Y-m-d');
 		}
 		return ['days' => $streak, 'all_members_met_today' => $allMetToday];
 	}
