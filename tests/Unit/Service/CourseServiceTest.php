@@ -10,6 +10,7 @@ use OCA\LearnCheck\Db\CourseMapper;
 use OCA\LearnCheck\Db\Share;
 use OCA\LearnCheck\Db\ShareMapper;
 use OCA\LearnCheck\Service\AccessControlService;
+use OCA\LearnCheck\Integration\CirclesBridge;
 use OCA\LearnCheck\Service\CourseService;
 use OCP\IGroupManager;
 use OCP\IUser;
@@ -23,6 +24,7 @@ final class CourseServiceTest extends TestCase
 	private IGroupManager $groupManager;
 	private IUserManager $userManager;
 	private AccessControlService $access;
+	private CirclesBridge $circles;
 	private CourseService $service;
 
 	protected function setUp(): void
@@ -32,6 +34,7 @@ final class CourseServiceTest extends TestCase
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->access = $this->createMock(AccessControlService::class);
+		$this->circles = $this->createMock(CirclesBridge::class);
 		$this->service = new CourseService(
 			$this->courses,
 			$this->shares,
@@ -39,6 +42,7 @@ final class CourseServiceTest extends TestCase
 			$this->groupManager,
 			$this->userManager,
 			$this->access,
+			$this->circles,
 		);
 	}
 
@@ -110,6 +114,45 @@ final class CourseServiceTest extends TestCase
 
 		$this->assertSame(1, $course->getAdaptivePractice());
 		$this->assertSame(0, $course->getInterleave());
+	}
+
+	public function testCreateAcceptsTeamCircleOnlyForActiveMember(): void
+	{
+		$this->access->method('assertAuthor')->with('author1');
+		$this->circles->method('available')->willReturn(true);
+		$this->circles->expects($this->once())->method('isActiveMember')->with('author1', 'circle123')->willReturn(true);
+		$this->courses->method('insert')->willReturnArgument(0);
+
+		$course = $this->service->create('author1', ['title' => 'Team course', 'team_circle_id' => ' circle123 ']);
+
+		$this->assertSame('circle123', $course->getTeamCircleId());
+	}
+
+	public function testCreateRejectsTeamCircleWhenRequesterIsNotMember(): void
+	{
+		$this->access->method('assertAuthor')->with('author1');
+		$this->circles->method('available')->willReturn(true);
+		$this->circles->method('isActiveMember')->willReturn(false);
+		$this->courses->expects($this->never())->method('insert');
+
+		$this->expectException(\OCA\LearnCheck\Exception\ValidationException::class);
+		$this->service->create('author1', ['title' => 'Team course', 'team_circle_id' => 'circle123']);
+	}
+
+	public function testUpdateCanClearTeamCircleWithoutCirclesLookup(): void
+	{
+		$course = new Course();
+		$course->setId(7);
+		$course->setOwnerUid('author1');
+		$course->setTeamCircleId('circle123');
+		$this->courses->method('findById')->with(7)->willReturn($course);
+		$this->access->method('isAppAdmin')->with('author1')->willReturn(false);
+		$this->circles->expects($this->never())->method('available');
+		$this->courses->method('update')->willReturnArgument(0);
+
+		$updated = $this->service->update('author1', 7, ['team_circle_id' => '']);
+
+		$this->assertNull($updated->getTeamCircleId());
 	}
 
 }

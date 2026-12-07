@@ -908,6 +908,37 @@
      ]
     }
    ]
+  },
+  {
+   "id": "course-team-circle-id",
+   "param": "team_circle_id",
+   "description": "POST/PUT /api/v1/courses accepts optional team_circle_id; when supplied it must be a Circle the acting author actively belongs to. The web authoring form offers the same select and sends null to detach.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/CourseService.php",
+     "needles": [
+      "team_circle_id",
+      "validatedTeamCircleId",
+      "choose a circle you belong to"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/author-course.js",
+     "needles": [
+      "team_circle_id",
+      "lrc-ac-course-study-team",
+      "/study-circles",
+      "select.value"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "companion is learner-facing only; it consumes GET /courses/{id}/study-team read-only and has no course-authoring mutation surface"
   }
  ]
 }

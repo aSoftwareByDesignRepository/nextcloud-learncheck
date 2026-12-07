@@ -8,6 +8,7 @@
 		<button id="lrc-course-retry" class="lrc-btn lrc-btn--primary" type="button"><?php p($l->t('Try again')); ?></button>
 	</div>
 	<div id="lrc-course-summary" class="lrc-card"></div>
+	<div id="lrc-study-team" class="lrc-card" hidden></div>
 	<h2 class="lrc-section-title"><?php p($l->t('Modules')); ?></h2>
 	<ol id="lrc-module-list" class="lrc-module-list" aria-live="polite">
 		<li class="lrc-loading" role="status"><?php p($l->t('Loading…')); ?></li>

@@ -6,6 +6,51 @@
 	if (!root) return;
 	var courseId = root.dataset.courseId;
 
+
+	function progressBar(pct, label) {
+		var value = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+		return el('span', {
+			class: 'lrc-progress-bar',
+			role: 'progressbar',
+			'aria-valuemin': '0',
+			'aria-valuemax': '100',
+			'aria-valuenow': String(value),
+			'aria-label': label
+		}, [el('span', { class: 'lrc-progress-bar__fill', style: 'width: ' + value + '%' })]);
+	}
+
+	function renderStudyTeam(team, configured) {
+		var host = document.getElementById('lrc-study-team');
+		if (!host) return;
+		host.hidden = true;
+		host.textContent = '';
+		if (!configured && (!team || team.state === 'unconfigured')) return;
+		host.hidden = false;
+		var body = el('div', { class: 'lrc-card__body', 'data-testid': 'study-team-card' });
+		body.appendChild(el('h2', { class: 'lrc-card__title', text: t('Study team') }));
+		if (!team) {
+			body.appendChild(el('p', { class: 'lrc-field-error', text: t('The study team could not be loaded. Your own course progress is unaffected.') }));
+		} else if (team.state === 'active') {
+			body.appendChild(el('p', { class: 'lrc-muted', text: t('%s · %s members', [team.circle && team.circle.name ? team.circle.name : t('Circle'), String(team.member_count || 0)]) }));
+			if (team.progress && team.progress.percent !== null && team.progress.percent !== undefined) {
+				body.appendChild(el('div', { class: 'lrc-actions' }, [
+					progressBar(team.progress.percent, t('Study team aggregate completion')),
+					el('strong', { text: String(team.progress.percent) + '%' })
+				]));
+				body.appendChild(el('p', { class: 'lrc-hint', text: t('Shared completion across required modules: %s of %s member-module steps done.', [String(team.progress.completed_required_assignments || 0), String(team.progress.total_required_assignments || 0)]) }));
+			} else {
+				body.appendChild(el('p', { class: 'lrc-hint', text: t('No required modules yet, so there is no team progress bar.') }));
+			}
+			body.appendChild(el('p', { class: 'lrc-hint', text: t('Team streak: %s days. Every member met their own daily minimum on each counted day.', [String(team.team_streak && team.team_streak.days ? team.team_streak.days : 0)]) }));
+			body.appendChild(el('p', { class: 'lrc-field-hint', text: t('Only team totals are shown. Individual member scores stay private.') }));
+		} else if (team.state === 'circles_unavailable') {
+			body.appendChild(el('p', { class: 'lrc-field-error', text: t('Study teams are temporarily unavailable because the Circles app is not available.') }));
+		} else if (team.state === 'not_member') {
+			body.appendChild(el('p', { class: 'lrc-muted', text: t('This course has a study team, but you are not a member of its Circle.') }));
+		}
+		host.appendChild(body);
+	}
+
 	function moduleBadge(m) {
 		var map = {
 			done: ['success', t('Done')],
@@ -216,12 +261,14 @@
 			LRC.api('/courses/' + courseId),
 			LRC.api('/courses/' + courseId + '/modules'),
 			LRC.api('/courses/' + courseId + '/readiness'),
-			LRC.api('/courses/' + courseId + '/objective-mastery')
+			LRC.api('/courses/' + courseId + '/objective-mastery'),
+			LRC.api('/courses/' + courseId + '/study-team').catch(function () { return null; })
 		]).then(function (res) {
-			var course = res[0].course || {}, modules = res[1].modules || [], readiness = res[2].readiness || {}, mastery = res[3] || {};
+			var course = res[0].course || {}, modules = res[1].modules || [], readiness = res[2].readiness || {}, mastery = res[3] || {}, teamResponse = res[4];
 			var summary = document.getElementById('lrc-course-summary');
 			summary.textContent = '';
 			if (course.description) summary.appendChild(el('p', { text: course.description }));
+			renderStudyTeam(teamResponse && teamResponse.study_team ? teamResponse.study_team : null, course.team_configured === true || !!course.team_circle_id);
 			var list = document.getElementById('lrc-module-list');
 			list.textContent = '';
 			if (!modules.length) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\LearnCheck;
 
+use OCA\LearnCheck\Integration\SiblingApps;
 use OCA\LearnCheck\Service\LicenseService;
 use OCA\LearnCheck\Service\SettingsService;
 use OCP\Capabilities\ICapability;
@@ -18,6 +19,7 @@ class Capabilities implements ICapability
 	public function __construct(
 		private readonly SettingsService $settings,
 		private readonly LicenseService $license,
+		private readonly SiblingApps $siblings,
 	) {
 	}
 
@@ -31,6 +33,7 @@ class Capabilities implements ICapability
 				'leaderboards' => $this->settings->areLeaderboardsEnabled(),
 				'offlineSync' => $this->settings->isOfflineSyncAllowed(),
 				'publicShares' => $this->settings->arePublicSharesEnabled(),
+				'studyTeams' => $this->siblings->circles(),
 				'ai' => [
 					'enabled' => $this->settings->isAiMasterEnabled(),
 					// AI is author/manager-only and license-gated; the

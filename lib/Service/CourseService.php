@@ -12,6 +12,7 @@ use OCA\LearnCheck\Db\ShareMapper;
 use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
+use OCA\LearnCheck\Integration\CirclesBridge;
 use OCP\IGroupManager;
 use OCP\IUserManager;
 
@@ -28,6 +29,7 @@ class CourseService
 		private readonly IGroupManager $groupManager,
 		private readonly IUserManager $userManager,
 		private readonly AccessControlService $access,
+		private readonly CirclesBridge $circles,
 	) {
 	}
 
@@ -50,6 +52,7 @@ class CourseService
 		$course->setInterleave(array_key_exists('interleave', $data) ? (int)$this->boolValue($data['interleave']) : 0);
 		$course->setGamificationOff(array_key_exists('gamification_off', $data) ? (int)$this->boolValue($data['gamification_off']) : 0);
 		$course->setLeaderboardOn(array_key_exists('leaderboard_on', $data) ? (int)$this->boolValue($data['leaderboard_on']) : 0);
+		$course->setTeamCircleId(array_key_exists('team_circle_id', $data) ? $this->validatedTeamCircleId($uid, $data['team_circle_id']) : null);
 		$course->setPublished(array_key_exists('published', $data) ? (int)$this->boolValue($data['published']) : 0);
 		$course->setSourceRef(isset($data['source_ref']) ? (string)$data['source_ref'] : null);
 		$now = new \DateTime();
@@ -88,6 +91,9 @@ class CourseService
 			if (array_key_exists($key, $data)) {
 				$course->$setter((int)$this->boolValue($data[$key]));
 			}
+		}
+		if (array_key_exists('team_circle_id', $data)) {
+			$course->setTeamCircleId($this->validatedTeamCircleId($uid, $data['team_circle_id']));
 		}
 		if (array_key_exists('cert_validity_months', $data)) {
 			$course->setCertValidityMonths($data['cert_validity_months'] === null ? null : (int)$data['cert_validity_months']);
@@ -235,6 +241,27 @@ class CourseService
 	public function listShares(int $courseId): array
 	{
 		return $this->shares->findByCourse($courseId);
+	}
+
+	private function validatedTeamCircleId(string $uid, mixed $value): ?string
+	{
+		if ($value === null) {
+			return null;
+		}
+		$circleId = trim((string)$value);
+		if ($circleId === '') {
+			return null;
+		}
+		if (strlen($circleId) > 64) {
+			throw new ValidationException(['team_circle_id' => 'maximum 64 characters']);
+		}
+		if (!$this->circles->available()) {
+			throw new ValidationException(['team_circle_id' => 'study teams require the Circles app']);
+		}
+		if (!$this->circles->isActiveMember($uid, $circleId)) {
+			throw new ValidationException(['team_circle_id' => 'choose a circle you belong to']);
+		}
+		return $circleId;
 	}
 
 	private function boolValue(mixed $value): bool

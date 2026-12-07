@@ -1032,6 +1032,64 @@
 		]);
 	}
 
+	function studyTeamSelect(course) {
+		var select = el('select', { class: 'lrc-select', id: 'lrc-ac-course-study-team', name: 'team_circle_id', disabled: 'disabled' }, [
+			el('option', { value: '', text: t('Loading study teams…') })
+		]);
+		var hint = el('p', { class: 'lrc-field-hint', text: t('Members see only shared totals and a team streak. Individual scores stay private.') });
+		LRC.api('/study-circles').then(function (r) {
+			select.textContent = '';
+			select.appendChild(el('option', { value: '', text: t('No study team') }));
+			var hasCurrent = false;
+			(r.circles || []).forEach(function (circle) {
+				if (circle.id === course.team_circle_id) hasCurrent = true;
+				select.appendChild(el('option', {
+					value: circle.id,
+					text: circle.name,
+					selected: circle.id === course.team_circle_id ? 'selected' : null
+				}));
+			});
+			if (course.team_circle_id && !hasCurrent) {
+				select.appendChild(el('option', {
+					value: course.team_circle_id,
+					text: t('Current Circle (membership unavailable)'),
+					selected: 'selected'
+				}));
+			}
+			if (!r.available) {
+				hint.textContent = t('Study teams need the Circles app. Ask an administrator to enable it.');
+				if (!course.team_circle_id) return;
+			} else if (!(r.circles || []).length) {
+				hint.textContent = t('You do not belong to a Circle yet. Create or join one in Circles, then return here.');
+				if (!course.team_circle_id) return;
+			}
+			select.disabled = null;
+		}).catch(function () {
+			select.textContent = '';
+			select.appendChild(el('option', { value: '', text: t('No study team') }));
+			hint.textContent = t('Study teams could not be loaded. Existing course settings were not changed.');
+		});
+		select.addEventListener('change', function () {
+			var desired = select.value;
+			select.disabled = true;
+			LRC.api('/courses/' + courseId, { method: 'PUT', json: { team_circle_id: desired === '' ? null : desired } })
+				.then(function () {
+					course.team_circle_id = desired === '' ? null : desired;
+					LRC.toast(t('Study team saved'), 'success');
+				})
+				.catch(function (e) {
+					select.value = course.team_circle_id || '';
+					LRC.handleError(e);
+				})
+				.finally(function () { select.disabled = false; });
+		});
+		return el('div', { class: 'lrc-field' }, [
+			el('label', { class: 'lrc-label', 'for': 'lrc-ac-course-study-team', text: t('Study team Circle') }),
+			select,
+			hint
+		]);
+	}
+
 	function load() {
 		LRC.api('/courses/' + courseId).then(function (r) {
 			var c = r.course;
@@ -1045,7 +1103,7 @@
 				el('h2', { class: 'lrc-ac-course-head__title', text: c.title }),
 				c.description ? el('p', { class: 'lrc-ac-course-head__desc', text: c.description }) : null
 			]);
-			var practiceSettings = el('div', { class: 'lrc-ac-course-settings', 'aria-label': t('Practice settings') }, [
+			var practiceSettings = el('div', { class: 'lrc-ac-course-settings', 'aria-label': t('Course practice and team settings') }, [
 				coursePracticeSwitch(
 					'lrc-ac-course-adaptive-practice',
 					'adaptive_practice',
@@ -1061,6 +1119,7 @@
 					c.interleave === true
 				)
 			]);
+			practiceSettings.appendChild(studyTeamSelect(c));
 			host.appendChild(el('div', { class: 'lrc-ac-course-head' }, [
 				copy,
 				el('div', { class: 'lrc-ac-course-head__side' }, [

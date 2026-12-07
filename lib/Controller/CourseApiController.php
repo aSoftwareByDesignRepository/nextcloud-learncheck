@@ -46,7 +46,7 @@ class CourseApiController extends ApiController
 		$author = $this->boolParam('author');
 		$out = [];
 		foreach ($this->courses->listFor($this->uid(), $author) as $c) {
-			$out[] = $this->courseOut($c);
+			$out[] = $this->courseOut($c, $this->uid());
 		}
 		return $this->json(['courses' => $out]);
 	}
@@ -55,21 +55,21 @@ class CourseApiController extends ApiController
 	public function getCourse(int $courseId): JSONResponse
 	{
 		$c = $this->courses->requireVisible($this->uid(), $courseId);
-		return $this->json(['course' => $this->courseOut($c)]);
+		return $this->json(['course' => $this->courseOut($c, $this->uid())]);
 	}
 
 	#[NoAdminRequired]
 	public function createCourse(): JSONResponse
 	{
 		$c = $this->courses->create($this->uid(), $this->request->getParams());
-		return $this->json(['course' => $this->courseOut($c)], 201);
+		return $this->json(['course' => $this->courseOut($c, $this->uid())], 201);
 	}
 
 	#[NoAdminRequired]
 	public function updateCourse(int $courseId): JSONResponse
 	{
 		$c = $this->courses->update($this->uid(), $courseId, $this->request->getParams());
-		return $this->json(['course' => $this->courseOut($c)]);
+		return $this->json(['course' => $this->courseOut($c, $this->uid())]);
 	}
 
 	#[NoAdminRequired]
@@ -306,9 +306,9 @@ class CourseApiController extends ApiController
 
 	// ── Serializers ────────────────────────────────────────────────
 
-	private function courseOut($c): array
+	private function courseOut($c, ?string $actorUid = null): array
 	{
-		return [
+		$out = [
 			'id' => $c->getId(),
 			'title' => $c->getTitle(),
 			'description' => $c->getDescription(),
@@ -323,7 +323,15 @@ class CourseApiController extends ApiController
 			'interleave' => $c->getInterleave() === 1,
 			'gamification_off' => $c->getGamificationOff() === 1,
 			'leaderboard_on' => $c->getLeaderboardOn() === 1,
+			'team_configured' => trim((string)($c->getTeamCircleId() ?? '')) !== '',
 		];
+		// Circle ids are configuration/secrets-adjacent identifiers: only
+		// course editors receive the raw value. Learners use the member-gated
+		// study-team endpoint and never need the identifier for rendering.
+		if ($actorUid !== null && $this->courses->canEdit($actorUid, $c)) {
+			$out['team_circle_id'] = $c->getTeamCircleId();
+		}
+		return $out;
 	}
 
 	private function poolOut($p): array

@@ -19,6 +19,7 @@ final class SiblingApps
 	public const ARBEITSZEITCHECK = 'arbeitszeitcheck';
 	public const DUTYCHECK = 'dutycheck';
 	public const TICKETCHECK = 'ticketcheck';
+	public const CIRCLES = 'circles';
 
 	public function __construct(private readonly IAppManager $appManager)
 	{
@@ -46,6 +47,11 @@ final class SiblingApps
 	public function ticketcheck(): bool
 	{
 		return $this->isEnabled(self::TICKETCHECK);
+	}
+
+	public function circles(): bool
+	{
+		return $this->isEnabled(self::CIRCLES);
 	}
 
 	/**

@@ -62,6 +62,10 @@ return [
 		['name' => 'courseApi#deleteQuestion', 'url' => '/api/v1/questions/{questionId}', 'verb' => 'DELETE', 'requirements' => ['questionId' => '\d+']],
 
 		// ── Modules ───────────────────────────────────────────────────
+		// ── E6 study teams (read-only Circles aggregate) ─────────────
+		['name' => 'studyTeamApi#circles', 'url' => '/api/v1/study-circles', 'verb' => 'GET'],
+		['name' => 'studyTeamApi#card', 'url' => '/api/v1/courses/{courseId}/study-team', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+
 		['name' => 'courseApi#listModules', 'url' => '/api/v1/courses/{courseId}/modules', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'courseApi#createModule', 'url' => '/api/v1/courses/{courseId}/modules', 'verb' => 'POST', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'courseApi#updateModule', 'url' => '/api/v1/modules/{moduleId}', 'verb' => 'PUT', 'requirements' => ['moduleId' => '\d+']],
