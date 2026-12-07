@@ -1,694 +1,710 @@
 {
-  "schemaVersion": 1,
-  "appId": "learncheck",
-  "companionDir": "mobile/learncheck",
-  "contracts": [
+ "schemaVersion": 1,
+ "appId": "learncheck",
+ "companionDir": "mobile/learncheck",
+ "contracts": [
+  {
+   "id": "assignment-targets",
+   "param": "targets",
+   "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects; empty/misspelled keys are a 422 — the server never defaults to all-users.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
     {
-      "id": "assignment-targets",
-      "param": "targets",
-      "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects; empty/misspelled keys are a 422 \u2014 the server never defaults to all-users.",
-      "errorCodes": [
-        "validation_failed"
-      ],
-      "server": [
-        {
-          "file": "lib/Service/AssignmentService.php",
-          "needles": [
-            "'targets'",
-            "target_type",
-            "target_id"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/assignments.js",
-          "needles": [
-            "targets",
-            "target_type",
-            "target_id",
-            "wireType",
-            "'user'",
-            "'group'"
-          ]
-        }
-      ],
-      "mobile": null,
-      "mobileReason": "companion is learner-only; assignments are created by org roles in the web UI"
-    },
-    {
-      "id": "attempt-request-id",
-      "param": "request_id",
-      "description": "POST /modules/{id}/attempts takes request_id as the idempotency key; replay returns the same attempt.",
-      "errorCodes": [],
-      "server": [
-        {
-          "file": "lib/Service/AttemptService.php",
-          "needles": [
-            "request_id",
-            "requestId"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/course.js",
-          "needles": [
-            "request_id"
-          ]
-        }
-      ],
-      "mobile": [
-        {
-          "file": "src/screens/ExamScreen.tsx",
-          "needles": [
-            "newRequestId()",
-            "client.startAttempt(moduleId"
-          ]
-        },
-        {
-          "file": "src/api/client.ts",
-          "needles": [
-            "request_id"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "public-answer-client-uuid",
-      "param": "client_uuid",
-      "description": "POST /s/{token}/answer requires client_uuid (8-64 chars) \u2014 dedupe key for anonymous responses.",
-      "errorCodes": [
-        "bad_client_uuid"
-      ],
-      "server": [
-        {
-          "file": "lib/Controller/PublicShareController.php",
-          "needles": [
-            "client_uuid",
-            "bad_client_uuid"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/public-share.js",
-          "needles": [
-            "client_uuid"
-          ]
-        }
-      ],
-      "mobile": null,
-      "mobileReason": "public shares are anonymous web links; companion requires an authenticated session"
-    },
-    {
-      "id": "card-review-client-uuid",
-      "param": "client_uuid",
-      "description": "POST /questions/{id}/review accepts client_uuid for dedupe + streak-safe retries.",
-      "errorCodes": [],
-      "server": [
-        {
-          "file": "lib/Controller/LearnApiController.php",
-          "needles": [
-            "client_uuid"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/flashcards.js",
-          "needles": [
-            "client_uuid"
-          ]
-        }
-      ],
-      "mobile": [
-        {
-          "file": "src/api/client.ts",
-          "needles": [
-            "client_uuid"
-          ]
-        },
-        {
-          "file": "src/screens/SessionScreen.tsx",
-          "needles": [
-            "client_uuid: newClientUuid()"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "ai-master-acknowledgement",
-      "param": "ai_acknowledge",
-      "description": "POST /api/v1/settings/toggles with ai_master_enabled=1 requires ai_acknowledge=1 while no ack is recorded \u2014 the settings AI section renders the notice checkbox under the same condition (!ai_ack_recorded).",
-      "errorCodes": [
-        "validation_failed"
-      ],
-      "server": [
-        {
-          "file": "lib/Service/SettingsService.php",
-          "needles": [
-            "ai_acknowledge",
-            "recordAiAck",
-            "isAiAckRecorded"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/settings.js",
-          "needles": [
-            "ai_acknowledge",
-            "ai_ack_recorded"
-          ]
-        }
-      ],
-      "mobile": null,
-      "mobileReason": "NN-11: companion has zero AI surface (contract test enforces no /ai/ routes)"
-    },
-    {
-      "id": "ai-draft-source",
-      "param": "source_kind",
-      "description": "POST /api/v1/ai/draft resolves source via source_kind: text (source_text), file (file_path), tck_kb (kb_article_id). Allowlist-built input \u2014 learner-PII fields are structurally dropped.",
-      "errorCodes": [
-        "validation_failed",
-        "ai_role_required",
-        "ai_disabled",
-        "ai_provider_unavailable",
-        "license_required"
-      ],
-      "server": [
-        {
-          "file": "lib/Service/AiAssistService.php",
-          "needles": [
-            "source_kind",
-            "source_text",
-            "file_path",
-            "kb_article_id",
-            "tck_kb"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/settings.js",
-          "needles": [
-            "ai_master_enabled"
-          ]
-        }
-      ],
-      "mobile": null,
-      "mobileReason": "NN-11: companion has zero AI surface (contract test enforces no /ai/ routes)"
-    },
-    {
-      "id": "license-key-apply",
-      "param": "license_key",
-      "description": "POST /api/v1/settings/license requires the signed LRC2 wire key; invalid keys are rejected before persisting with a stable error code. The shared license-page JS posts licenseKey/key/license_key \u2014 the server accepts license_key or licenseKey.",
-      "errorCodes": [
-        "license_invalid"
-      ],
-      "server": [
-        {
-          "file": "lib/Controller/SettingsApiController.php",
-          "needles": [
-            "license_key",
-            "licenseKey",
-            "applyLicense"
-          ]
-        },
-        {
-          "file": "lib/Service/LicenseService.php",
-          "needles": [
-            "license_invalid",
-            "normalizeWireKey"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/common/license-page.js",
-          "needles": [
-            "licenseKey",
-            "license_key"
-          ]
-        },
-        {
-          "file": "templates/license-page.php",
-          "needles": [
-            "apiLicenseUrl",
-            "apiClearLicenseUrl"
-          ]
-        }
-      ],
-      "mobile": null,
-      "mobileReason": "license keys are applied by org admins in the web UI; the companion only consumes the licensed state via bootstrap"
-    },
-    {
-      "id": "response-confidence",
-      "param": "confidence",
-      "description": "Practice responses may carry optional pre-feedback confidence 0/1/2; omitted/skipped stays NULL and is never inferred as medium. Web and mobile send the same numeric semantics.",
-      "errorCodes": [
-        "validation_failed"
-      ],
-      "server": [
-        {
-          "file": "lib/Controller/LearnApiController.php",
-          "needles": [
-            "confidence",
-            "intParam('confidence')"
-          ]
-        },
-        {
-          "file": "lib/Service/AttemptService.php",
-          "needles": [
-            "confidence",
-            "setConfidence"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/session.js",
-          "needles": [
-            "payload.confidence",
-            "confidence_enabled"
-          ]
-        }
-      ],
-      "mobile": [
-        {
-          "file": "src/screens/SessionScreen.tsx",
-          "needles": [
-            "confidence",
-            "session.confidenceLabel"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "response-recall",
-      "param": "recall",
-      "description": "Recall-first practice sends mode/committed/options_revealed with the answer; raw recall_text is never persisted, and exams reject recall metadata.",
-      "errorCodes": [
-        "validation_failed"
-      ],
-      "server": [
-        {
-          "file": "lib/Service/AttemptService.php",
-          "needles": [
-            "recall",
-            "RecallMetadata"
-          ]
-        },
-        {
-          "file": "lib/Controller/CompanionApiController.php",
-          "needles": [
-            "recall",
-            "RecallMetadata"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/session.js",
-          "needles": [
-            "payload.recall",
-            "recall_first"
-          ]
-        }
-      ],
-      "mobile": [
-        {
-          "file": "src/screens/SessionScreen.tsx",
-          "needles": [
-            "recall_first",
-            "recall:"
-          ]
-        },
-        {
-          "file": "src/types.ts",
-          "needles": [
-            "RecallMetadata"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "study-plan",
-      "param": "study_plan",
-      "description": "GET/PUT/DELETE /api/v1/courses/{id}/study-plan round-trips one active plan. Clients submit target_date only; the server computes daily_target from unmastered questions and exposes band/readiness progress. The companion Today surface creates, saves, renders and deletes it through the same endpoint.",
-      "errorCodes": [
-        "validation_failed"
-      ],
-      "server": [
-        {
-          "file": "lib/Controller/LearningApiController.php",
-          "needles": [
-            "getStudyPlan",
-            "saveStudyPlan",
-            "deleteStudyPlan",
-            "study_plan"
-          ]
-        },
-        {
-          "file": "lib/Service/LearningService.php",
-          "needles": [
-            "saveStudyPlan",
-            "studyPlanOut",
-            "target_date",
-            "studyPlanner"
-          ]
-        },
-        {
-          "file": "lib/Service/StudyPlannerService.php",
-          "needles": [
-            "applyComputedTarget",
-            "projection",
-            "unmastered_questions",
-            "band",
-            "readiness"
-          ]
-        }
-      ],
-      "web": null,
-      "mobile": [
-        {
-          "file": "src/api/client.ts",
-          "needles": [
-            "studyPlan",
-            "saveStudyPlan",
-            "deleteStudyPlan",
-            "study-plan"
-          ]
-        },
-        {
-          "file": "src/screens/TodayScreen.tsx",
-          "needles": [
-            "saveStudyPlan",
-            "deleteStudyPlan",
-            "planToday",
-            "planBandLabel"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "daily-challenge",
-      "param": "daily_challenge",
-      "description": "GET /daily-challenge and POST /daily-challenge/submit are surfaced in the companion; answers are keyed by question id and the server keeps exactly-once daily rewards.",
-      "errorCodes": [
-        "daily_unavailable",
-        "validation_failed"
-      ],
-      "server": [
-        {
-          "file": "lib/Controller/LearningApiController.php",
-          "needles": [
-            "dailyChallenge",
-            "submitDailyChallenge",
-            "daily_challenge"
-          ]
-        },
-        {
-          "file": "lib/Service/LearningService.php",
-          "needles": [
-            "daily_unavailable",
-            "hasClientEntry",
-            "submitDailyChallenge"
-          ]
-        }
-      ],
-      "web": null,
-      "mobile": [
-        {
-          "file": "src/api/client.ts",
-          "needles": [
-            "dailyChallenge",
-            "submitDailyChallenge",
-            "daily-challenge/submit"
-          ]
-        },
-        {
-          "file": "src/screens/DailyChallengeScreen.tsx",
-          "needles": [
-            "dailyChallenge",
-            "submitDailyChallenge",
-            "isDailyUnavailable"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "weak-spots-calibration",
-      "param": "weak_spots",
-      "description": "GET /weak-spots and /calibration expose learner-safe weak-question evidence, confidence buckets, and threshold-gated overconfident tag insight; Today surfaces both without inventing data when empty.",
-      "errorCodes": [],
-      "server": [
-        {
-          "file": "lib/Controller/LearningApiController.php",
-          "needles": [
-            "weakSpots",
-            "calibration"
-          ]
-        },
-        {
-          "file": "lib/Service/LearningService.php",
-          "needles": [
-            "weakSpots",
-            "calibration",
-            "avg_confidence",
-            "CalibrationInsight"
-          ]
-        },
-        {
-          "file": "lib/Support/CalibrationInsight.php",
-          "needles": [
-            "calibration_gap",
-            "overconfident_tags",
-            "MIN_CONFIDENCE_ANSWERS"
-          ]
-        }
-      ],
-      "web": null,
-      "mobile": [
-        {
-          "file": "src/api/client.ts",
-          "needles": [
-            "weakSpots",
-            "calibration",
-            "weak-spots"
-          ]
-        },
-        {
-          "file": "src/screens/TodayScreen.tsx",
-          "needles": [
-            "weakSpots",
-            "calibration",
-            "weak_spots",
-            "visibleOverconfidentTags"
-          ]
-        },
-        {
-          "file": "src/utils/todayLogic.ts",
-          "needles": [
-            "overconfident_tags",
-            "sufficient_data"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "objective-create-required-copy",
-      "param": "learner_statement",
-      "description": "POST /api/v1/courses/{courseId}/objectives requires title and learner_statement; the author objective dialog collects and submits both.",
-      "errorCodes": [
-        "validation_failed",
-        "objective_title_duplicate"
-      ],
-      "server": [
-        {
-          "file": "lib/Service/ObjectiveService.php",
-          "needles": [
-            "learner_statement",
-            "validLearnerStatement",
-            "validTitle"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/author-course.js",
-          "needles": [
-            "learner_statement",
-            "objectiveDialog",
-            "/objectives"
-          ]
-        }
-      ],
-      "mobile": null,
-      "mobileReason": "objective authoring is an author-only web surface in v1; the companion consumes learner-facing mastery projections and never creates objectives"
-    },
-    {
-      "id": "objective-cas-revision",
-      "param": "expected_revision",
-      "description": "Objective update/delete/link/prereq mutations require expected_revision; the web editor sends the revision from the loaded objective and the server returns conflict_stale_objective on staleness.",
-      "errorCodes": [
-        "conflict_stale_objective"
-      ],
-      "server": [
-        {
-          "file": "lib/Service/ObjectiveService.php",
-          "needles": [
-            "expected_revision",
-            "conflict_stale_objective",
-            "applyCas"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/author-course.js",
-          "needles": [
-            "expected_revision",
-            "objective.revision",
-            "/objectives/"
-          ]
-        }
-      ],
-      "mobile": null,
-      "mobileReason": "objective authoring mutations are author-only web routes in v1; no companion mutate surface exists"
-    },
-    {
-      "id": "misconception-code-required",
-      "param": "code",
-      "description": "POST /api/v1/courses/{courseId}/misconceptions requires a non-empty unique code (1-64 chars); the author dialog collects and submits the same code field.",
-      "errorCodes": [
-        "validation_failed",
-        "misconception_code_duplicate"
-      ],
-      "server": [
-        {
-          "file": "lib/Service/MisconceptionService.php",
-          "needles": [
-            "code",
-            "code length must be 1\u201364 characters",
-            "misconception_code_duplicate"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/author-course.js",
-          "needles": [
-            "name: 'code'",
-            "code.value.trim",
-            "json = {",
-            "code:"
-          ]
-        }
-      ],
-      "mobile": null,
-      "mobileReason": "misconception taxonomy authoring is web-only in v1; companions only consume additive feedback metadata"
-    },
-    {
-      "id": "misconception-title-required",
-      "param": "title",
-      "description": "POST /api/v1/courses/{courseId}/misconceptions requires a non-empty title (1-191 chars); the author dialog collects and submits the same title field.",
-      "errorCodes": [
-        "validation_failed"
-      ],
-      "server": [
-        {
-          "file": "lib/Service/MisconceptionService.php",
-          "needles": [
-            "title",
-            "title length must be 1\u2013191 characters"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/author-course.js",
-          "needles": [
-            "name: 'title'",
-            "title.value.trim",
-            "title:"
-          ]
-        }
-      ],
-      "mobile": null,
-      "mobileReason": "misconception taxonomy authoring is web-only in v1; companions only consume additive feedback metadata"
-    },
-    {
-      "id": "streak-freeze-status",
-      "param": "freezes",
-      "description": "Learner stats expose the server-owned streak-freeze economy as additive freeze status. Web and companion render the same available count only after a freeze was earned or used; neither client derives or mutates the economy locally.",
-      "errorCodes": [],
-      "server": [
-        {
-          "file": "lib/Controller/LearnApiController.php",
-          "needles": [
-            "'freezes' => $this->gamification->freezeStatus($uid)"
-          ]
-        },
-        {
-          "file": "lib/Controller/CompanionApiController.php",
-          "needles": [
-            "'freezes' => $this->gamification->freezeStatus($uid)"
-          ]
-        },
-        {
-          "file": "lib/Service/GamificationService.php",
-          "needles": [
-            "freezeStatus",
-            "freeze_earned",
-            "freeze_used"
-          ]
-        }
-      ],
-      "web": [
-        {
-          "file": "js/pages/dashboard.js",
-          "needles": [
-            "streak-freezes",
-            "streak shields",
-            "freezes.available"
-          ]
-        },
-        {
-          "file": "templates/dashboard.php",
-          "needles": [
-            "lrc-shield-icon-template",
-            "IconCatalog::render('shield')"
-          ]
-        }
-      ],
-      "mobile": [
-        {
-          "file": "src/screens/HomeScreen.tsx",
-          "needles": [
-            "streakFreezes",
-            "freezeStatus.available",
-            "stats?.freezes",
-            "MaterialIcons",
-            "name=\"shield\""
-          ]
-        },
-        {
-          "file": "src/types.ts",
-          "needles": [
-            "StreakFreezeStatus",
-            "freezes?"
-          ]
-        },
-        {
-          "file": "src/screens/__tests__/HomeScreen.test.tsx",
-          "needles": [
-            "1 streak shield",
-            "does not invent a zero shield"
-          ]
-        }
-      ]
+     "file": "lib/Service/AssignmentService.php",
+     "needles": [
+      "'targets'",
+      "target_type",
+      "target_id"
+     ]
     }
-  ]
+   ],
+   "web": [
+    {
+     "file": "js/pages/assignments.js",
+     "needles": [
+      "targets",
+      "target_type",
+      "target_id",
+      "wireType",
+      "'user'",
+      "'group'"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "companion is learner-only; assignments are created by org roles in the web UI"
+  },
+  {
+   "id": "attempt-request-id",
+   "param": "request_id",
+   "description": "POST /modules/{id}/attempts takes request_id as the idempotency key; replay returns the same attempt.",
+   "errorCodes": [],
+   "server": [
+    {
+     "file": "lib/Service/AttemptService.php",
+     "needles": [
+      "request_id",
+      "requestId"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/course.js",
+     "needles": [
+      "request_id"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/screens/ExamScreen.tsx",
+     "needles": [
+      "newRequestId()",
+      "client.startAttempt(moduleId"
+     ]
+    },
+    {
+     "file": "src/api/client.ts",
+     "needles": [
+      "request_id"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "public-answer-client-uuid",
+   "param": "client_uuid",
+   "description": "POST /s/{token}/answer requires client_uuid (8-64 chars) — dedupe key for anonymous responses.",
+   "errorCodes": [
+    "bad_client_uuid"
+   ],
+   "server": [
+    {
+     "file": "lib/Controller/PublicShareController.php",
+     "needles": [
+      "client_uuid",
+      "bad_client_uuid"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/public-share.js",
+     "needles": [
+      "client_uuid"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "public shares are anonymous web links; companion requires an authenticated session"
+  },
+  {
+   "id": "card-review-client-uuid",
+   "param": "client_uuid",
+   "description": "POST /questions/{id}/review accepts client_uuid for dedupe + streak-safe retries.",
+   "errorCodes": [],
+   "server": [
+    {
+     "file": "lib/Controller/LearnApiController.php",
+     "needles": [
+      "client_uuid"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/flashcards.js",
+     "needles": [
+      "client_uuid"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/api/client.ts",
+     "needles": [
+      "client_uuid"
+     ]
+    },
+    {
+     "file": "src/screens/SessionScreen.tsx",
+     "needles": [
+      "client_uuid: newClientUuid()"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ai-master-acknowledgement",
+   "param": "ai_acknowledge",
+   "description": "POST /api/v1/settings/toggles with ai_master_enabled=1 requires ai_acknowledge=1 while no ack is recorded — the settings AI section renders the notice checkbox under the same condition (!ai_ack_recorded).",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/SettingsService.php",
+     "needles": [
+      "ai_acknowledge",
+      "recordAiAck",
+      "isAiAckRecorded"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/settings.js",
+     "needles": [
+      "ai_acknowledge",
+      "ai_ack_recorded"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "NN-11: companion has zero AI surface (contract test enforces no /ai/ routes)"
+  },
+  {
+   "id": "ai-draft-source",
+   "param": "source_kind",
+   "description": "POST /api/v1/ai/draft resolves source via source_kind: text (source_text), file (file_path), tck_kb (kb_article_id). Allowlist-built input — learner-PII fields are structurally dropped.",
+   "errorCodes": [
+    "validation_failed",
+    "ai_role_required",
+    "ai_disabled",
+    "ai_provider_unavailable",
+    "license_required"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/AiAssistService.php",
+     "needles": [
+      "source_kind",
+      "source_text",
+      "file_path",
+      "kb_article_id",
+      "tck_kb"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/settings.js",
+     "needles": [
+      "ai_master_enabled"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "NN-11: companion has zero AI surface (contract test enforces no /ai/ routes)"
+  },
+  {
+   "id": "license-key-apply",
+   "param": "license_key",
+   "description": "POST /api/v1/settings/license requires the signed LRC2 wire key; invalid keys are rejected before persisting with a stable error code. The shared license-page JS posts licenseKey/key/license_key — the server accepts license_key or licenseKey.",
+   "errorCodes": [
+    "license_invalid"
+   ],
+   "server": [
+    {
+     "file": "lib/Controller/SettingsApiController.php",
+     "needles": [
+      "license_key",
+      "licenseKey",
+      "applyLicense"
+     ]
+    },
+    {
+     "file": "lib/Service/LicenseService.php",
+     "needles": [
+      "license_invalid",
+      "normalizeWireKey"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/common/license-page.js",
+     "needles": [
+      "licenseKey",
+      "license_key"
+     ]
+    },
+    {
+     "file": "templates/license-page.php",
+     "needles": [
+      "apiLicenseUrl",
+      "apiClearLicenseUrl"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "license keys are applied by org admins in the web UI; the companion only consumes the licensed state via bootstrap"
+  },
+  {
+   "id": "response-confidence",
+   "param": "confidence",
+   "description": "Practice responses may carry optional pre-feedback confidence 0/1/2; omitted/skipped stays NULL and is never inferred as medium. Web and mobile send the same numeric semantics.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Controller/LearnApiController.php",
+     "needles": [
+      "confidence",
+      "intParam('confidence')"
+     ]
+    },
+    {
+     "file": "lib/Service/AttemptService.php",
+     "needles": [
+      "confidence",
+      "setConfidence"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/session.js",
+     "needles": [
+      "payload.confidence",
+      "confidence_enabled"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/screens/SessionScreen.tsx",
+     "needles": [
+      "confidence",
+      "session.confidenceLabel"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "response-recall",
+   "param": "recall",
+   "description": "Recall-first practice sends mode/committed/options_revealed with the answer; raw recall_text is never persisted, and exams reject recall metadata.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/AttemptService.php",
+     "needles": [
+      "recall",
+      "RecallMetadata"
+     ]
+    },
+    {
+     "file": "lib/Controller/CompanionApiController.php",
+     "needles": [
+      "recall",
+      "RecallMetadata"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/session.js",
+     "needles": [
+      "payload.recall",
+      "recall_first"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/screens/SessionScreen.tsx",
+     "needles": [
+      "recall_first",
+      "recall:"
+     ]
+    },
+    {
+     "file": "src/types.ts",
+     "needles": [
+      "RecallMetadata"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "study-plan",
+   "param": "study_plan",
+   "description": "GET/PUT/DELETE /api/v1/courses/{id}/study-plan round-trips one active plan. Clients submit target_date only; the server computes daily_target from unmastered questions and exposes band/readiness progress. The companion Today surface creates, saves, renders and deletes it through the same endpoint.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Controller/LearningApiController.php",
+     "needles": [
+      "getStudyPlan",
+      "saveStudyPlan",
+      "deleteStudyPlan",
+      "study_plan"
+     ]
+    },
+    {
+     "file": "lib/Service/LearningService.php",
+     "needles": [
+      "saveStudyPlan",
+      "studyPlanOut",
+      "target_date",
+      "studyPlanner"
+     ]
+    },
+    {
+     "file": "lib/Service/StudyPlannerService.php",
+     "needles": [
+      "applyComputedTarget",
+      "projection",
+      "unmastered_questions",
+      "band",
+      "readiness"
+     ]
+    }
+   ],
+   "web": null,
+   "mobile": [
+    {
+     "file": "src/api/client.ts",
+     "needles": [
+      "studyPlan",
+      "saveStudyPlan",
+      "deleteStudyPlan",
+      "study-plan"
+     ]
+    },
+    {
+     "file": "src/screens/TodayScreen.tsx",
+     "needles": [
+      "saveStudyPlan",
+      "deleteStudyPlan",
+      "planToday",
+      "planBandLabel"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "daily-challenge",
+   "param": "daily_challenge",
+   "description": "GET /daily-challenge and POST /daily-challenge/submit are surfaced on web dashboard and companion; answers are keyed by question id and the server keeps exactly-once daily rewards.",
+   "errorCodes": [
+    "daily_unavailable",
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Controller/LearningApiController.php",
+     "needles": [
+      "dailyChallenge",
+      "submitDailyChallenge",
+      "daily_challenge"
+     ]
+    },
+    {
+     "file": "lib/Service/LearningService.php",
+     "needles": [
+      "daily_unavailable",
+      "hasClientEntry",
+      "submitDailyChallenge"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/dashboard.js",
+     "needles": [
+      "daily-challenge/submit",
+      "daily_challenge",
+      "renderDaily"
+     ]
+    },
+    {
+     "file": "templates/dashboard.php",
+     "needles": [
+      "lrc-daily-challenge",
+      "lrc-daily-challenge-body"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/api/client.ts",
+     "needles": [
+      "dailyChallenge",
+      "submitDailyChallenge",
+      "daily-challenge/submit"
+     ]
+    },
+    {
+     "file": "src/screens/DailyChallengeScreen.tsx",
+     "needles": [
+      "dailyChallenge",
+      "submitDailyChallenge",
+      "isDailyUnavailable"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "weak-spots-calibration",
+   "param": "weak_spots",
+   "description": "GET /weak-spots and /calibration expose learner-safe weak-question evidence, confidence buckets, and threshold-gated overconfident tag insight; Today surfaces both without inventing data when empty.",
+   "errorCodes": [],
+   "server": [
+    {
+     "file": "lib/Controller/LearningApiController.php",
+     "needles": [
+      "weakSpots",
+      "calibration"
+     ]
+    },
+    {
+     "file": "lib/Service/LearningService.php",
+     "needles": [
+      "weakSpots",
+      "calibration",
+      "avg_confidence",
+      "CalibrationInsight"
+     ]
+    },
+    {
+     "file": "lib/Support/CalibrationInsight.php",
+     "needles": [
+      "calibration_gap",
+      "overconfident_tags",
+      "MIN_CONFIDENCE_ANSWERS"
+     ]
+    }
+   ],
+   "web": null,
+   "mobile": [
+    {
+     "file": "src/api/client.ts",
+     "needles": [
+      "weakSpots",
+      "calibration",
+      "weak-spots"
+     ]
+    },
+    {
+     "file": "src/screens/TodayScreen.tsx",
+     "needles": [
+      "weakSpots",
+      "calibration",
+      "weak_spots",
+      "visibleOverconfidentTags"
+     ]
+    },
+    {
+     "file": "src/utils/todayLogic.ts",
+     "needles": [
+      "overconfident_tags",
+      "sufficient_data"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "objective-create-required-copy",
+   "param": "learner_statement",
+   "description": "POST /api/v1/courses/{courseId}/objectives requires title and learner_statement; the author objective dialog collects and submits both.",
+   "errorCodes": [
+    "validation_failed",
+    "objective_title_duplicate"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/ObjectiveService.php",
+     "needles": [
+      "learner_statement",
+      "validLearnerStatement",
+      "validTitle"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/author-course.js",
+     "needles": [
+      "learner_statement",
+      "objectiveDialog",
+      "/objectives"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "objective authoring is an author-only web surface in v1; the companion consumes learner-facing mastery projections and never creates objectives"
+  },
+  {
+   "id": "objective-cas-revision",
+   "param": "expected_revision",
+   "description": "Objective update/delete/link/prereq mutations require expected_revision; the web editor sends the revision from the loaded objective and the server returns conflict_stale_objective on staleness.",
+   "errorCodes": [
+    "conflict_stale_objective"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/ObjectiveService.php",
+     "needles": [
+      "expected_revision",
+      "conflict_stale_objective",
+      "applyCas"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/author-course.js",
+     "needles": [
+      "expected_revision",
+      "objective.revision",
+      "/objectives/"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "objective authoring mutations are author-only web routes in v1; no companion mutate surface exists"
+  },
+  {
+   "id": "misconception-code-required",
+   "param": "code",
+   "description": "POST /api/v1/courses/{courseId}/misconceptions requires a non-empty unique code (1-64 chars); the author dialog collects and submits the same code field.",
+   "errorCodes": [
+    "validation_failed",
+    "misconception_code_duplicate"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/MisconceptionService.php",
+     "needles": [
+      "code",
+      "code length must be 1–64 characters",
+      "misconception_code_duplicate"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/author-course.js",
+     "needles": [
+      "name: 'code'",
+      "code.value.trim",
+      "json = {",
+      "code:"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "misconception taxonomy authoring is web-only in v1; companions only consume additive feedback metadata"
+  },
+  {
+   "id": "misconception-title-required",
+   "param": "title",
+   "description": "POST /api/v1/courses/{courseId}/misconceptions requires a non-empty title (1-191 chars); the author dialog collects and submits the same title field.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/MisconceptionService.php",
+     "needles": [
+      "title",
+      "title length must be 1–191 characters"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/author-course.js",
+     "needles": [
+      "name: 'title'",
+      "title.value.trim",
+      "title:"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "misconception taxonomy authoring is web-only in v1; companions only consume additive feedback metadata"
+  },
+  {
+   "id": "streak-freeze-status",
+   "param": "freezes",
+   "description": "Learner stats expose the server-owned streak-freeze economy as additive freeze status. Web and companion render the same available count only after a freeze was earned or used; neither client derives or mutates the economy locally.",
+   "errorCodes": [],
+   "server": [
+    {
+     "file": "lib/Controller/LearnApiController.php",
+     "needles": [
+      "'freezes' => $this->gamification->freezeStatus($uid)"
+     ]
+    },
+    {
+     "file": "lib/Controller/CompanionApiController.php",
+     "needles": [
+      "'freezes' => $this->gamification->freezeStatus($uid)"
+     ]
+    },
+    {
+     "file": "lib/Service/GamificationService.php",
+     "needles": [
+      "freezeStatus",
+      "freeze_earned",
+      "freeze_used"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/dashboard.js",
+     "needles": [
+      "streak-freezes",
+      "streak shields",
+      "freezes.available"
+     ]
+    },
+    {
+     "file": "templates/dashboard.php",
+     "needles": [
+      "lrc-shield-icon-template",
+      "IconCatalog::render('shield')"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/screens/HomeScreen.tsx",
+     "needles": [
+      "streakFreezes",
+      "freezeStatus.available",
+      "stats?.freezes",
+      "MaterialIcons",
+      "name=\"shield\""
+     ]
+    },
+    {
+     "file": "src/types.ts",
+     "needles": [
+      "StreakFreezeStatus",
+      "freezes?"
+     ]
+    },
+    {
+     "file": "src/screens/__tests__/HomeScreen.test.tsx",
+     "needles": [
+      "1 streak shield",
+      "does not invent a zero shield"
+     ]
+    }
+   ]
+  }
+ ]
 }
