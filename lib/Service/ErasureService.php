@@ -23,6 +23,7 @@ class ErasureService
 		'lrc_cardstate' => 'user_id',
 		'lrc_ledger' => 'user_id',
 		'lrc_leaderoptin' => 'user_id',
+		'lrc_syncevent' => 'user_id',
 		'lrc_pref' => 'user_id',
 		'lrc_obligation' => 'user_id',
 		'lrc_studyplan' => 'user_id',

@@ -116,13 +116,29 @@ final class CardtransitionMapperIntegrationTest extends TestCase
 		self::assertCount(1, $this->transitions->findForUserQuestion($this->uid, 990010002));
 	}
 
-	public function testAccountErasureWipesSchedulerTransitionFacts(): void
+	public function testAccountErasureWipesSchedulerTransitionAndSyncFacts(): void
 	{
 		$this->transitions->insert($this->row(990010003, 'fsrs', 1, '2026-01-01 10:00:00'));
 		self::assertCount(1, $this->transitions->findForUserQuestion($this->uid, 990010003));
+		$qb = $this->db->getQueryBuilder();
+		$qb->insert('lrc_syncevent')->values([
+			'user_id' => $qb->createNamedParameter($this->uid),
+			'question_id' => $qb->createNamedParameter(990010003),
+			'correct' => $qb->createNamedParameter(1),
+			'occurred_at' => $qb->createNamedParameter('2026-01-01 10:00:00'),
+			'client_uuid' => $qb->createNamedParameter('erase-integration-' . $this->uid),
+			'created_at' => $qb->createNamedParameter('2026-01-01 10:00:00'),
+		])->executeStatement();
 
 		\OCP\Server::get(ErasureService::class)->eraseUser($this->uid);
 
 		self::assertSame([], $this->transitions->findForUserQuestion($this->uid, 990010003));
+		$countQb = $this->db->getQueryBuilder();
+		$count = $countQb
+			->select($countQb->func()->count('*'))
+			->from('lrc_syncevent')
+			->where($countQb->expr()->eq('user_id', $countQb->createNamedParameter($this->uid)))
+			->executeQuery()->fetchOne();
+		self::assertSame(0, (int)$count);
 	}
 }
