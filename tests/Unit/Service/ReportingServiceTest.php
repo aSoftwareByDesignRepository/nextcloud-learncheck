@@ -11,6 +11,7 @@ use OCA\LearnCheck\Service\AssignmentAuthorizationService;
 use OCA\LearnCheck\Service\CourseService;
 use OCA\LearnCheck\Service\OdsBuilder;
 use OCA\LearnCheck\Service\ReportingService;
+use OCA\LearnCheck\Service\UserClock;
 use OCP\DB\IResult;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -122,7 +123,7 @@ final class ReportingServiceTest extends TestCase
 		});
 	}
 
-	private function service(): ReportingService
+	private function service(?UserClock $clock = null): ReportingService
 	{
 		$config = $this->createMock(IConfig::class);
 		$config->method('getSystemValue')->willReturnCallback(static fn (string $key, mixed $default = null) => $key === 'dbtableprefix' ? 'oc_' : $default);
@@ -138,6 +139,7 @@ final class ReportingServiceTest extends TestCase
 			$this->assignmentAuth,
 			new OdsBuilder(),
 			$urls,
+			$clock ?? new UserClock($config),
 		);
 	}
 
@@ -347,6 +349,19 @@ final class ReportingServiceTest extends TestCase
 		$this->assertStringContainsString('LEFT JOIN oc_lrc_review rev', $calibrationSql);
 		$this->assertStringContainsString("WHEN rev.verdict = 'accepted' THEN 1", $calibrationSql);
 		$this->assertStringContainsString('WHERE r.user_id = ?', $calibrationSql);
+	}
+
+
+	public function testTranscriptStreakUsesUserLocalLedgerDays(): void
+	{
+		$clock = $this->createMock(UserClock::class);
+		$clock->expects($this->once())->method('dayFor')->with('alice')->willReturn('2026-03-10');
+		$this->withSqlRows([
+			['SELECT DISTINCT day FROM oc_lrc_ledger', [['day' => '2026-03-10'], ['day' => '2026-03-09'], ['day' => '2026-03-08']]],
+		]);
+
+		$transcript = $this->service($clock)->transcript('alice');
+		$this->assertSame(3, $transcript['streak_days']);
 	}
 
 	public function testCsvLinesAreFormulaSafeAndHandleLargeRowCountsIncrementally(): void

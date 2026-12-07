@@ -34,6 +34,7 @@ class ReportingService
 		private readonly AssignmentAuthorizationService $assignmentAuth,
 		private readonly OdsBuilder $ods,
 		private readonly IURLGenerator $urls,
+		private readonly UserClock $clock,
 	) {
 	}
 
@@ -269,7 +270,7 @@ class ReportingService
 			return 0;
 		}
 		$set = array_fill_keys($days, true);
-		$cursor = new \DateTimeImmutable('today');
+		$cursor = new \DateTimeImmutable($this->clock->dayFor($uid));
 		// A streak is still current when today simply has no learning event yet.
 		if (!isset($set[$cursor->format('Y-m-d')])) {
 			$cursor = $cursor->modify('-1 day');

@@ -154,8 +154,9 @@
 					calSection.appendChild(table(
 						[t('Confidence'), t('Accuracy'), t('Answers')],
 						(calibration.buckets || []).map(function (b) {
+							var confidenceLabel = b.confidence === 0 ? t('Low confidence') : (b.confidence === 1 ? t('Medium confidence') : t('High confidence'));
 							return [
-								b.label || String(b.confidence),
+								confidenceLabel,
 								b.accuracy === null || b.accuracy === undefined ? '—' : Math.round(b.accuracy * 100) + '%',
 								String(b.answers || 0)
 							];
