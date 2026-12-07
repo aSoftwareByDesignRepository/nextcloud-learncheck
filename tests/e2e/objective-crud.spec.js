@@ -136,6 +136,9 @@ test.describe('objective CRUD dialogs', () => {
 			await expect(dialog).toBeVisible();
 			await dialog.locator('button[type="submit"]').click();
 			await expect(dialog).toBeHidden();
+			// The confirmation dialog closes before the delete request finishes;
+			// the row disappearing after reload is the browser-visible completion signal.
+			await expect(page.locator(`[data-objective-id="${secondObjectiveId}"]`)).toHaveCount(0);
 			const missing = await apiStatus(page, 'GET', `/objectives/${secondObjectiveId}`);
 			expect(missing.status).toBe(404);
 			secondObjectiveId = null;
