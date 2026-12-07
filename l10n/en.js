@@ -1,7 +1,6 @@
 OC.L10N.register(
 	"learncheck",
 	{
-	"% correct" : "% correct",
 	"%1$d of %2$d device slots in use." : "%1$d of %2$d device slots in use.",
 	"%1$d of %2$d seats assigned" : "%1$d of %2$d seats assigned",
 	"%1$d people currently hold active obligations but the license covers %2$d seats. Learners are never locked out mid-obligation — please renew with a higher seat count to stay within the license terms." : "%1$d people currently hold active obligations but the license covers %2$d seats. Learners are never locked out mid-obligation — please renew with a higher seat count to stay within the license terms.",

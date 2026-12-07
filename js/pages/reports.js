@@ -438,7 +438,7 @@
 			out.appendChild(table([t('Band'), t('Learners')], bandRows(r.score_bands)));
 			if ((r.most_missed || []).length) {
 				out.appendChild(el('h3', { class: 'lrc-section-title', text: t('Most missed questions') }));
-				out.appendChild(table([t('Question'), t('Answers'), t('% correct')], r.most_missed.map(function (q) {
+				out.appendChild(table([t('Question'), t('Answers'), t('Accuracy')], r.most_missed.map(function (q) {
 					return [q.stem || ('#' + q.question_id), q.n, q.pct_correct + '%'];
 				})));
 			}
@@ -557,7 +557,7 @@
 				return;
 			}
 			out.appendChild(table(
-				[t('Question'), t('Answers'), t('% correct'), t('Anonymous'), t('Needs review'), t('Signals'), t('Option picks')],
+				[t('Question'), t('Answers'), t('Accuracy'), t('Anonymous'), t('Needs review'), t('Signals'), t('Option picks')],
 				questions.map(function (q) {
 					var picks = q.option_picks
 						? Object.keys(q.option_picks).map(function (k) { return k + ': ' + q.option_picks[k]; }).join(', ')

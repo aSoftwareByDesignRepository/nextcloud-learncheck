@@ -644,7 +644,7 @@
 		var passed = a.passed ? t('Passed') : t('Not passed');
 		var summary = el('div', { class: 'lrc-result-summary' }, [
 			el('h2', { text: t('Session complete') }),
-			el('p', { class: 'lrc-result-score', text: String(score) + t('% correct') + ' — ' + passed + ' · ' + String(total) + ' ' + t('questions') }),
+			el('p', { class: 'lrc-result-score', text: t('Accuracy') + ': ' + String(score) + '% — ' + passed + ' · ' + String(total) + ' ' + t('questions') }),
 			el('p', { class: 'lrc-hint', text: t('Time') + ': ' + LRC.fmtDateTime(a.submitted_at || a.finished_at || a.completed_at) })
 		]);
 		res.appendChild(summary);
