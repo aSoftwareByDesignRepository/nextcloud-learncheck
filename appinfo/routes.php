@@ -56,6 +56,7 @@ return [
 		['name' => 'integrationApi#deleteExtgate', 'url' => '/api/v1/extgates/{extgateId}', 'verb' => 'DELETE', 'requirements' => ['extgateId' => '\d+']],
 		['name' => 'mediaApi#index', 'url' => '/api/v1/media', 'verb' => 'GET'],
 		['name' => 'mediaApi#create', 'url' => '/api/v1/media', 'verb' => 'POST'],
+		['name' => 'mediaApi#file', 'url' => '/api/v1/media/file/{fileId}', 'verb' => 'GET', 'requirements' => ['fileId' => '\d+']],
 		['name' => 'mediaApi#update', 'url' => '/api/v1/media/{mediaId}', 'verb' => 'PATCH', 'requirements' => ['mediaId' => '\d+']],
 		['name' => 'mediaApi#delete', 'url' => '/api/v1/media/{mediaId}', 'verb' => 'DELETE', 'requirements' => ['mediaId' => '\d+']],
 		['name' => 'courseApi#updateQuestion', 'url' => '/api/v1/questions/{questionId}', 'verb' => 'PUT', 'requirements' => ['questionId' => '\d+']],

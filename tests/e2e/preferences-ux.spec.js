@@ -63,23 +63,25 @@ async function applySimulatedTheme(page, themeId) {
 }
 
 test.describe('preferences user experience', () => {
-	test('shows only behavior-bearing controls in three clearly grouped sections', async ({ page }) => {
+	test('shows behavior-bearing controls in clearly grouped sections', async ({ page }) => {
 		await openPreferences(page);
 		await expect(page.locator('.lrc-prefs-intro')).toBeVisible();
-		await expect(page.locator('.lrc-pref-section')).toHaveCount(3);
+		await expect(page.locator('.lrc-pref-section')).toHaveCount(4);
 		await expect(page.locator('#lrc-pref-routine-title')).toHaveText('Your routine');
+		await expect(page.locator('#lrc-pref-authoring-title')).toHaveText('Authoring');
 		await expect(page.locator('#lrc-pref-privacy-title')).toHaveText('Motivation and privacy');
 		await expect(page.locator('#lrc-pref-access-title')).toHaveText('Accessibility');
 
-		// Dead or redundant settings must not come back: these keys either have
-		// no consumer or are represented by clearer behavior-bearing controls.
-		await expect(page.locator('[name="editor_mode"]')).toHaveCount(0);
+		// Dead or redundant settings must not come back. editor_mode is live
+		// again because §10.9e gives it a real authoring consumer.
+		await expect(page.locator('[name="editor_mode"]')).toHaveCount(3);
+		await expect(page.locator('[name="editor_mode"]:checked')).toHaveCount(1);
 		await expect(page.locator('[name="reminder_time"]')).toHaveCount(0);
 		await expect(page.locator('[name="leaderboard_opt_out"]')).toHaveCount(0);
 		await expect(page.locator('[name="gamification_off"]')).toHaveCount(0);
 
-		await expect(page.locator('.lrc-choice-card')).toHaveCount(2);
-		await expect(page.locator('.lrc-choice-card input:checked')).toHaveCount(1);
+		await expect(page.locator('.lrc-choice-card')).toHaveCount(5);
+		await expect(page.locator('.lrc-choice-card input:checked')).toHaveCount(2);
 		await expect(page.locator('.lrc-pref-switch')).toHaveCount(5);
 		await expect(page.locator('.lrc-switch-field__hint')).toHaveCount(5);
 		await expect(page.locator('.lrc-prefs-status')).toContainText('Changes save automatically');
@@ -161,9 +163,28 @@ test.describe('preferences user experience', () => {
 		expect(puts.at(-1).gamification_off).toBe('0');
 		expect(puts.at(-1).xp_opt_out).toBe('1');
 		expect(puts.at(-1).streaks_opt_out).toBe('0');
-		expect(puts.at(-1)).not.toHaveProperty('editor_mode');
+		expect(puts.at(-1).editor_mode).toMatch(/^(auto|rich|markdown)$/);
 		expect(puts.at(-1)).not.toHaveProperty('reminder_time');
 		expect(puts.at(-1)).not.toHaveProperty('leaderboard_opt_out');
+	});
+
+	test('lesson editor preference autosaves the spec vocabulary', async ({ page }) => {
+		const puts = [];
+		await page.route('**/api/v1/me/preferences', async (route) => {
+			const request = route.request();
+			if (request.method() !== 'PUT') {
+				await route.continue();
+				return;
+			}
+			const payload = request.postDataJSON().preferences;
+			puts.push(payload);
+			await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ preferences: payload }) });
+		});
+		await openPreferences(page);
+		await page.locator('input[name="editor_mode"][value="markdown"]').check();
+		await expect.poll(() => puts.length).toBeGreaterThan(0);
+		expect(puts.at(-1).editor_mode).toBe('markdown');
+		await expect(page.locator('.lrc-prefs-status')).toHaveText('Saved');
 	});
 
 	test('choice cards are keyboard-operable and autosave the selected review timing', async ({ page }) => {

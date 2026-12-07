@@ -82,6 +82,11 @@ class CompanionApiController extends Controller
 				'daily_challenge' => true,
 				'study_plans' => true,
 				'pack_max_questions' => $this->settings->getPackMaxQuestions(),
+				'editor' => [
+					'default' => $this->settings->getEditorDefault(),
+					'mode' => $this->preferences->get($uid, 'editor_mode'),
+					'authoring' => false,
+				],
 			],
 		]);
 	}
@@ -168,6 +173,7 @@ class CompanionApiController extends Controller
 				'required' => $m->getRequired() === 1,
 				'pretest' => $m->getPretest() === 1,
 				'min_dwell_seconds' => $m->getMinDwellSeconds(),
+				'last_edited_mode' => $m->getKind() === 'lesson' ? $m->getLastEditedMode() : null,
 				'content_markdown' => $m->getKind() === 'lesson' ? (string)($payload['body_markdown'] ?? '') : null,
 				'payload' => $m->getKind() === 'exam' ? ['online_only' => true] : $payload,
 				'online_only' => $m->getKind() === 'exam',

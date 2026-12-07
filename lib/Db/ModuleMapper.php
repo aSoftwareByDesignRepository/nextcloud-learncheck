@@ -53,6 +53,20 @@ class ModuleMapper extends LrcMapper
 		}
 	}
 
+	/**
+	 * Broad payload candidates for media authorization. Exact token matching
+	 * happens in PHP so nc:file/12 cannot authorize nc:file/123.
+	 *
+	 * @return list<Module>
+	 */
+	public function findByPayloadNeedle(string $needle): array
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->like('payload_json', $qb->createNamedParameter('%' . $needle . '%')));
+		return $this->findEntities($qb);
+	}
+
 	public function countByRefPool(int $poolId): int
 	{
 		$qb = $this->db->getQueryBuilder();

@@ -74,7 +74,7 @@ Etwas holprig, etwas fehlt? Öffnen Sie ein GitHub Issue (https://github.com/aSo
 - Nextcloud 32–35
 - PHP 8.2–8.5
 - MySQL/MariaDB oder PostgreSQL]]></description>
-	<version>1.1.0</version>
+	<version>1.1.2</version>
 	<licence>agpl</licence>
 	<author mail="info@software-by-design.de" homepage="https://software-by-design.de">Alexander Mäule</author>
 	<namespace>LearnCheck</namespace>

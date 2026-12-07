@@ -19,7 +19,8 @@
 		gamification_enabled: t('Enables XP, streaks, badges, and other motivation features where a course uses them.'),
 		offline_sync_allowed: t('Allows companion apps to keep learning data available offline and synchronize later.'),
 		public_shares_enabled: t('Allows authors to share question packs outside signed-in user accounts.'),
-		editor_default: t('The editor mode authors start with: guided for simplicity or expert for full controls.'),
+		editor_default: t('The editor mode authors start with when their personal preference is automatic: rich text or markdown.'),
+		allow_external_media: t('Allows authors to embed externally hosted images. Keep this off to require Nextcloud Files media.'),
 		streaks_enabled: t('Rewards learners for returning on consecutive days.'),
 		xp_badges_enabled: t('Shows experience points and achievement badges.'),
 		leaderboards_enabled: t('Enables optional comparisons between learners.'),
@@ -136,7 +137,7 @@
 			fields.push(save);
 		} else {
 			var map = {
-				general: [['gamification_enabled', t('Gamification'), 'checkbox'], ['offline_sync_allowed', t('Offline sync'), 'checkbox'], ['public_shares_enabled', t('Public shares'), 'checkbox'], ['editor_default', t('Default editor'), 'text']],
+				general: [['gamification_enabled', t('Gamification'), 'checkbox'], ['offline_sync_allowed', t('Offline sync'), 'checkbox'], ['public_shares_enabled', t('Public shares'), 'checkbox'], ['editor_default', t('Default editor'), 'select'], ['allow_external_media', t('Allow external media'), 'checkbox']],
 				gamification: [['streaks_enabled', t('Streaks'), 'checkbox'], ['xp_badges_enabled', t('XP & badges'), 'checkbox'], ['leaderboards_enabled', t('Leaderboards'), 'checkbox']],
 				ai: [['ai_master_enabled', t('AI assist master'), 'checkbox'], ['ai_user_daily_cap', t('AI daily cap per user'), 'number'], ['ai_instance_daily_budget', t('AI daily budget (instance)'), 'number']],
 				privacy: [['response_retention_months', t('Response retention (months)'), 'number'], ['anon_retention_months', t('Anonymous retention (months)'), 'number'], ['flag_daily_cap', t('Flag daily cap'), 'number']],
@@ -144,7 +145,20 @@
 			};
 			(map[section] || []).forEach(function (f) {
 				var key = f[0];
-				fields.push(field(f[1], key, f[2], tog[key]));
+				if (key === 'editor_default') {
+					var select = el('select', { id: 'lrc-set-editor_default', name: 'editor_default', class: 'lrc-select' }, [
+						el('option', { value: 'rich', text: t('Rich text') }),
+						el('option', { value: 'markdown', text: t('Markdown') })
+					]);
+					select.value = tog.editor_default === 'markdown' ? 'markdown' : 'rich';
+					fields.push(el('div', { class: 'lrc-field' }, [
+						el('label', { class: 'lrc-label', 'for': 'lrc-set-editor_default', text: f[1] }),
+						select,
+						el('p', { class: 'lrc-form-help', text: helpText(key) })
+					]));
+				} else {
+					fields.push(field(f[1], key, f[2], tog[key]));
+				}
 			});
 			// §12.5.3 enable-acknowledgement: shown only while no ack is
 			// recorded — the server requires it to switch the master on.

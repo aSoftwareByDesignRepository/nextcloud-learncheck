@@ -80,6 +80,7 @@ final class LearnCheckSchema
 			$t->addColumn('required', Types::SMALLINT, ['notnull' => true, 'default' => 1]);
 			$t->addColumn('pretest', Types::SMALLINT, ['notnull' => true, 'default' => 0]);
 			$t->addColumn('source_ref', Types::STRING, ['notnull' => false, 'length' => 191]);
+			$t->addColumn('last_edited_mode', Types::STRING, ['notnull' => false, 'length' => 16]);
 			$t->addColumn('created_at', Types::DATETIME, ['notnull' => true]);
 			$t->addColumn('updated_at', Types::DATETIME, ['notnull' => true]);
 			$t->setPrimaryKey(['id'], 'lrc_module_pk');
@@ -91,6 +92,10 @@ final class LearnCheckSchema
 			if (!$t->hasColumn('source_ref')) {
 				$t->addColumn('source_ref', Types::STRING, ['notnull' => false, 'length' => 191]);
 				$t->addIndex(['source_ref'], 'lrc_module_srcref');
+				$changed = true;
+			}
+			if (!$t->hasColumn('last_edited_mode')) {
+				$t->addColumn('last_edited_mode', Types::STRING, ['notnull' => false, 'length' => 16]);
 				$changed = true;
 			}
 		}

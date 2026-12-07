@@ -313,4 +313,50 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertSame(['xp' => 42, 'streak' => 7], $data['profile']);
 	}
 
+	public function testBootstrapExposesEditorCapabilitiesWithoutCompanionAuthoring(): void
+	{
+		$request = $this->createMock(IRequest::class);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('author1');
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+		$access = $this->createMock(AccessControlService::class);
+		$access->method('roleOf')->with('author1')->willReturn('author');
+		$license = $this->createMock(LicenseService::class);
+		$license->method('state')->willReturn(['state' => 'licensed']);
+		$settings = $this->createMock(SettingsService::class);
+		$settings->method('allToggles')->willReturn(['editor_default' => 'markdown']);
+		$settings->method('getPackMaxQuestions')->willReturn(50);
+		$settings->method('getEditorDefault')->willReturn('markdown');
+		$preferences = $this->createMock(PreferenceService::class);
+		$preferences->method('get')->willReturnMap([
+			['author1', 'confidence_capture', '0'],
+			['author1', 'editor_mode', 'rich'],
+		]);
+
+		$controller = new CompanionApiController(
+			$request,
+			$session,
+			$access,
+			$this->createMock(CourseService::class),
+			$this->createMock(QuestionService::class),
+			$this->createMock(CardStateService::class),
+			$this->createMock(AttemptService::class),
+			$this->createMock(GamificationService::class),
+			$this->createMock(ObligationService::class),
+			$this->createMock(ModuleService::class),
+			$license,
+			$settings,
+			$this->createMock(SynceventMapper::class),
+			$this->createMock(ResponseMapper::class),
+			$preferences,
+			$this->createMock(IDBConnection::class),
+		);
+
+		$data = $controller->bootstrap()->getData();
+		$this->assertSame('markdown', $data['capabilities']['editor']['default']);
+		$this->assertSame('rich', $data['capabilities']['editor']['mode']);
+		$this->assertFalse($data['capabilities']['editor']['authoring']);
+	}
+
 }

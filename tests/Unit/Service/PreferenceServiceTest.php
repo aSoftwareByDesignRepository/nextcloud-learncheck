@@ -35,14 +35,14 @@ final class PreferenceServiceTest extends TestCase
 		$all = $this->s->all('u1');
 		$this->assertSame('fsrs', $all['srs_engine']);
 		$this->assertSame('30', $all['daily_goal']);
-		$this->assertSame('guided', $all['editor_mode']);
+		$this->assertSame('auto', $all['editor_mode']);
 		$this->assertSame('0', $all['xp_opt_out']);
 	}
 
 	public function testGetReturnsStoredValueAndDefault(): void
 	{
-		$this->prefs->method('valuesForUser')->willReturn(['editor_mode' => 'expert']);
-		$this->assertSame('expert', $this->s->get('u1', 'editor_mode'));
+		$this->prefs->method('valuesForUser')->willReturn(['editor_mode' => 'markdown']);
+		$this->assertSame('markdown', $this->s->get('u1', 'editor_mode'));
 		$this->assertSame('leitner', $this->s->get('u1', 'srs_engine'));
 	}
 
@@ -89,7 +89,7 @@ final class PreferenceServiceTest extends TestCase
 		$existing->setId(42);
 		$existing->setUserId('u1');
 		$existing->setKey('editor_mode');
-		$existing->setValue('guided');
+		$existing->setValue('auto');
 		$this->prefs->method('findForUserKey')->willReturn($existing);
 		$this->prefs->method('valuesForUser')->willReturn([]);
 		$this->prefs->expects($this->never())->method('insert');
@@ -97,8 +97,8 @@ final class PreferenceServiceTest extends TestCase
 			->method('update')
 			->with($this->identicalTo($existing))
 			->willReturnArgument(0);
-		$this->s->update('u1', ['editor_mode' => 'expert']);
-		$this->assertSame('expert', $existing->getValue());
+		$this->s->update('u1', ['editor_mode' => 'markdown']);
+		$this->assertSame('markdown', $existing->getValue());
 	}
 
 	public function testUpdateRejectsUnknownKeyBeforeTouchingStorage(): void
@@ -135,7 +135,7 @@ final class PreferenceServiceTest extends TestCase
 		$this->prefs->method('valuesForUser')->willReturn(['xp_opt_out' => '1']);
 		$result = $this->s->update('u1', ['daily_goal' => '5']);
 		$this->assertSame('1', $result['xp_opt_out']);
-		$this->assertSame('guided', $result['editor_mode']);
+		$this->assertSame('auto', $result['editor_mode']);
 	}
 
 	// ── validate() domain rules ───────────────────────────────────
@@ -255,8 +255,8 @@ final class PreferenceServiceTest extends TestCase
 			$inserted = $row;
 			return $row;
 		});
-		$this->s->update('u1', ['editor_mode' => '  expert  ']);
-		$this->assertSame('expert', $inserted->getValue());
+		$this->s->update('u1', ['editor_mode' => '  markdown  ']);
+		$this->assertSame('markdown', $inserted->getValue());
 	}
 
 	/** Every boolean key has its own match arm; testing only one hides arm removal. */
@@ -282,7 +282,7 @@ final class PreferenceServiceTest extends TestCase
 		$this->prefs->method('findForUserKey')->willReturn(null);
 		$this->prefs->method('insert')->willReturnArgument(0);
 		$this->prefs->method('valuesForUser')->willReturn([]);
-		$this->s->update('u1', ['editor_mode' => 'guided']);
+		$this->s->update('u1', ['editor_mode' => 'auto']);
 		$this->s->update('u1', ['srs_engine' => 'leitner']);
 		$this->addToAssertionCount(2);
 	}
@@ -303,7 +303,7 @@ final class PreferenceServiceTest extends TestCase
 			$this->s->update('u1', ['editor_mode' => 'wizard']);
 			$this->fail('expected ValidationException');
 		} catch (ValidationException $e) {
-			$this->assertSame(['editor_mode' => 'guided|expert'], $e->getFields());
+			$this->assertSame(['editor_mode' => 'auto|rich|markdown'], $e->getFields());
 		}
 		try {
 			$this->s->update('u1', ['srs_engine' => 'sm2']);

@@ -9,6 +9,7 @@ use OCA\LearnCheck\Db\ModuleMapper;
 use OCA\LearnCheck\Db\Modprog;
 use OCA\LearnCheck\Db\ModprogMapper;
 use OCA\LearnCheck\Db\PoolMapper;
+use OCA\LearnCheck\Db\MediaMapper;
 use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
@@ -27,6 +28,8 @@ class ModuleService
 		private readonly ModprogMapper $progress,
 		private readonly CourseService $courses,
 		private readonly PoolMapper $pools,
+		private readonly SettingsService $settings,
+		private readonly MediaMapper $media,
 	) {
 	}
 
@@ -61,10 +64,11 @@ class ModuleService
 		$module->setPretest($pretest ? 1 : 0);
 		$module->setMinDwellSeconds(isset($data['min_dwell_seconds']) ? max(0, (int)$data['min_dwell_seconds']) : 0);
 		$payload = (array)($data['payload'] ?? []);
-		$this->validatePayload($kind, $payload);
+		$this->validatePayload($kind, $payload, $uid);
 		$module->setPayloadJson(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 		$this->bindPool($module, $courseId, $payload);
 		$module->setSourceRef(isset($data['source_ref']) ? (string)$data['source_ref'] : null);
+		$module->setLastEditedMode($kind === 'lesson' && array_key_exists('last_edited_mode', $data) ? $this->editorModeParam($data['last_edited_mode']) : null);
 		$module->setCreatedAt(new \DateTime());
 		return $this->modules->insert($module);
 	}
@@ -98,9 +102,15 @@ class ModuleService
 			}
 			$module->setRequired(0);
 		}
+		if (array_key_exists('last_edited_mode', $data)) {
+			if ($module->getKind() !== 'lesson') {
+				throw new ValidationException(['last_edited_mode' => 'only lesson modules carry an editor mode']);
+			}
+			$module->setLastEditedMode($this->editorModeParam($data['last_edited_mode']));
+		}
 		if (array_key_exists('payload', $data)) {
 			$payload = (array)$data['payload'];
-			$this->validatePayload($module->getKind(), $payload);
+			$this->validatePayload($module->getKind(), $payload, $uid);
 			$module->setPayloadJson(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 			$this->bindPool($module, (int)$module->getCourseId(), $payload);
 		}
@@ -349,12 +359,85 @@ class ModuleService
 		}
 	}
 
-	private function validatePayload(string $kind, array $payload): void
+	private function editorModeParam(mixed $value): string
+	{
+		$mode = trim((string)$value);
+		if (!in_array($mode, ['rich', 'markdown'], true)) {
+			throw new ValidationException(['last_edited_mode' => 'rich|markdown']);
+		}
+		return $mode;
+	}
+
+	/**
+	 * §10.9e lesson write guardrails. Canonical storage remains markdown;
+	 * embedded media must come from Nextcloud Files unless the admin explicitly
+	 * enables external media. Invalid input is rejected before persistence.
+	 */
+	private function validateLessonMarkdown(string $markdown, string $uid): void
+	{
+		$errors = [];
+		if (strlen($markdown) > 1024 * 1024) {
+			$errors['payload.body_markdown'] = 'lesson markdown must be at most 1 MB';
+		}
+		preg_match_all('/!\[[^\]]*\]\(([^)\s]+)\)/i', $markdown, $images);
+		$mediaEmbeds = 0;
+		$externalImages = 0;
+		$badImageScheme = false;
+		foreach ($images[1] as $target) {
+			$target = trim(html_entity_decode((string)$target, ENT_QUOTES, 'UTF-8'));
+			if (preg_match('/^nc:file\/(\d+)$/i', $target, $m)) {
+				$mediaEmbeds++;
+				$media = $this->media->findByFileId((int)$m[1]);
+				if ($media === null || $media->getOwnerUid() !== $uid) {
+					$errors['payload.body_markdown'] = 'Nextcloud media must be registered through the file picker before saving';
+				}
+			} elseif (preg_match('/^https?:\/\//i', $target)) {
+				$externalImages++;
+			} else {
+				$badImageScheme = true;
+			}
+		}
+		preg_match_all('/\[(video|audio)(?::\s*[^\]]*)?\]\(([^)\s]+)\)/i', $markdown, $av);
+		$videoEmbeds = 0;
+		foreach ($av[2] as $target) {
+			$target = trim((string)$target);
+			if (preg_match('/^nc:file\/(\d+)$/i', $target, $m)) {
+				$mediaEmbeds++;
+				$media = $this->media->findByFileId((int)$m[1]);
+				if ($media === null || $media->getOwnerUid() !== $uid) {
+					$errors['payload.body_markdown'] = 'Nextcloud media must be registered through the file picker before saving';
+				}
+				if (str_starts_with((string)$media?->getMime(), 'video/')) {
+					$videoEmbeds++;
+				}
+			} else {
+				$errors['payload.body_markdown'] = 'audio and video must be embedded from Nextcloud Files';
+			}
+		}
+		if ($mediaEmbeds > 50) {
+			$errors['payload.body_markdown'] = 'lesson may contain at most 50 media embeds';
+		}
+		if ($videoEmbeds > 10) {
+			$errors['payload.body_markdown'] = 'lesson may contain at most 10 video embeds';
+		}
+		if (!$this->settings->isExternalMediaAllowed() && $externalImages > 0) {
+			$errors['payload.body_markdown'] = 'external media is disabled; use the Nextcloud file picker';
+		}
+		if ($badImageScheme) {
+			$errors['payload.body_markdown'] = 'images must use https URLs or Nextcloud file embeds';
+		}
+		if ($errors !== []) {
+			throw new ValidationException($errors);
+		}
+	}
+
+	private function validatePayload(string $kind, array $payload, string $uid): void
 	{
 		switch ($kind) {
 			case 'lesson':
-				// body_html is sanitized at render, not storage (edge:
-				// authors may embed raw markup; output escapes it).
+				// Canonical storage is markdown. Raw markup is escape-rendered,
+				// while size/media-policy violations are rejected before storage.
+				$this->validateLessonMarkdown((string)($payload['body_markdown'] ?? ''), $uid);
 				break;
 			case 'quiz':
 				// pool binding via ref_pool_id column; payload.pool_id is

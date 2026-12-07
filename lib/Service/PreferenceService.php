@@ -16,7 +16,7 @@ use OCA\LearnCheck\Exception\ValidationException;
 class PreferenceService
 {
 	public const DEFAULTS = [
-		'editor_mode' => 'guided',
+		'editor_mode' => 'auto',
 		'srs_engine' => 'leitner',
 		'daily_goal' => '10',
 		'gamification_off' => '0',
@@ -77,7 +77,7 @@ class PreferenceService
 	{
 		$value = trim((string)$value);
 		return match ($key) {
-			'editor_mode' => in_array($value, ['guided', 'expert'], true) ? $value : throw new ValidationException(['editor_mode' => 'guided|expert']),
+			'editor_mode' => in_array($value, ['auto', 'rich', 'markdown'], true) ? $value : throw new ValidationException(['editor_mode' => 'auto|rich|markdown']),
 			'srs_engine' => in_array($value, ['leitner', 'fsrs'], true) ? $value : throw new ValidationException(['srs_engine' => 'leitner|fsrs']),
 			'daily_goal' => (string)max(1, min(200, (int)$value)),
 			'gamification_off', 'streaks_opt_out', 'xp_opt_out', 'leaderboard_opt_out', 'accessibility_large_text', 'accessibility_reduced_motion', 'confidence_capture' => in_array($value, ['1', 'true', 'yes', 'on'], true) ? '1' : '0',

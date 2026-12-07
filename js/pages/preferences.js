@@ -82,10 +82,12 @@
 
 	function collect() {
 		var srs = root.querySelector('input[name="srs_engine"]:checked');
+		var editor = root.querySelector('input[name="editor_mode"]:checked');
 		var showXp = root.querySelector('[name="show_xp"]').checked;
 		var showStreaks = root.querySelector('[name="show_streaks"]').checked;
 		return {
 			srs_engine: srs ? srs.value : (state.srs_engine || 'leitner'),
+			editor_mode: editor ? editor.value : (state.editor_mode || 'auto'),
 			daily_goal: goalInput ? goalInput.value.trim() : (state.daily_goal || '10'),
 			confidence_capture: root.querySelector('[name="confidence_capture"]').checked ? '1' : '0',
 			gamification_off: (!showXp && !showStreaks) ? '1' : '0',
@@ -192,6 +194,14 @@
 				{ value: 'leitner', title: t('Simple review'), hint: t('Predictable intervals that are easy to understand.') },
 				{ value: 'fsrs', title: t('Adaptive review'), hint: t('Adjusts timing based on how well you remember.') }
 			], state.srs_engine || 'leitner')
+		]));
+
+		form.appendChild(section('lrc-pref-authoring-title', t('Authoring'), t('Choose how lesson editing starts for you. You can switch modes inside each lesson at any time.'), [
+			choiceCards('editor_mode', t('Lesson editor'), [
+				{ value: 'auto', title: t('Automatic'), hint: t('Use the instance default recommended by your administrator.') },
+				{ value: 'rich', title: t('Rich text'), hint: t('Formatting buttons and visual editing with markdown stored underneath.') },
+				{ value: 'markdown', title: t('Markdown'), hint: t('Direct markdown editing for full control and advanced content.') }
+			], state.editor_mode || 'auto')
 		]));
 
 		var masterGamificationOff = state.gamification_off === '1';

@@ -6,6 +6,8 @@ namespace OCA\LearnCheck\Service;
 
 use OCA\LearnCheck\Db\Media;
 use OCA\LearnCheck\Db\MediaMapper;
+use OCA\LearnCheck\Db\Module;
+use OCA\LearnCheck\Db\ModuleMapper;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
 use OCP\Files\File;
@@ -22,6 +24,8 @@ final class MediaService
 		private readonly MediaMapper $media,
 		private readonly IRootFolder $rootFolder,
 		private readonly SettingsService $settings,
+		private readonly ModuleMapper $modules,
+		private readonly CourseService $courses,
 	) {
 	}
 
@@ -100,6 +104,44 @@ final class MediaService
 	public function delete(string $uid, int $id): void
 	{
 		$this->media->delete($this->requireOwned($uid, $id));
+	}
+
+	/**
+	 * Resolve the owner's file for a viewer who is either the registering
+	 * author or can view a course whose lesson markdown references the media.
+	 * The stream is intentionally served by the app because learners do not
+	 * hold Files permissions on the author's private source file.
+	 */
+	public function fileForViewer(string $uid, int $fileId): File
+	{
+		$media = $this->media->findByFileId($fileId);
+		if ($media === null) {
+			throw new NotFoundException();
+		}
+		$allowed = $media->getOwnerUid() === $uid;
+		if (!$allowed) {
+			foreach ($this->modules->findByPayloadNeedle('nc:file/' . $fileId) as $module) {
+				if (!$this->moduleReferencesFile($module, $fileId)) {
+					continue;
+				}
+				$course = $this->courses->get((int)$module->getCourseId());
+				if ($course !== null && $this->courses->canView($uid, $course)) {
+					$allowed = true;
+					break;
+				}
+			}
+		}
+		if (!$allowed) {
+			throw new NotFoundException();
+		}
+		return $this->accessibleFile($media->getOwnerUid(), $fileId);
+	}
+
+	private function moduleReferencesFile(Module $module, int $fileId): bool
+	{
+		$payload = json_decode((string)$module->getPayloadJson(), true);
+		$markdown = is_array($payload) ? (string)($payload['body_markdown'] ?? '') : '';
+		return preg_match('/nc:file\/' . preg_quote((string)$fileId, '/') . '(?![0-9])/', $markdown) === 1;
 	}
 
 	private function accessibleFile(string $uid, int $fileId): File

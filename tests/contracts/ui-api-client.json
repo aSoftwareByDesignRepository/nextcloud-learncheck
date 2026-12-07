@@ -939,6 +939,174 @@
    ],
    "mobile": null,
    "mobileReason": "companion is learner-facing only; it consumes GET /courses/{id}/study-team read-only and has no course-authoring mutation surface"
+  },
+  {
+   "id": "lesson-body-markdown",
+   "param": "payload.body_markdown",
+   "description": "Lesson module create/update stores canonical markdown only in payload.body_markdown. The web dual-mode editor collects it in rich or markdown mode, validates size/media rules client-side, and the server revalidates before persistence.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/ModuleService.php",
+     "needles": [
+      "payload.body_markdown",
+      "validateLessonMarkdown",
+      "1024 * 1024",
+      "at most 50 media embeds",
+      "at most 10 video embeds"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/author-course.js",
+     "needles": [
+      "lessonEditorField",
+      "body_markdown",
+      "lessonMarkdownClientError",
+      "1048576"
+     ]
+    },
+    {
+     "file": "js/common/lesson-editor.js",
+     "needles": [
+      "lrc-lesson-editor__markdown",
+      "paste",
+      "data-lrc-raw"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "companion authoring is intentionally n/a: capabilities expose editor.authoring=false and the mobile app only consumes lesson markdown read-only"
+  },
+  {
+   "id": "lesson-last-edited-mode",
+   "param": "last_edited_mode",
+   "description": "Lesson module update accepts optional last_edited_mode restricted to rich|markdown and returns it in author module payloads so reopening honors the per-lesson mode.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/ModuleService.php",
+     "needles": [
+      "last_edited_mode",
+      "rich|markdown",
+      "only lesson modules carry an editor mode"
+     ]
+    },
+    {
+     "file": "lib/Controller/CourseApiController.php",
+     "needles": [
+      "last_edited_mode"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/author-course.js",
+     "needles": [
+      "last_edited_mode",
+      "preferredLessonMode",
+      "updateJson.last_edited_mode"
+     ]
+    },
+    {
+     "file": "js/common/lesson-editor.js",
+     "needles": [
+      "data-editor-mode"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "companion has no lesson authoring surface; the additive field is safe for released learner clients and capabilities explicitly mark editor.authoring=false"
+  },
+  {
+   "id": "preference-editor-mode",
+   "param": "editor_mode",
+   "description": "PUT /me/preferences accepts editor_mode only as auto|rich|markdown. The web preferences UI exposes the same vocabulary and legacy guided/expert values are migrated server-side.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/PreferenceService.php",
+     "needles": [
+      "editor_mode",
+      "auto",
+      "rich",
+      "markdown"
+     ]
+    },
+    {
+     "file": "lib/Migration/Version1012Date20261207100000.php",
+     "needles": [
+      "guided",
+      "expert",
+      "editor_mode"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/preferences.js",
+     "needles": [
+      "editor_mode",
+      "auto",
+      "rich",
+      "markdown"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "companion is learner-only and has no editor-mode authoring preference control; server capabilities carry the value additively for future clients"
+  },
+  {
+   "id": "admin-editor-media-policy",
+   "param": "editor_default",
+   "description": "Admin settings expose editor_default restricted to rich|markdown and allow_external_media default-off; lesson writes reject external images unless the same persisted admin flag is enabled.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/SettingsService.php",
+     "needles": [
+      "editor_default",
+      "allow_external_media",
+      "Must be rich or markdown"
+     ]
+    },
+    {
+     "file": "lib/Service/ModuleService.php",
+     "needles": [
+      "isExternalMediaAllowed",
+      "external media is disabled"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/settings.js",
+     "needles": [
+      "editor_default",
+      "allow_external_media",
+      "Rich text",
+      "Markdown"
+     ]
+    },
+    {
+     "file": "js/pages/author-course.js",
+     "needles": [
+      "allow_external_media",
+      "External media is disabled"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "admin instance settings are web-only; companions consume only additive capability/read surfaces and cannot mutate instance policy"
   }
  ]
 }

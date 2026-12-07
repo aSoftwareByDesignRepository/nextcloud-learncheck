@@ -32,6 +32,18 @@ class MediaMapper extends LrcMapper
 		}
 	}
 
+	public function findByFileId(int $fileId): ?Media
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+		try {
+			return $this->findEntity($qb);
+		} catch (DoesNotExistException) {
+			return null;
+		}
+	}
+
 	/** @return list<Media> */
 	public function findByOwner(string $uid): array
 	{

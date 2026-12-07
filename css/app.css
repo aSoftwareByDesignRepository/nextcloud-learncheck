@@ -2593,3 +2593,86 @@ html.lrc-reduced-motion #content.app-learncheck *::after {
 	gap: var(--lrc-space-2, 8px);
 	min-width: 0;
 }
+
+/* Dual-mode lesson editor (§10.9e) */
+.lrc-lesson-editor {
+	display: grid;
+	gap: var(--lrc-space-3, 12px);
+}
+.lrc-lesson-editor__switch,
+.lrc-lesson-editor__toolbar,
+.lrc-lesson-editor__linkrow,
+.lrc-lesson-editor__media {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--lrc-space-2, 8px);
+}
+.lrc-lesson-editor__toolbar {
+	padding: var(--lrc-space-2, 8px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--lrc-radius-md, 8px);
+	background: var(--color-background-dark);
+}
+.lrc-lesson-editor__rich {
+	min-height: 16rem;
+	overflow: auto;
+	padding: var(--lrc-space-3, 12px);
+	background: var(--color-main-background);
+	color: var(--color-main-text);
+}
+.lrc-lesson-editor__rich:focus {
+	outline: 2px solid var(--color-primary-element);
+	outline-offset: 2px;
+}
+.lrc-lesson-editor__rich p,
+.lrc-lesson-editor__rich ul,
+.lrc-lesson-editor__rich ol,
+.lrc-lesson-editor__rich blockquote,
+.lrc-lesson-editor__rich pre,
+.lrc-lesson-editor__rich table {
+	margin-block: 0 var(--lrc-space-3, 12px);
+}
+.lrc-lesson-editor__rich table {
+	border-collapse: collapse;
+	width: 100%;
+}
+.lrc-lesson-editor__rich td,
+.lrc-lesson-editor__rich th {
+	border: 1px solid var(--color-border);
+	padding: var(--lrc-space-2, 8px);
+	min-width: 3rem;
+}
+.lrc-lesson-editor__rich img {
+	max-width: 100%;
+	height: auto;
+}
+.lrc-lesson-editor__rich video,
+.lrc-lesson-editor__rich audio {
+	display: block;
+	max-width: 100%;
+}
+.lrc-lesson-editor__raw {
+	border: 1px dashed var(--color-border-dark);
+	border-radius: var(--lrc-radius-md, 8px);
+	padding: var(--lrc-space-2, 8px);
+	background: color-mix(in srgb, var(--color-warning) 10%, var(--color-main-background));
+}
+.lrc-lesson-editor__raw pre {
+	white-space: pre-wrap;
+	margin: 0;
+}
+.lrc-lesson-editor__markdown {
+	min-height: 16rem;
+	font-family: var(--font-face-mono, monospace);
+}
+.lrc-lesson-editor__media {
+	align-items: flex-start;
+	flex-direction: column;
+	padding: var(--lrc-space-3, 12px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--lrc-radius-md, 8px);
+}
+.lrc-lesson-editor__media .lrc-input {
+	width: min(100%, 42rem);
+}

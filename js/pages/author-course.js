@@ -95,6 +95,91 @@
 		});
 	}
 
+	/* ---------- dual-mode lesson editor ---------- */
+
+	function editorBoot() {
+		return (LRC.boot && LRC.boot.editor) || {};
+	}
+
+	function preferredLessonMode(m) {
+		if (m && (m.last_edited_mode === 'rich' || m.last_edited_mode === 'markdown')) return m.last_edited_mode;
+		var boot = editorBoot();
+		if (boot.mode === 'rich' || boot.mode === 'markdown') return boot.mode;
+		return boot.default === 'markdown' ? 'markdown' : 'rich';
+	}
+
+	function lessonMarkdownClientError(markdown) {
+		var boot = editorBoot();
+		if ((markdown || '').length > 1048576) return t('Lesson markdown must be at most 1 MB.');
+		var imageRe = /!\[[^\]]*\]\(([^)\s]+)\)/gi;
+		var match;
+		var mediaCount = 0;
+		while ((match = imageRe.exec(markdown || ''))) {
+			if (/^nc:file\/\d+$/i.test(match[1])) mediaCount++;
+			else if (!boot.allow_external_media && /^https?:\/\//i.test(match[1])) return t('External media is disabled. Use the Nextcloud file picker.');
+			else if (!/^https?:\/\//i.test(match[1])) return t('Images must use https links or Nextcloud file embeds.');
+		}
+		var avRe = /\[(video|audio)(?::\s*[^\]]*)?\]\(([^)\s]+)\)/gi;
+		var videos = 0;
+		while ((match = avRe.exec(markdown || ''))) {
+			mediaCount++;
+			if (String(match[1]).toLowerCase() === 'video') videos++;
+			if (!/^nc:file\/\d+$/i.test(match[2])) return t('Audio and video must be embedded from Nextcloud Files.');
+		}
+		if (mediaCount > 50) return t('A lesson may contain at most 50 media embeds.');
+		if (videos > 10) return t('A lesson may contain at most 10 video embeds.');
+		return '';
+	}
+
+	function pickLessonMedia(meta) {
+		if (!meta.alt) return Promise.reject(new Error(t('Enter alt text before choosing a file.')));
+		if (!window.CheckFilesPicker || !CheckFilesPicker.pickFile) {
+			return Promise.reject(new Error(t('The Nextcloud file picker is unavailable. Use Markdown mode or reload the page.')));
+		}
+		return CheckFilesPicker.pickFile({
+			appId: 'learncheck',
+			title: t('Choose lesson media'),
+			mimeTypes: ['image/*', 'video/*', 'audio/*']
+		}).then(function (file) {
+			if (!file) throw new Error('cancelled');
+			return LRC.api('/media', {
+				method: 'POST',
+				json: { file_id: file.fileId, alt_text: meta.alt, transcript: meta.transcript || '' }
+			}).then(function (r) { return r.media; });
+		});
+	}
+
+	function lessonEditorField(m, markdown) {
+		var wrap = el('div', { class: 'lrc-field lrc-lesson-field' });
+		var label = el('label', { class: 'lrc-label', text: t('Lesson content') });
+		wrap.appendChild(label);
+		var help = el('p', { class: 'lrc-field-hint', text: t('Rich text is the default. Markdown mode is always available and no content is discarded when switching.') });
+		wrap.appendChild(help);
+		if (!window.LRCLessonEditor) {
+			var fallback = el('textarea', { class: 'lrc-input', rows: '12', maxlength: '1048576' });
+			fallback.value = markdown || '';
+			wrap.appendChild(el('p', { class: 'lrc-field-error', text: t('The rich editor could not be loaded. Markdown mode is available and the lesson content is editable below.') }));
+			wrap.appendChild(fallback);
+			return {
+				field: wrap,
+				getMarkdown: function () { return { markdown: fallback.value }; },
+				getMode: function () { return 'markdown'; },
+				focus: function () { fallback.focus(); },
+				setMode: function () {}
+			};
+		}
+		var host = el('div', { class: 'lrc-lesson-editor-host' });
+		wrap.appendChild(host);
+		var editor = window.LRCLessonEditor.create({
+			host: host,
+			markdown: markdown || '',
+			mode: preferredLessonMode(m),
+			t: t,
+			pickMedia: pickLessonMedia
+		});
+		return { field: wrap, editor: editor };
+	}
+
 	/* ---------- module edit / reorder ---------- */
 
 	function poolSelect(selectedId) {
@@ -161,9 +246,8 @@
 
 		var kindSpecific = [];
 		if (m.kind === 'lesson') {
-			var md = el('textarea', { class: 'lrc-input', rows: '8', maxlength: '50000' });
-			md.value = payload.body_markdown || '';
-			kindSpecific.push(labeledField(t('Content (Markdown)'), md));
+			var lessonEditor = lessonEditorField(m, payload.body_markdown || '');
+			kindSpecific.push(lessonEditor.field);
 		} else if (m.kind === 'quiz' || m.kind === 'exam') {
 			if (!poolsCache.length) {
 				kindSpecific.push(el('p', {
@@ -204,8 +288,22 @@
 					return false;
 				}
 				var newPayload = Object.assign({}, payload);
+				var lessonMode = null;
 				if (m.kind === 'lesson') {
-					newPayload.body_markdown = md.value;
+					var contentResult = lessonEditor.editor ? lessonEditor.editor.getMarkdown() : lessonEditor.getMarkdown();
+					if (contentResult.error === 'raw_deleted') {
+						if (lessonEditor.editor && lessonEditor.editor.setMode) lessonEditor.editor.setMode('markdown');
+						LRC.toast(t('This lesson contains protected advanced markdown that was removed in rich mode. Markdown mode was opened so you can restore or deliberately edit it before saving.'), 'error');
+						return false;
+					}
+					var clientError = lessonMarkdownClientError(contentResult.markdown || '');
+					if (clientError) {
+						LRC.toast(clientError, 'warn');
+						if (lessonEditor.editor) lessonEditor.editor.focus();
+						return false;
+					}
+					newPayload.body_markdown = contentResult.markdown || '';
+					lessonMode = lessonEditor.editor ? lessonEditor.editor.getMode() : lessonEditor.getMode();
 				} else if (m.kind === 'quiz' || m.kind === 'exam') {
 					if (!poolsCache.length) return false;
 					var sel = body.querySelector('select[name="pool_id"]');
@@ -243,15 +341,17 @@
 					}
 					newPayload.statement = stmt.value.trim();
 				}
+				var updateJson = {
+					title: titleVal,
+					required: pretest && pretest.checked ? 0 : (required.checked ? 1 : 0),
+					pretest: pretest ? (pretest.checked ? 1 : 0) : 0,
+					min_dwell_seconds: Math.max(0, parseInt(dwell.value, 10) || 0),
+					payload: newPayload
+				};
+				if (lessonMode) updateJson.last_edited_mode = lessonMode;
 				return LRC.api('/modules/' + m.id, {
 					method: 'PUT',
-					json: {
-						title: titleVal,
-						required: pretest && pretest.checked ? 0 : (required.checked ? 1 : 0),
-						pretest: pretest ? (pretest.checked ? 1 : 0) : 0,
-						min_dwell_seconds: Math.max(0, parseInt(dwell.value, 10) || 0),
-						payload: newPayload
-					}
+					json: updateJson
 				}).then(function () {
 					LRC.toast(t('Module saved.'), 'success');
 					load();

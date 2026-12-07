@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Tests\Unit\Service;
 
 use OCA\LearnCheck\Service\MarkdownRenderer;
+use OCP\IURLGenerator;
 use Test\TestCase;
 
 /**
@@ -18,7 +19,11 @@ final class MarkdownRendererTest extends TestCase
 
 	protected function setUp(): void
 	{
-		$this->r = new MarkdownRenderer();
+		$urls = $this->createMock(IURLGenerator::class);
+		$urls->method('linkToRoute')->willReturnCallback(
+			static fn (string $route, array $params): string => '/index.php/apps/learncheck/api/v1/media/file/' . (int)$params['fileId']
+		);
+		$this->r = new MarkdownRenderer($urls);
 	}
 
 	// ── escape-first: the core XSS contract ─────────────────────
@@ -531,5 +536,33 @@ final class MarkdownRendererTest extends TestCase
 			'<p><a href="https://example.com/x" rel="noopener noreferrer" target="_blank">click</a></p>',
 			$this->r->render('[click](https://example.com/x)')
 		);
+	}
+
+	public function testPipeTableRendersAsAccessibleTable(): void
+	{
+		$out = $this->r->render("| Name | Score |\n| --- | --- |\n| Ada | **5** |");
+		$this->assertStringContainsString('<table><thead><tr><th scope="col">Name</th><th scope="col">Score</th></tr></thead>', $out);
+		$this->assertStringContainsString('<td>Ada</td><td><strong>5</strong></td>', $out);
+	}
+
+	public function testNextcloudImageUsesNumericFilePreviewAndEscapedAlt(): void
+	{
+		$out = $this->r->render('![a <b>](nc:file/42)');
+		$this->assertStringContainsString('data-nc-file-id="42"', $out);
+		$this->assertStringContainsString('alt="a &lt;b&gt;"', $out);
+		$this->assertStringNotContainsString('<b>', $out);
+	}
+
+	public function testNextcloudVideoHasControlsAndFallbackLink(): void
+	{
+		$out = $this->r->render('[video: safety demo](nc:file/43)');
+		$this->assertStringContainsString('<video controls preload="metadata"', $out);
+		$this->assertStringContainsString('data-nc-file-id="43"', $out);
+		$this->assertStringContainsString('>safety demo</a></video>', $out);
+	}
+
+	public function testMarkdownEscapesAreNotRenderedAsLiteralBackslashes(): void
+	{
+		$this->assertSame('<p>a*b</p>', $this->r->render('a\\*b'));
 	}
 }

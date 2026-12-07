@@ -27,6 +27,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setPretest(int $v)
  * @method ?string getSourceRef()
  * @method void setSourceRef(?string $v)
+ * @method ?string getLastEditedMode()
+ * @method void setLastEditedMode(?string $v)
  * @method ?\DateTime getCreatedAt()
  * @method void setCreatedAt(?\DateTime $v)
  * @method ?\DateTime getUpdatedAt()
@@ -44,6 +46,7 @@ class Module extends Entity
 	protected ?int $required = null;
 	protected ?int $pretest = null;
 	protected ?string $sourceRef = null;
+	protected ?string $lastEditedMode = null;
 	protected ?\DateTime $createdAt = null;
 	protected ?\DateTime $updatedAt = null;
 
@@ -59,6 +62,7 @@ class Module extends Entity
 		$this->addType('required', 'integer');
 		$this->addType('pretest', 'integer');
 		$this->addType('sourceRef', 'string');
+		$this->addType('lastEditedMode', 'string');
 		$this->addType('createdAt', 'datetime');
 		$this->addType('updatedAt', 'datetime');
 	}

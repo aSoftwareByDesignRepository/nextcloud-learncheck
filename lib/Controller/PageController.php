@@ -298,6 +298,11 @@ class PageController extends Controller
 				'accessibility_large_text' => $userPrefs['accessibility_large_text'] ?? '0',
 				'accessibility_reduced_motion' => $userPrefs['accessibility_reduced_motion'] ?? '0',
 			],
+			'editor' => [
+				'default' => $this->settings->getEditorDefault(),
+				'mode' => $userPrefs['editor_mode'] ?? 'auto',
+				'allow_external_media' => $this->settings->isExternalMediaAllowed(),
+			],
 			'gamification' => [
 				'gamification_enabled' => $this->settings->isGamificationEnabled(),
 				'streaks_enabled' => $this->settings->areStreaksEnabled(),

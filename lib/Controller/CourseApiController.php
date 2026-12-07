@@ -375,6 +375,7 @@ class CourseApiController extends ApiController
 			'pretest' => $m->getPretest() === 1,
 			'min_dwell_seconds' => $m->getMinDwellSeconds(),
 			'ref_pool_id' => $m->getRefPoolId(),
+			'last_edited_mode' => $m->getLastEditedMode(),
 			'payload' => $payload,
 			'ack_text_version' => $m->getKind() === 'ack' && trim($ackStatement) !== ''
 				? \OCA\LearnCheck\Service\CompletionService::ackTextVersion($ackStatement)
