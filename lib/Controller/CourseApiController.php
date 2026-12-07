@@ -355,6 +355,8 @@ class CourseApiController extends ApiController
 
 	private function moduleOut($m, $p, bool $unlocked): array
 	{
+		$payload = json_decode($m->getPayloadJson() ?: '{}', true) ?: [];
+		$ackStatement = (string)($payload['statement'] ?? '');
 		return [
 			'id' => $m->getId(),
 			'course_id' => $m->getCourseId(),
@@ -365,7 +367,10 @@ class CourseApiController extends ApiController
 			'pretest' => $m->getPretest() === 1,
 			'min_dwell_seconds' => $m->getMinDwellSeconds(),
 			'ref_pool_id' => $m->getRefPoolId(),
-			'payload' => json_decode($m->getPayloadJson() ?: '{}', true),
+			'payload' => $payload,
+			'ack_text_version' => $m->getKind() === 'ack' && trim($ackStatement) !== ''
+				? \OCA\LearnCheck\Service\CompletionService::ackTextVersion($ackStatement)
+				: null,
 			'unlocked' => $unlocked,
 			'progress' => $p === null ? null : [
 				'status' => $p->getStatus(),

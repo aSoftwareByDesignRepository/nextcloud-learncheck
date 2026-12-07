@@ -246,7 +246,8 @@ class LearnApiController extends ApiController
 	#[NoAdminRequired]
 	public function acknowledge(int $moduleId): JSONResponse
 	{
-		$p = $this->completions->acknowledge($this->uid(), $moduleId);
+		$version = $this->strParam('ack_text_version', '');
+		$p = $this->completions->acknowledge($this->uid(), $moduleId, $version !== '' ? $version : null);
 		$module = $this->modules->requireModule($this->uid(), $moduleId);
 		$this->completions->evaluate($this->uid(), (int)$module->getCourseId());
 		return $this->json(['status' => $p->getStatus()]);

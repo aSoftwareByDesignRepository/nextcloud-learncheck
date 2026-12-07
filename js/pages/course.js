@@ -68,7 +68,8 @@
 		if (m.kind === 'ack') {
 			return el('button', {
 				class: 'lrc-btn lrc-btn--primary lrc-module__action', type: 'button', text: t('I acknowledge'),
-				'data-ack': m.id, 'aria-label': t('Acknowledge') + ': ' + m.title
+				'data-ack': m.id, 'data-ack-version': m.ack_text_version || '',
+				'aria-label': t('Acknowledge') + ': ' + m.title
 			});
 		}
 		return el('button', {
@@ -290,7 +291,9 @@
 				openLesson(btn, btn.dataset.open);
 			} else if (btn.dataset.ack) {
 				btn.disabled = true;
-				LRC.api('/modules/' + btn.dataset.ack + '/ack', { method: 'POST', json: {} })
+				var ackBody = {};
+				if (btn.dataset.ackVersion) ackBody.ack_text_version = btn.dataset.ackVersion;
+				LRC.api('/modules/' + btn.dataset.ack + '/ack', { method: 'POST', json: ackBody })
 					.then(function () { location.reload(); })
 					.catch(function (err) { btn.disabled = false; LRC.handleError(err); });
 			} else if (btn.dataset.start) {

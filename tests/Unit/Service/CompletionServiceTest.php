@@ -10,6 +10,7 @@ use OCA\LearnCheck\Db\Course;
 use OCA\LearnCheck\Db\Module;
 use OCA\LearnCheck\Db\Modprog;
 use OCA\LearnCheck\Db\QuestionMapper;
+use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Service\CompletionService;
 use OCA\LearnCheck\Service\CourseService;
 use OCA\LearnCheck\Service\ModuleService;
@@ -124,6 +125,118 @@ final class CompletionServiceTest extends TestCase
 		$modules->method('progressMap')->willReturn([]);
 		$completions->expects($this->never())->method('insertChained');
 		$this->assertNull($this->service($completions, $modules, $courses, $config, $users)->evaluate('alice', 7));
+	}
+
+	private function acknowledgementModule(string $statement): Module
+	{
+		$module = new Module();
+		$module->setId(11);
+		$module->setCourseId(7);
+		$module->setKind('ack');
+		$module->setRequired(1);
+		$module->setPayloadJson(json_encode(['statement' => $statement]));
+		return $module;
+	}
+
+	public function testAcknowledgementWithMatchingStatementVersionCompletes(): void
+	{
+		$statement = 'I have taken note of the training content';
+		$module = $this->acknowledgementModule($statement);
+		$completions = $this->createMock(CompletionMapper::class);
+		$modules = $this->createMock(ModuleService::class);
+		$courses = $this->createMock(CourseService::class);
+		$config = $this->createMock(IConfig::class);
+		$users = $this->createMock(IUserManager::class);
+		$modules->method('requireModule')->with('alice', 11)->willReturn($module);
+		$modules->method('isUnlocked')->with('alice', $module)->willReturn(true);
+		$progress = new Modprog();
+		$progress->setStatus('done');
+		$modules->expects($this->once())->method('markDone')->with('alice', 11)->willReturn($progress);
+
+		$result = $this->service($completions, $modules, $courses, $config, $users)
+			->acknowledge('alice', 11, CompletionService::ackTextVersion($statement));
+
+		$this->assertSame('done', $result->getStatus());
+	}
+
+	public function testAcknowledgementWithoutOptionalVersionKeepsLegacyExplicitPath(): void
+	{
+		$module = $this->acknowledgementModule('I have taken note of the training content');
+		$completions = $this->createMock(CompletionMapper::class);
+		$modules = $this->createMock(ModuleService::class);
+		$courses = $this->createMock(CourseService::class);
+		$config = $this->createMock(IConfig::class);
+		$users = $this->createMock(IUserManager::class);
+		$modules->method('requireModule')->willReturn($module);
+		$modules->method('isUnlocked')->willReturn(true);
+		$progress = new Modprog();
+		$progress->setStatus('done');
+		$modules->expects($this->once())->method('markDone')->willReturn($progress);
+
+		$this->assertSame('done', $this->service($completions, $modules, $courses, $config, $users)->acknowledge('alice', 11)->getStatus());
+	}
+
+	public function testAcknowledgementStaleStatementVersionFailsClosed(): void
+	{
+		$module = $this->acknowledgementModule('I have taken note of the training content');
+		$completions = $this->createMock(CompletionMapper::class);
+		$modules = $this->createMock(ModuleService::class);
+		$courses = $this->createMock(CourseService::class);
+		$config = $this->createMock(IConfig::class);
+		$users = $this->createMock(IUserManager::class);
+		$modules->method('requireModule')->willReturn($module);
+		$modules->method('isUnlocked')->willReturn(true);
+		$modules->expects($this->never())->method('markDone');
+
+		try {
+			$this->service($completions, $modules, $courses, $config, $users)->acknowledge('alice', 11, '0000000000000000');
+			$this->fail('expected stale statement rejection');
+		} catch (DomainException $e) {
+			$this->assertSame('ack_statement_stale', $e->getErrorCode());
+			$this->assertSame(409, $e->getHttpStatus());
+		}
+	}
+
+	public function testAcknowledgementVersionCommitsToExactStatementBytes(): void
+	{
+		$statement = '  I have taken note of the training content  ';
+		$module = $this->acknowledgementModule($statement);
+		$completions = $this->createMock(CompletionMapper::class);
+		$modules = $this->createMock(ModuleService::class);
+		$courses = $this->createMock(CourseService::class);
+		$config = $this->createMock(IConfig::class);
+		$users = $this->createMock(IUserManager::class);
+		$modules->method('requireModule')->willReturn($module);
+		$modules->method('isUnlocked')->willReturn(true);
+		$modules->expects($this->never())->method('markDone');
+
+		try {
+			$this->service($completions, $modules, $courses, $config, $users)->acknowledge('alice', 11, CompletionService::ackTextVersion(trim($statement)));
+			$this->fail('expected normalized statement version rejection');
+		} catch (DomainException $e) {
+			$this->assertSame('ack_statement_stale', $e->getErrorCode());
+		}
+	}
+
+	public function testAcknowledgementMissingStatementFailsClosed(): void
+	{
+		$module = $this->acknowledgementModule('   ');
+		$completions = $this->createMock(CompletionMapper::class);
+		$modules = $this->createMock(ModuleService::class);
+		$courses = $this->createMock(CourseService::class);
+		$config = $this->createMock(IConfig::class);
+		$users = $this->createMock(IUserManager::class);
+		$modules->method('requireModule')->willReturn($module);
+		$modules->method('isUnlocked')->willReturn(true);
+		$modules->expects($this->never())->method('markDone');
+
+		try {
+			$this->service($completions, $modules, $courses, $config, $users)->acknowledge('alice', 11);
+			$this->fail('expected missing statement rejection');
+		} catch (DomainException $e) {
+			$this->assertSame('ack_statement_missing', $e->getErrorCode());
+			$this->assertSame(409, $e->getHttpStatus());
+		}
 	}
 
 }

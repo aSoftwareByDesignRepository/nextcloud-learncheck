@@ -1075,6 +1075,8 @@ OC.L10N.register(
 	"Taught" : "Vermittelt",
 	"Thank you — the question was reported." : "Vielen Dank – die Frage wurde gemeldet.",
 	"Thanks — this answer needs review" : "Danke – diese Antwort muss überprüft werden",
+	"The acknowledgement text changed. Review the current statement again." : "Der Kenntnisnahmetext hat sich geändert. Prüfen Sie die aktuelle Formulierung erneut.",
+	"The acknowledgement text is missing. Contact the course author." : "Der Kenntnisnahmetext fehlt. Wenden Sie sich an die Kursautorin oder den Kursautor.",
 	"The answer could not be saved. Try again." : "Die Antwort konnte nicht gespeichert werden. Versuchen Sie es erneut.",
 	"The answer form is not available." : "Das Antwortformular ist nicht verfügbar.",
 	"The blueprint could not be calculated. Try refreshing; no course data was changed." : "Das Blueprint konnte nicht berechnet werden. Aktualisieren Sie die Ansicht; es wurden keine Kursdaten geändert.",

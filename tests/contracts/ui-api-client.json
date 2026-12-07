@@ -838,6 +838,76 @@
    ],
    "mobile": null,
    "mobileReason": "course authoring is web-only; the companion consumes the additive pack/course interleave flag for offline practice ordering"
+  },
+  {
+   "id": "module-ack-text-version",
+   "param": "ack_text_version",
+   "description": "POST /api/v1/modules/{id}/ack accepts the additive ack_text_version rendered with the acknowledgement statement. When present, the server rejects a stale/mismatched version with ack_statement_stale so a learner cannot sign a statement race; web and companion both render the exact statement before confirming.",
+   "errorCodes": [
+    "ack_statement_stale",
+    "ack_statement_missing"
+   ],
+   "server": [
+    {
+     "file": "lib/Controller/CourseApiController.php",
+     "needles": [
+      "ack_text_version",
+      "ackTextVersion"
+     ]
+    },
+    {
+     "file": "lib/Controller/LearnApiController.php",
+     "needles": [
+      "ack_text_version",
+      "acknowledge"
+     ]
+    },
+    {
+     "file": "lib/Service/CompletionService.php",
+     "needles": [
+      "ackTextVersion",
+      "ack_statement_stale",
+      "ack_statement_missing",
+      "hash_equals"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/course.js",
+     "needles": [
+      "data-ack-version",
+      "ack_text_version",
+      "ackBody"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/screens/CoursePathScreen.tsx",
+     "needles": [
+      "ack_text_version",
+      "ackStatement",
+      "ackConfirm",
+      "ackStatementMissing"
+     ]
+    },
+    {
+     "file": "src/api/client.ts",
+     "needles": [
+      "ack_text_version",
+      "ackTextVersion"
+     ]
+    },
+    {
+     "file": "src/utils/userFacingError.ts",
+     "needles": [
+      "ack_statement_stale",
+      "errors.ackStatementStale",
+      "ack_statement_missing"
+     ]
+    }
+   ]
   }
  ]
 }

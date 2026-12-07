@@ -56,10 +56,10 @@ class CompletionService
 			}
 			if ($m->getKind() === 'ack') {
 				$payload = json_decode((string)$m->getPayloadJson(), true) ?: [];
-				$statement = trim((string)($payload['statement'] ?? ''));
+				$statement = (string)($payload['statement'] ?? '');
 				$ackEvidence = [
 					'at' => $p->getCompletedAt() ?? new \DateTime(),
-					'version' => substr(hash('sha256', $statement), 0, 16),
+					'version' => self::ackTextVersion($statement),
 				];
 			}
 		}
@@ -108,14 +108,38 @@ class CompletionService
 		});
 	}
 
-	/** MH-19 ack: completes the ack module → unblocks evaluation. */
-	public function acknowledge(string $uid, int $moduleId): Modprog
+	/** Versioned acknowledgement statement hash stored on completion evidence. */
+	public static function ackTextVersion(string $statement): string
+	{
+		return substr(hash('sha256', $statement), 0, 16);
+	}
+
+	/**
+	 * MH-19 ack: completes the ack module → unblocks evaluation.
+	 *
+	 * New clients echo the statement version they rendered. When present it
+	 * must match the current author text exactly: otherwise the learner would
+	 * sign a version race without ever seeing the replaced statement. Legacy
+	 * clients that omit the additive field keep the pre-existing explicit
+	 * acknowledgement path; the completion evidence still stores the server-
+	 * owned current statement hash.
+	 */
+	public function acknowledge(string $uid, int $moduleId, ?string $ackTextVersion = null): Modprog
 	{
 		$module = $this->moduleService->requireModule($uid, $moduleId);
 		if (!$this->moduleService->isUnlocked($uid, $module)) {
 			throw new DomainException('module_locked', 'Finish the previous module first', 423);
 		}
 		if ($module->getKind() === 'ack') {
+			$payload = json_decode((string)$module->getPayloadJson(), true) ?: [];
+			$statement = (string)($payload['statement'] ?? '');
+			if (trim($statement) === '') {
+				throw new DomainException('ack_statement_missing', 'The acknowledgement text is missing. Contact the course author.', 409);
+			}
+			$currentVersion = self::ackTextVersion($statement);
+			if ($ackTextVersion !== null && !hash_equals($currentVersion, $ackTextVersion)) {
+				throw new DomainException('ack_statement_stale', 'The acknowledgement text changed. Review the current statement again.', 409);
+			}
 			return $this->moduleService->markDone($uid, $moduleId);
 		}
 		if ($module->getKind() !== 'lesson') {
