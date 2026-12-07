@@ -270,6 +270,18 @@ class CourseApiController extends ApiController
 	}
 
 	#[NoAdminRequired]
+	public function lessonPreview(): JSONResponse
+	{
+		$markdown = $this->strParam('markdown');
+		if (strlen($markdown) > 1024 * 1024) {
+			throw new \OCA\LearnCheck\Exception\ValidationException(['markdown' => 'Lesson markdown must be at most 1 MB.']);
+		}
+		return $this->json([
+			'html' => $this->markdown->render($markdown, $this->settings->isExternalMediaAllowed()),
+		]);
+	}
+
+	#[NoAdminRequired]
 	public function createModule(int $courseId): JSONResponse
 	{
 		$m = $this->modules->create($this->uid(), $courseId, $this->request->getParams());

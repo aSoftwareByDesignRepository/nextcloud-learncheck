@@ -73,6 +73,7 @@ return [
 		['name' => 'courseApi#deleteModule', 'url' => '/api/v1/modules/{moduleId}', 'verb' => 'DELETE', 'requirements' => ['moduleId' => '\d+']],
 		['name' => 'courseApi#reorderModules', 'url' => '/api/v1/courses/{courseId}/modules/order', 'verb' => 'PUT', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'courseApi#moduleBody', 'url' => '/api/v1/modules/{moduleId}/body', 'verb' => 'GET', 'requirements' => ['moduleId' => '\d+']],
+		['name' => 'courseApi#lessonPreview', 'url' => '/api/v1/lesson-preview', 'verb' => 'POST'],
 		['name' => 'courseApi#recordDwell', 'url' => '/api/v1/modules/{moduleId}/dwell', 'verb' => 'POST', 'requirements' => ['moduleId' => '\d+']],
 
 

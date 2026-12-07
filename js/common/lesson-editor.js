@@ -310,16 +310,118 @@
 		rich.setAttribute('role', 'textbox');
 		rich.setAttribute('aria-multiline', 'true');
 		rich.setAttribute('aria-label', t('Lesson content'));
+		var markdownWrap = documentRef.createElement('div');
+		markdownWrap.className = 'lrc-lesson-editor__markdown-wrap';
 		var textarea = documentRef.createElement('textarea');
 		textarea.className = 'lrc-input lrc-lesson-editor__markdown';
 		textarea.rows = 14;
 		textarea.maxLength = 1048576;
 		textarea.setAttribute('aria-label', t('Lesson markdown'));
 		textarea.value = originalMarkdown;
+		var previewWrap = documentRef.createElement('div');
+		previewWrap.className = 'lrc-lesson-editor__preview-wrap';
+		var previewTitle = documentRef.createElement('div');
+		previewTitle.className = 'lrc-lesson-editor__preview-title'; previewTitle.textContent = t('Learner preview');
+		var preview = documentRef.createElement('div');
+		preview.className = 'lrc-lesson-editor__preview';
+		preview.setAttribute('aria-label', t('Rendered lesson preview'));
+		var previewStatus = documentRef.createElement('div');
+		previewStatus.className = 'lrc-field-hint lrc-lesson-editor__preview-status'; previewStatus.setAttribute('aria-live', 'polite');
+		previewWrap.appendChild(previewTitle); previewWrap.appendChild(preview); previewWrap.appendChild(previewStatus);
+		markdownWrap.appendChild(textarea); markdownWrap.appendChild(previewWrap);
 		var notice = documentRef.createElement('div');
 		notice.className = 'lrc-field-hint'; notice.setAttribute('aria-live', 'polite');
-		root.appendChild(rich); root.appendChild(textarea); root.appendChild(notice);
+		root.appendChild(rich); root.appendChild(markdownWrap); root.appendChild(notice);
 		host.appendChild(root);
+
+		var previewTimer = null;
+		var previewSeq = 0;
+		var previewAbort = null;
+		function requestToken() {
+			return typeof window !== 'undefined' && window.OC && OC.requestToken ? OC.requestToken : '';
+		}
+		function updatePreview() {
+			var seq = ++previewSeq;
+			var markdown = textarea.value;
+			if (previewAbort) previewAbort.abort();
+			if (markdown.trim() === '') {
+				preview.textContent = '';
+				previewStatus.textContent = t('Start typing markdown to see the learner preview.');
+				return;
+			}
+			if (typeof fetch !== 'function') {
+				preview.textContent = '';
+				previewStatus.textContent = t('Preview is unavailable in this browser. Your markdown remains editable.');
+				return;
+			}
+			previewStatus.textContent = t('Updating preview…');
+			previewAbort = typeof AbortController === 'function' ? new AbortController() : null;
+			fetch(generateAppUrl('/apps/learncheck/api/v1/lesson-preview'), {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: {
+					'Content-Type': 'application/json',
+					Accept: 'application/json',
+					'OCS-APIRequest': 'true',
+					requesttoken: requestToken()
+				},
+				body: JSON.stringify({ markdown: markdown }),
+				signal: previewAbort ? previewAbort.signal : undefined
+			}).then(function (res) {
+				return res.json().catch(function () { return {}; }).then(function (body) {
+					if (!res.ok) throw new Error(body.error || 'preview failed');
+					return body;
+				});
+			}).then(function (body) {
+				if (seq !== previewSeq) return;
+				preview.innerHTML = body.html || '';
+				previewStatus.textContent = t('Preview matches the saved learner rendering.');
+			}).catch(function (err) {
+				if (seq !== previewSeq || (err && err.name === 'AbortError')) return;
+				preview.textContent = '';
+				previewStatus.textContent = t('Preview could not be refreshed. Your markdown remains editable; try again.');
+			});
+		}
+		function schedulePreview() {
+			if (mode !== 'markdown') return;
+			if (previewTimer) clearTimeout(previewTimer);
+			previewTimer = setTimeout(updatePreview, 250);
+		}
+		function replaceMarkdownSelection(replacement, cursorOffset) {
+			var start = textarea.selectionStart || 0;
+			var end = textarea.selectionEnd || 0;
+			textarea.value = textarea.value.slice(0, start) + replacement + textarea.value.slice(end);
+			var pos = start + (cursorOffset == null ? replacement.length : cursorOffset);
+			textarea.focus();
+			textarea.setSelectionRange(pos, pos);
+			textarea.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		function markdownLinesCommand(prefixer) {
+			var start = textarea.selectionStart || 0;
+			var end = textarea.selectionEnd || 0;
+			var selected = textarea.value.slice(start, end) || t('Item');
+			var replacement = selected.split('\n').map(function (line, ix) { return prefixer(line, ix); }).join('\n');
+			replaceMarkdownSelection(replacement);
+		}
+		function markdownCommand(cmd) {
+			var start = textarea.selectionStart || 0;
+			var end = textarea.selectionEnd || 0;
+			var selected = textarea.value.slice(start, end);
+			if (cmd === 'bold' || cmd === 'italic') {
+				var mark = cmd === 'bold' ? '**' : '*';
+				var label = selected || t(cmd === 'bold' ? 'Bold text' : 'Italic text');
+				replaceMarkdownSelection(mark + label + mark, mark.length + label.length);
+			} else if (cmd === 'insertUnorderedList') markdownLinesCommand(function (line) { return '- ' + line; });
+			else if (cmd === 'insertOrderedList') markdownLinesCommand(function (line, ix) { return String(ix + 1) + '. ' + line; });
+			else if (cmd === 'h2') markdownLinesCommand(function (line) { return '# ' + line.replace(/^#+\s*/, ''); });
+			else if (cmd === 'blockquote') markdownLinesCommand(function (line) { return '> ' + line; });
+			else if (cmd === 'code') {
+				if (selected.indexOf('\n') !== -1) replaceMarkdownSelection('```\n' + selected + '\n```');
+				else replaceMarkdownSelection('`' + (selected || t('Code')) + '`');
+			} else if (cmd === 'table') {
+				replaceMarkdownSelection('| ' + t('Header') + ' | |\n| --- | --- |\n| | |\n');
+			}
+		}
 
 		function renderRich(markdown) {
 			rich.textContent = '';
@@ -329,6 +431,53 @@
 					n = documentRef.createElement('div');
 					n.className = 'lrc-lesson-editor__raw'; n.contentEditable = 'false'; n.setAttribute('data-lrc-raw', b.text);
 					var pre = documentRef.createElement('pre'); pre.textContent = b.text; n.appendChild(pre);
+					var rawActions = documentRef.createElement('div');
+					rawActions.className = 'lrc-lesson-editor__raw-actions';
+					var editRaw = documentRef.createElement('button');
+					editRaw.type = 'button'; editRaw.className = 'lrc-btn lrc-btn--secondary lrc-btn--small';
+					editRaw.setAttribute('data-action', 'edit-raw'); editRaw.textContent = t('Edit advanced block');
+					rawActions.appendChild(editRaw); n.appendChild(rawActions);
+					var rawEditPanel = documentRef.createElement('div');
+					rawEditPanel.className = 'lrc-lesson-editor__raw-edit'; rawEditPanel.hidden = true;
+					var rawArea = documentRef.createElement('textarea');
+					rawArea.className = 'lrc-input'; rawArea.rows = 5;
+					rawArea.setAttribute('aria-label', t('Advanced markdown block'));
+					var rawEditActions = documentRef.createElement('div');
+					rawEditActions.className = 'lrc-lesson-editor__raw-actions';
+					var doneRaw = documentRef.createElement('button');
+					doneRaw.type = 'button'; doneRaw.className = 'lrc-btn lrc-btn--secondary lrc-btn--small';
+					doneRaw.setAttribute('data-action', 'done-raw'); doneRaw.textContent = t('Done editing block');
+					var cancelRaw = documentRawButton();
+					rawEditActions.appendChild(doneRaw); rawEditActions.appendChild(cancelRaw);
+					rawEditPanel.appendChild(rawArea); rawEditPanel.appendChild(rawEditActions); n.appendChild(rawEditPanel);
+					var rawBeforeEdit = '';
+					function setRawValue(value) {
+						n.setAttribute('data-lrc-raw', value);
+						pre.textContent = value;
+					}
+					function documentRawButton() {
+						var btn = documentRef.createElement('button');
+						btn.type = 'button'; btn.className = 'lrc-btn lrc-btn--ghost lrc-btn--small';
+						btn.setAttribute('data-action', 'cancel-raw'); btn.textContent = t('Cancel block edit');
+						return btn;
+					}
+					function closeRawEditor() {
+						rawEditPanel.hidden = true; rawActions.hidden = false; pre.hidden = false;
+						n.classList.remove('lrc-lesson-editor__raw--editing');
+					}
+					editRaw.addEventListener('click', function (ev) {
+						ev.preventDefault(); ev.stopPropagation();
+						rawBeforeEdit = n.getAttribute('data-lrc-raw') || '';
+						rawArea.value = rawBeforeEdit;
+						rawEditPanel.hidden = false; rawActions.hidden = true; pre.hidden = true;
+						n.classList.add('lrc-lesson-editor__raw--editing');
+						rawArea.focus();
+					});
+					rawArea.addEventListener('input', function () { setRawValue(rawArea.value); });
+					doneRaw.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); closeRawEditor(); });
+					cancelRaw.addEventListener('click', function (ev) {
+						ev.preventDefault(); ev.stopPropagation(); setRawValue(rawBeforeEdit); closeRawEditor();
+					});
 				} else {
 					var tmp = documentRef.createElement('div');
 					tmp.innerHTML = markdownFragmentToHtml(blocksToMarkdown([b]));
@@ -350,7 +499,10 @@
 				if (n.nodeType !== 1) return;
 				if (n.hasAttribute('data-lrc-raw')) {
 					var rawText = n.getAttribute('data-lrc-raw') || '';
-					blocks.push({ type: 'raw', text: rawText }); raws.push(rawText); return;
+					if (rawText.trim() !== '') {
+						blocks.push({ type: 'raw', text: rawText }); raws.push(rawText);
+					}
+					return;
 				}
 				var tag = n.tagName.toLowerCase();
 				if (/^h[1-6]$/.test(tag)) blocks.push({ type: 'heading', level: Math.max(1, parseInt(tag.slice(1), 10) - 1), text: nodeInlineMarkdown(n).trim() });
@@ -374,9 +526,8 @@
 					if (txt) blocks.push({ type: 'paragraph', text: txt });
 				}
 			});
-			var missing = originalRaw.filter(function (raw) { return raws.indexOf(raw) === -1; });
-			if (missing.length) {
-				return { error: 'raw_deleted', missing: missing };
+			if (raws.length < originalRaw.length) {
+				return { error: 'raw_deleted', missing: originalRaw.slice(raws.length) };
 			}
 			return { markdown: blocksToMarkdown(blocks), rawCount: raws.length };
 		}
@@ -388,12 +539,14 @@
 			}
 			mode = nextMode;
 			root.setAttribute('data-editor-mode', mode);
-			rich.hidden = mode !== 'rich'; toolbar.hidden = mode !== 'rich'; linkRow.hidden = true; mediaPanel.hidden = true;
-			textarea.hidden = mode !== 'markdown';
+			rich.hidden = mode !== 'rich'; toolbar.hidden = false; linkRow.hidden = true; mediaPanel.hidden = true;
+			markdownWrap.hidden = mode !== 'markdown';
 			if (mode === 'rich') {
 				renderRich(textarea.value);
 				richInitialized = true;
-				if (originalRaw.length) notice.textContent = t('Some advanced markdown is protected in locked blocks. Use Markdown mode to edit it.');
+				if (originalRaw.length) notice.textContent = t('Advanced markdown appears as editable protected blocks. Use Edit advanced block in rich mode or switch to Markdown mode.');
+			} else {
+				schedulePreview();
 			}
 		}
 		richInput.addEventListener('change', syncMode);
@@ -421,6 +574,10 @@
 			var cmd = btn.getAttribute('data-editor-command');
 			if (cmd === 'link') { linkRow.hidden = !linkRow.hidden; linkInput.focus(); return; }
 			if (cmd === 'media') { mediaPanel.hidden = !mediaPanel.hidden; altInput.focus(); return; }
+			if (mode === 'markdown') {
+				markdownCommand(cmd);
+				return;
+			}
 			if (cmd === 'table') {
 				insertHtmlAtCursor('<table><tbody><tr><td>' + escapeHtml(t('Header')) + '</td><td></td></tr><tr><td></td><td></td></tr></tbody></table><p><br></p>');
 				return;
@@ -436,7 +593,14 @@
 				notice.textContent = t('Use an http or https link.');
 				linkInput.focus(); return;
 			}
-			insertHtmlAtCursor('<a href="' + escapeHtml(url) + '" data-md-src="' + escapeHtml(url) + '">' + escapeHtml(url) + '</a>');
+			if (mode === 'markdown') {
+				var start = textarea.selectionStart || 0;
+				var end = textarea.selectionEnd || 0;
+				var label = textarea.value.slice(start, end) || url;
+				replaceMarkdownSelection('[' + label.replace(/[\[\]]/g, '') + '](' + url + ')');
+			} else {
+				insertHtmlAtCursor('<a href="' + escapeHtml(url) + '" data-md-src="' + escapeHtml(url) + '">' + escapeHtml(url) + '</a>');
+			}
 			linkRow.hidden = true; linkInput.value = '';
 		});
 		pick.addEventListener('click', function () {
@@ -445,7 +609,12 @@
 			options.pickMedia({ alt: altInput.value.trim(), transcript: transcriptInput.value.trim() }).then(function (media) {
 				var src = 'nc:file/' + media.file_id;
 				var alt = (media.alt_text || altInput.value.trim() || t('Media')).replace(/[\[\]]/g, '');
-				if (/^video\//.test(media.mime || '')) insertHtmlAtCursor('<video controls="controls" data-md-src="' + src + '" data-md-label="' + escapeHtml(alt) + '" src="' + mediaFileUrl(media.file_id) + '">' + escapeHtml(alt) + '</video>');
+				if (mode === 'markdown') {
+					var directive = '![' + alt + '](' + src + ')';
+					if (/^video\//.test(media.mime || '')) directive = '[video: ' + alt + '](' + src + ')';
+					else if (/^audio\//.test(media.mime || '')) directive = '[audio: ' + alt + '](' + src + ')';
+					replaceMarkdownSelection(directive);
+				} else if (/^video\//.test(media.mime || '')) insertHtmlAtCursor('<video controls="controls" data-md-src="' + src + '" data-md-label="' + escapeHtml(alt) + '" src="' + mediaFileUrl(media.file_id) + '">' + escapeHtml(alt) + '</video>');
 				else if (/^audio\//.test(media.mime || '')) insertHtmlAtCursor('<audio controls="controls" data-md-src="' + src + '" data-md-label="' + escapeHtml(alt) + '" src="' + mediaFileUrl(media.file_id) + '">' + escapeHtml(alt) + '</audio>');
 				else insertHtmlAtCursor('<img data-md-src="' + src + '" data-nc-file-id="' + media.file_id + '" src="' + mediaFileUrl(media.file_id) + '" alt="' + escapeHtml(alt) + '">');
 				mediaPanel.hidden = true;
@@ -453,6 +622,7 @@
 				if (e && e.message !== 'cancelled') notice.textContent = e && e.message ? e.message : t('Media could not be added.');
 			}).finally(function () { pick.disabled = false; });
 		});
+		textarea.addEventListener('input', schedulePreview);
 		rich.addEventListener('paste', function (ev) {
 			if (!ev.clipboardData) return;
 			ev.preventDefault();
@@ -464,7 +634,7 @@
 		});
 
 		syncMode();
-		if (mode === 'rich') renderRich(originalMarkdown); else { rich.hidden = true; toolbar.hidden = true; textarea.hidden = false; }
+		if (mode === 'rich') renderRich(originalMarkdown); else { rich.hidden = true; toolbar.hidden = false; markdownWrap.hidden = false; schedulePreview(); }
 		return {
 			node: root,
 			getMode: function () { return mode; },

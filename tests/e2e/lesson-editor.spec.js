@@ -105,6 +105,13 @@ function occ(args) {
 	});
 }
 
+function createUserFixture(kind) {
+	const uid = `${MARK}_${kind}`.toLowerCase().replace(/[^a-z0-9_.@-]/g, '').slice(0, 60);
+	const password = `LrcEditor!${Math.random().toString(36).slice(2, 10)}9`;
+	occ(['-e', `OC_PASS=${password}`, '-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:add', '--password-from-env', '--display-name', `Atlas ${uid}`, uid]);
+	return { uid, password };
+}
+
 function createAdminFixture() {
 	const uid = `${MARK}_admin`.toLowerCase().replace(/[^a-z0-9_.@-]/g, '').slice(0, 60);
 	const password = `LrcEditor!${Math.random().toString(36).slice(2, 10)}9`;
@@ -215,12 +222,27 @@ test.describe('dual-mode lesson editor', () => {
 			await page.locator('.lrc-lesson-editor__switch input[value="markdown"]').check();
 			const area = page.locator('.lrc-lesson-editor__markdown');
 			await expect(area).toBeVisible();
+			await area.fill('Start');
+			await area.click();
+			await page.keyboard.press('Control+A');
+			await page.locator('[data-editor-command="bold"]').click();
+			await expect(area).toHaveValue('**Start**');
 			await area.fill('Manual **markdown**\n\n- direct\n');
+			await expect(page.locator('.lrc-lesson-editor__preview-wrap')).toBeVisible();
+			await expect(page.locator('.lrc-lesson-editor__preview strong')).toHaveText('markdown', { timeout: 10000 });
+			await expect(page.locator('.lrc-lesson-editor__preview li')).toHaveText('direct');
+			await expect(page.locator('.lrc-lesson-editor__preview script')).toHaveCount(0);
 			await page.locator('.lrc-dialog__actions .lrc-btn--primary').click();
 			await expect(page.locator('dialog.lrc-dialog')).toBeHidden({ timeout: 10000 });
 			const modules = await api(page, 'GET', `/courses/${courseId}/modules?author=1`);
 			expect(modules.body.modules[0].last_edited_mode).toBe('markdown');
 			expect(modules.body.modules[0].payload.body_markdown).toBe('Manual **markdown**\n\n- direct\n');
+			const preview = await api(page, 'POST', '/lesson-preview', { markdown: 'Manual **markdown**\n\n- direct\n' });
+			expect(preview.status).toBe(200);
+			const learnerBody = await api(page, 'GET', `/modules/${fixture.moduleId}/body`);
+			expect(learnerBody.status).toBe(200);
+			expect(preview.body.html).toBe(learnerBody.body.html);
+			console.log('write_oracle.lesson_preview.stateless_effect');
 
 			await page.locator('.lrc-module [data-action="edit-module"]').first().click();
 			await expect(page.locator('.lrc-lesson-editor')).toHaveAttribute('data-editor-mode', 'markdown');
@@ -228,6 +250,32 @@ test.describe('dual-mode lesson editor', () => {
 		} finally {
 			await deleteCourseQuietly(page, courseId);
 			if (originalPrefs.status === 200) await api(page, 'PUT', '/me/preferences', { preferences: originalPrefs.body.preferences || {} }).catch((err) => console.warn('learncheck editor preference restore failed', err));
+		}
+	});
+
+	test('protected raw fragments are directly editable in rich mode without becoming executable HTML', async ({ page }) => {
+		let courseId = 0;
+		try {
+			const fixture = await createFixture(page, 'Before\n\n<div data-legacy="1">keep raw</div>\n\nAfter\n');
+			courseId = fixture.courseId;
+			await openEditor(page, courseId);
+			await page.locator('[data-action="edit-raw"]').click();
+			const rawEditor = page.locator('.lrc-lesson-editor__raw-edit textarea');
+			await expect(rawEditor).toBeVisible();
+			await rawEditor.fill('<div data-legacy="2">edited raw</div>');
+			await page.locator('[data-action="done-raw"]').click();
+			await expect(page.locator('.lrc-lesson-editor__raw pre')).toContainText('edited raw');
+			await page.locator('.lrc-dialog__actions .lrc-btn--primary').click();
+			await expect(page.locator('dialog.lrc-dialog')).toBeHidden({ timeout: 10000 });
+			const modules = await api(page, 'GET', `/courses/${courseId}/modules?author=1`);
+			expect(modules.body.modules[0].payload.body_markdown).toContain('<div data-legacy="2">edited raw</div>');
+			expect(modules.body.modules[0].payload.body_markdown).not.toContain('data-legacy="1"');
+			const body = await api(page, 'GET', `/modules/${fixture.moduleId}/body`);
+			expect(body.status).toBe(200);
+			expect(body.body.html).not.toContain('<div data-legacy');
+			expect(body.body.html).toContain('&lt;div data-legacy=&quot;2&quot;&gt;');
+		} finally {
+			await deleteCourseQuietly(page, courseId);
 		}
 	});
 
@@ -243,6 +291,30 @@ test.describe('dual-mode lesson editor', () => {
 			});
 			await openEditor(page, courseId);
 			await page.locator('.lrc-lesson-editor__raw').evaluate((node) => node.remove());
+			await page.locator('.lrc-dialog__actions .lrc-btn--primary').click();
+			await expect(page.locator('dialog.lrc-dialog')).toBeVisible();
+			expect(putCount).toBe(0);
+			await expect(page.locator('.lrc-lesson-editor')).toHaveAttribute('data-editor-mode', 'markdown');
+			await expect(page.locator('.lrc-lesson-editor__markdown')).toHaveValue(/<div data-legacy="1">keep raw<\/div>/);
+		} finally {
+			await deleteCourseQuietly(page, courseId);
+		}
+	});
+
+	test('emptying a protected raw fragment is treated as destructive deletion, not a valid correction', async ({ page }) => {
+		let courseId = 0;
+		let putCount = 0;
+		try {
+			const fixture = await createFixture(page, 'Before\n\n<div data-legacy="1">keep raw</div>\n');
+			courseId = fixture.courseId;
+			await page.route(`**/api/v1/modules/${fixture.moduleId}`, async (route) => {
+				if (route.request().method() === 'PUT') putCount++;
+				await route.continue();
+			});
+			await openEditor(page, courseId);
+			await page.locator('[data-action="edit-raw"]').click();
+			await page.locator('.lrc-lesson-editor__raw-edit textarea').fill('');
+			await page.locator('[data-action="done-raw"]').click();
 			await page.locator('.lrc-dialog__actions .lrc-btn--primary').click();
 			await expect(page.locator('dialog.lrc-dialog')).toBeVisible();
 			expect(putCount).toBe(0);
@@ -276,9 +348,11 @@ test.describe('dual-mode lesson editor', () => {
 			await deleteCourseQuietly(page, courseId);
 		}
 	});
-	test('Nextcloud Files media embeds round-trip and stream through the ACL-aware app endpoint with range support', async ({ page }) => {
+	test('Nextcloud Files media embeds round-trip and stream through the ACL-aware app endpoint with range support', async ({ page, browser }) => {
 		let courseId = 0;
 		let mediaId = 0;
+		let outsider = null;
+		let outsiderSession = null;
 		const mediaPath = `lrc-e2e-media-${MARK}.png`;
 		try {
 			const fixture = await createFixture(page, 'Media lesson\n');
@@ -335,10 +409,28 @@ test.describe('dual-mode lesson editor', () => {
 			expect(streamed.contentType).toContain('image/png');
 			expect(streamed.contentRange).toMatch(/^bytes 0-0\/\d+$/);
 			expect(streamed.acceptRanges).toBe('bytes');
+
+			outsider = createUserFixture('viewer');
+			outsiderSession = await loginAs(browser, outsider);
+			const rangeAsOutsider = async () => outsiderSession.page.evaluate(async (mediaSrc) => {
+				const res = await fetch(mediaSrc, { credentials: 'same-origin', headers: { Range: 'bytes=0-0' } });
+				return { status: res.status, bytes: (await res.arrayBuffer()).byteLength };
+			}, src);
+			expect((await rangeAsOutsider()).status).toBe(404);
+			const publish = await api(page, 'PUT', `/courses/${courseId}`, { visibility: 'instance', published: true });
+			expect(publish.status).toBe(200);
+			const allowed = await rangeAsOutsider();
+			expect(allowed.status).toBe(206);
+			expect(allowed.bytes).toBe(1);
+			const unpublish = await api(page, 'PUT', `/courses/${courseId}`, { visibility: 'private', published: false });
+			expect(unpublish.status).toBe(200);
+			expect((await rangeAsOutsider()).status).toBe(404);
 		} finally {
 			if (mediaId) await api(page, 'DELETE', `/media/${mediaId}`).catch((err) => console.warn('learncheck editor media cleanup failed', err));
 			await deleteCourseQuietly(page, courseId);
 			await deleteDavQuietly(page, mediaPath);
+			if (outsiderSession) await outsiderSession.context.close().catch(() => {});
+			if (outsider) deleteFixtureUser(outsider.uid);
 		}
 	});
 
