@@ -161,7 +161,7 @@
 							];
 						})
 					));
-				} else {
+				} else if ((calibration.confidence_answers || 0) === 0) {
 					calSection.appendChild(el('p', { class: 'lrc-muted', text: t('No confidence-marked answers yet.') }));
 				}
 				if (!calibration.sufficient_data) {

@@ -85,6 +85,7 @@ test.describe('transcript calibration insight', () => {
 		await expect(section).toBeVisible();
 		await expect(section.locator('tbody tr')).toHaveCount(0);
 		await expect(section.locator('ul li')).toHaveCount(0);
+		await expect(section.locator('p.lrc-muted')).toHaveCount(1);
 		const text = await section.innerText();
 		expect(text).toContain('30');
 		expect(text).toContain('12');
