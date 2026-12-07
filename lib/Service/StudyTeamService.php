@@ -142,11 +142,20 @@ final class StudyTeamService
 		if ($uids === []) {
 			return ['days' => 0, 'all_members_met_today' => false];
 		}
-		$qualifying = $this->qualifyingDaysByUser($uids);
 		$endDates = [];
 		$allMetToday = true;
+		$todayByUser = [];
 		foreach ($uids as $uid) {
-			$today = $this->clock->dayFor($uid);
+			$todayByUser[$uid] = $this->clock->dayFor($uid);
+		}
+		// A team streak can never exceed the bounded lookback below. Filtering
+		// ledger rows to that window keeps the member-only read bounded instead
+		// of scanning each member's full learning history on every card render.
+		$probeCursor = min($todayByUser);
+		$cursor = (new \DateTimeImmutable($probeCursor . ' 00:00:00', new \DateTimeZone('UTC')))->modify('-370 days')->format('Y-m-d');
+		$qualifying = $this->qualifyingDaysByUser($uids, $cursor);
+		foreach ($uids as $uid) {
+			$today = $todayByUser[$uid];
 			$days = $qualifying[$uid] ?? [];
 			if (!isset($days[$today])) {
 				$allMetToday = false;
@@ -176,7 +185,7 @@ final class StudyTeamService
 	 * @param list<string> $uids
 	 * @return array<string,array<string,bool>> uid => day => true
 	 */
-	private function qualifyingDaysByUser(array $uids): array
+	private function qualifyingDaysByUser(array $uids, string $sinceDay): array
 	{
 		$goals = array_fill_keys($uids, max(1, (int)PreferenceService::DEFAULTS['daily_goal']));
 		foreach (array_chunk($uids, 200) as $chunk) {
@@ -199,6 +208,7 @@ final class StudyTeamService
 				->from('lrc_ledger')
 				->where($qb->expr()->in('user_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_STR_ARRAY)))
 				->andWhere($qb->expr()->in('kind', $qb->createNamedParameter(self::QUALIFYING_KINDS, IQueryBuilder::PARAM_STR_ARRAY)))
+				->andWhere($qb->expr()->gte('day', $qb->createNamedParameter($sinceDay)))
 				->groupBy('user_id')
 				->addGroupBy('day')
 				->addGroupBy('kind');
