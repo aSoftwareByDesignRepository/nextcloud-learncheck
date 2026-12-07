@@ -256,6 +256,63 @@ test.describe('dashboard user experience', () => {
 		}
 	});
 
+	test('daily challenge completion refreshes the server-owned streak strip', async ({ page }) => {
+		// Deterministic client contract proof: the submit handler must refetch
+		// /me/stats and re-render the strip — before the fix the streak chip
+		// lagged the server-owned ledger until a full page reload. Server-side
+		// truth (qualifying day, exactly-once claim) is covered by the live
+		// probe; this test isolates the web surface behavior.
+		const questions = [1, 2, 3, 4, 5].map((n) => ({
+			question_id: n,
+			type: 'single',
+			stem: 'Contract question ' + n,
+			payload: { options: [{ id: 'a', text: 'correct' }, { id: 'b', text: 'wrong' }] },
+		}));
+		let streakValue = 0;
+		const respond = (body) => (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+		await page.route('**/api/v1/me/preferences', respond({ preferences: {} }));
+		await page.route('**/api/v1/me/transcript', respond({ modules: [], courses: [] }));
+		await page.route('**/api/v1/courses', respond({ courses: [{ id: 7, title: 'Contract course', published: true }] }));
+		await page.route('**/api/v1/courses?*', respond({ courses: [{ id: 7, title: 'Contract course', published: true }] }));
+		await page.route('**/api/v1/courses/7/modules', respond({ modules: [] }));
+		await page.route('**/api/v1/courses/7/learning/summary', respond({ daily_challenge_available: true, due_count: 0 }));
+		await page.route('**/api/v1/courses/7/daily-challenge', respond({ daily_challenge: { day: '2026-01-05', questions, completed: false } }));
+		await page.route('**/api/v1/courses/7/daily-challenge/submit', async (route) => {
+			streakValue = 1;
+			await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ daily_challenge: { completed: true, correct: 5, total: 5 } }) });
+		});
+		let statsRequests = 0;
+		await page.route('**/api/v1/me/stats', async (route) => {
+			statsRequests += 1;
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ xp: streakValue * 15, streak: streakValue, freezes: { earned: 0, used: 0, available: 0 }, ledger: [], obligations: [] }),
+			});
+		});
+
+		await openDashboard(page);
+		const initialFetches = statsRequests;
+		expect(initialFetches).toBeGreaterThanOrEqual(1);
+		await expect(page.locator('[data-stat="streak"] .lrc-progress-strip__value')).toHaveText('0');
+
+		const daily = page.locator('#lrc-daily-challenge');
+		await expect(daily).toBeVisible();
+		await daily.locator('summary').click();
+		const form = daily.locator('.lrc-daily-form');
+		await expect(form).toBeVisible({ timeout: 20000 });
+		const boxes = form.locator('.lrc-daily-question');
+		const count = await boxes.count();
+		expect(count).toBe(5);
+		for (let i = 0; i < count; i++) {
+			await boxes.nth(i).locator('input[type="radio"]').first().check();
+		}
+		await form.locator('button[type="submit"]').click();
+		await expect(daily.locator('.lrc-home-positive')).toBeVisible({ timeout: 20000 });
+		await expect.poll(() => statsRequests, { timeout: 20000 }).toBeGreaterThan(initialFetches);
+		await expect(page.locator('[data-stat="streak"] .lrc-progress-strip__value')).toHaveText('1');
+	});
+
 	test('retry control recovers from a dashboard data failure', async ({ page }) => {
 		let failStats = true;
 		await page.route('**/api/v1/me/stats', async (route) => {

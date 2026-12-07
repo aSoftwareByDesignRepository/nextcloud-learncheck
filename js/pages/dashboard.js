@@ -501,6 +501,15 @@
 					]));
 					summaryText.textContent = t('Daily challenge complete');
 					summaryHint.textContent = t('Done for today');
+					// The completion is a streak-qualifying day server-side: refresh
+					// the progress strip so streak/XP/shield counts never lag the
+					// ledger until the next full page load.
+					Promise.all([
+						LRC.api('/me/stats'),
+						LRC.api('/me/preferences').then(function (pr) { return pr.preferences || {}; }).catch(function () { return null; })
+					]).then(function (fresh) {
+						renderStats(fresh[0], fresh[1] || {});
+					}).catch(function () { /* strip refresh is best-effort; the result card already confirms completion */ });
 				}).catch(function (e) { submit.disabled = false; LRC.handleError(e); });
 		});
 		dailyBody.appendChild(form);
