@@ -47,7 +47,7 @@ class CompletionService
 		$progress = $this->moduleService->progressMap($uid, $courseId);
 		$ackEvidence = null;
 		foreach ($modules as $m) {
-			if ($m->getRequired() !== 1) {
+			if ($m->getRequired() !== 1 || $m->getPretest() === 1) {
 				continue;
 			}
 			$p = $progress[(int)$m->getId()] ?? null;

@@ -29,6 +29,7 @@
 		if (!course || course.path_mode !== 'sequential') return null;
 		var blockers = modules.filter(function (candidate) {
 			return candidate.required
+				&& !candidate.pretest
 				&& Number(candidate.position) < Number(m.position)
 				&& (!candidate.progress || candidate.progress.status !== 'done');
 		}).sort(function (a, b) { return Number(a.position) - Number(b.position); });
@@ -230,7 +231,7 @@
 			}
 			modules.forEach(function (m) {
 				var children = [
-					el('span', { class: 'lrc-module__kind', text: kindLabel(m.kind) }),
+					el('span', { class: 'lrc-module__kind', text: kindLabel(m.kind) + (m.pretest ? ' · ' + t('Diagnostic pretest') : '') }),
 					titleBlock(m),
 					moduleBadge(m)
 				];

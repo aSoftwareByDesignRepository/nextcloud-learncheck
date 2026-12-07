@@ -69,6 +69,7 @@ class ModuleMapper extends LrcMapper
 			->where($qb->expr()->eq('course_id', $qb->createNamedParameter($courseId, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->lt('position', $qb->createNamedParameter($position, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('required', $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('pretest', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
 			->orderBy('position', 'ASC');
 		return $this->findEntities($qb);
 	}

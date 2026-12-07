@@ -124,7 +124,7 @@
 			if (courses.length) {
 				frag.appendChild(el('h3', { class: 'lrc-section-title', text: t('Courses') }));
 				frag.appendChild(table(
-					[t('Course'), t('Progress'), t('Mastery'), t('Readiness'), t('Best exam')],
+					[t('Course'), t('Progress'), t('Mastery'), t('Readiness'), t('Best exam'), t('Diagnostic growth')],
 					courses.map(function (c) {
 						return [
 							c.course_title || '—',
@@ -133,7 +133,14 @@
 							c.readiness_score !== null && c.readiness_score !== undefined
 								? c.readiness_score + '% (' + c.readiness_band + ')'
 								: t('Not enough data'),
-							c.best_exam_score !== null && c.best_exam_score !== undefined ? Math.round(c.best_exam_score) + '%' : '—'
+							c.best_exam_score !== null && c.best_exam_score !== undefined ? Math.round(c.best_exam_score) + '%' : '—',
+							c.baseline_final_status === 'ready'
+								? t('Baseline %s, final %s, growth %s points', [
+									Math.round(c.pretest_baseline_score) + '%',
+									Math.round(c.final_assessment_score) + '%',
+									(c.baseline_final_delta >= 0 ? '+' : '') + Math.round(c.baseline_final_delta)
+								])
+								: (c.baseline_final_status === 'pending_final' ? t('Final assessment pending') : t('Baseline pending'))
 						];
 					})
 				));

@@ -47,8 +47,8 @@ class ReportingService
 	public function transcript(string $uid): array
 	{
 		$courseRows = $this->query(
-			'SELECT c.id AS course_id, c.title AS course_title, COUNT(m.id) AS modules_total,'
-			. ' SUM(CASE WHEN mp.status = \'done\' THEN 1 ELSE 0 END) AS modules_done,'
+			'SELECT c.id AS course_id, c.title AS course_title, SUM(CASE WHEN m.pretest = 0 THEN 1 ELSE 0 END) AS modules_total,'
+			. ' SUM(CASE WHEN m.pretest = 0 AND mp.status = \'done\' THEN 1 ELSE 0 END) AS modules_done,'
 			. ' MAX(mp.completed_at) AS last_module_completion'
 			. ' FROM *PREFIX*lrc_course c'
 			. ' JOIN *PREFIX*lrc_module m ON m.course_id = c.id'
@@ -78,6 +78,7 @@ class ReportingService
 			. ' GROUP BY m.course_id',
 			[$uid]
 		), 'course_id');
+		$pretestRows = $this->pretestDeltas($uid);
 
 		$courses = [];
 		foreach ($courseRows as $r) {
@@ -91,6 +92,14 @@ class ReportingService
 			$coverage = $questionsTotal > 0 ? $seen / $questionsTotal : 0.0;
 			$exam = $examRows[(string)$courseId] ?? null;
 			$examMean = $exam !== null && $exam['avg_score'] !== null ? ((float)$exam['avg_score']) / 100.0 : null;
+			$pretest = $pretestRows[(string)$courseId] ?? [
+				'pretest_baseline_score' => null,
+				'pretest_baseline_at' => null,
+				'final_assessment_score' => null,
+				'final_assessment_at' => null,
+				'baseline_final_delta' => null,
+				'baseline_final_status' => 'pending_baseline',
+			];
 			$enoughData = $seen >= 50 && $examMean !== null;
 			$readinessScore = null;
 			$readinessBand = 'insufficient_data';
@@ -110,13 +119,19 @@ class ReportingService
 				'readiness_band' => $readinessBand,
 				'best_exam_score' => $exam !== null && $exam['best_score'] !== null ? (float)$exam['best_score'] : null,
 				'last_exam_at' => $exam['last_exam_at'] ?? null,
+				'pretest_baseline_score' => $pretest['pretest_baseline_score'],
+				'pretest_baseline_at' => $pretest['pretest_baseline_at'],
+				'final_assessment_score' => $pretest['final_assessment_score'],
+				'final_assessment_at' => $pretest['final_assessment_at'],
+				'baseline_final_delta' => $pretest['baseline_final_delta'],
+				'baseline_final_status' => $pretest['baseline_final_status'],
 				'last_module_completion' => $r['last_module_completion'],
 			];
 		}
 
 		$rows = $this->query(
 			'SELECT m.course_id, c.title AS course_title, m.id AS module_id, m.title AS module_title,'
-			. ' m.kind, mp.status, mp.dwell_seconds, mp.completed_at'
+			. ' m.kind, m.pretest, mp.status, mp.dwell_seconds, mp.completed_at'
 			. ' FROM *PREFIX*lrc_modprog mp'
 			. ' JOIN *PREFIX*lrc_module m ON m.id = mp.module_id'
 			. ' JOIN *PREFIX*lrc_course c ON c.id = m.course_id'
@@ -155,6 +170,62 @@ class ReportingService
 			'certificates' => $completions,
 			'streak_days' => $this->streakDays($uid),
 		];
+	}
+
+
+	/**
+	 * L8 diagnostic-pretest measurement: first submitted pretest is the frozen
+	 * baseline; the latest non-pretest quiz/exam is the final assessment.
+	 * Retaking a pretest never rewrites the baseline.
+	 *
+	 * @return array<string,array{pretest_baseline_score:?float,pretest_baseline_at:?string,final_assessment_score:?float,final_assessment_at:?string,baseline_final_delta:?float,baseline_final_status:string}>
+	 */
+	private function pretestDeltas(string $uid): array
+	{
+		$rows = $this->query(
+			'SELECT m.course_id, m.kind, m.pretest, ap.score, ap.submitted_at'
+			. ' FROM *PREFIX*lrc_attempt a'
+			. ' JOIN *PREFIX*lrc_attempt_proj ap ON ap.attempt_id = a.id'
+			. ' JOIN *PREFIX*lrc_module m ON m.id = a.module_id'
+			. ' WHERE a.user_id = ? AND ap.state = \'submitted\' AND ap.score IS NOT NULL'
+			. ' ORDER BY m.course_id, ap.submitted_at ASC, a.id ASC',
+			[$uid]
+		);
+		$out = [];
+		foreach ($rows as $row) {
+			$courseId = (string)(int)$row['course_id'];
+			$out[$courseId] ??= [
+				'pretest_baseline_score' => null,
+				'pretest_baseline_at' => null,
+				'final_assessment_score' => null,
+				'final_assessment_at' => null,
+			];
+			if ((int)$row['pretest'] === 1) {
+				if ($out[$courseId]['pretest_baseline_score'] === null) {
+					$out[$courseId]['pretest_baseline_score'] = (float)$row['score'];
+					$out[$courseId]['pretest_baseline_at'] = (string)$row['submitted_at'];
+				}
+				continue;
+			}
+			if (!in_array((string)$row['kind'], ['quiz', 'exam'], true)) {
+				continue;
+			}
+			// Scores recorded before the diagnostic baseline are prior practice,
+			// not a baseline→final measurement.
+			if ($out[$courseId]['pretest_baseline_score'] === null) {
+				continue;
+			}
+			$out[$courseId]['final_assessment_score'] = (float)$row['score'];
+			$out[$courseId]['final_assessment_at'] = (string)$row['submitted_at'];
+		}
+		foreach ($out as &$row) {
+			$baseline = $row['pretest_baseline_score'];
+			$final = $row['final_assessment_score'];
+			$row['baseline_final_delta'] = $baseline !== null && $final !== null ? round($final - $baseline, 2) : null;
+			$row['baseline_final_status'] = $baseline === null ? 'pending_baseline' : ($final === null ? 'pending_final' : 'ready');
+		}
+		unset($row);
+		return $out;
 	}
 
 	/** Current consecutive-day learning streak from the append-only XP ledger. */
@@ -916,7 +987,10 @@ class ReportingService
 			$lines[] = [
 				(string)$c['course_title'] . ' — progress ' . $c['progress_pct'] . '%, mastery '
 					. round(((float)$c['mastery']) * 100, 1) . '%, readiness '
-					. ($c['readiness_score'] !== null ? $c['readiness_score'] . '% (' . $c['readiness_band'] . ')' : 'insufficient data'),
+					. ($c['readiness_score'] !== null ? $c['readiness_score'] . '% (' . $c['readiness_band'] . ')' : 'insufficient data')
+					. ($c['baseline_final_status'] === 'ready'
+						? ', diagnostic growth ' . ($c['baseline_final_delta'] >= 0 ? '+' : '') . $c['baseline_final_delta'] . ' points'
+						: ', diagnostic growth ' . str_replace('_', ' ', $c['baseline_final_status'])),
 				10,
 				false,
 			];

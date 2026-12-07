@@ -21,6 +21,10 @@
 				<select id="lrc-ac-mod-pool" class="lrc-select"></select></div>
 			<div class="lrc-field" id="lrc-ac-mod-pass-row" hidden><label class="lrc-label" for="lrc-ac-mod-pass"><?php p($l->t('Pass percent')); ?></label>
 				<input id="lrc-ac-mod-pass" class="lrc-input" type="number" min="0" max="100" step="1" value="60" /></div>
+			<div class="lrc-field" id="lrc-ac-mod-pretest-row" hidden>
+				<span class="lrc-qe-rule"><input id="lrc-ac-mod-pretest" type="checkbox" /><label class="lrc-label--inline" for="lrc-ac-mod-pretest"><?php p($l->t('Diagnostic pretest')); ?></label></span>
+				<p class="lrc-field-hint"><?php p($l->t('Measures prior knowledge without blocking progress or counting toward completion.')); ?></p>
+			</div>
 			<div class="lrc-field" id="lrc-ac-mod-exam-row" hidden><label class="lrc-label" for="lrc-ac-mod-duration"><?php p($l->t('Duration (minutes)')); ?></label>
 				<input id="lrc-ac-mod-duration" class="lrc-input" type="number" min="1" step="1" value="30" /></div>
 			<div class="lrc-field" id="lrc-ac-mod-ack-row" hidden><label class="lrc-label" for="lrc-ac-mod-statement"><?php p($l->t('Acknowledgement statement')); ?></label>

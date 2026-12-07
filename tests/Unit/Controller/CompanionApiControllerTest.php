@@ -7,6 +7,7 @@ namespace OCA\LearnCheck\Tests\Unit\Controller;
 use OCA\LearnCheck\Controller\CompanionApiController;
 use OCA\LearnCheck\Db\Cardstate;
 use OCA\LearnCheck\Db\Course;
+use OCA\LearnCheck\Db\Module;
 use OCA\LearnCheck\Db\Pool;
 use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\ResponseMapper;
@@ -220,8 +221,17 @@ final class CompanionApiControllerTest extends TestCase
 		$settings = $this->createMock(SettingsService::class);
 		$settings->method('isOfflineSyncAllowed')->willReturn(true);
 		$settings->method('getPackMaxQuestions')->willReturn(50);
+		$module = new Module();
+		$module->setId(31);
+		$module->setKind('quiz');
+		$module->setTitle('Diagnostic pretest');
+		$module->setPosition(0);
+		$module->setRequired(0);
+		$module->setPretest(1);
+		$module->setMinDwellSeconds(0);
+		$module->setPayloadJson('{"pool_id":10}');
 		$modules = $this->createMock(ModuleService::class);
-		$modules->method('listFor')->willReturn([]);
+		$modules->method('listFor')->willReturn([$module]);
 		$cards = $this->createMock(CardStateService::class);
 		$cards->method('dueQueue')->willReturn([]);
 		$preferences = $this->createMock(PreferenceService::class);
@@ -251,6 +261,13 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertSame(5, $data['questions'][0]['session_cap']);
 		$this->assertSame('Helmet first', $data['questions'][0]['mnemonic']);
 		$this->assertSame('Head injuries are severe.', $data['questions'][0]['explanation']);
+		$this->assertTrue($data['modules'][0]['pretest']);
+		$this->assertFalse($data['modules'][0]['required']);
+		$module->setPretest(0);
+		$this->assertNotSame($data['pack_version'], $controller->pack(7)->getData()['pack_version']);
+		$module->setPretest(1);
+		$module->setTitle('Diagnostic pretest renamed');
+		$this->assertNotSame($data['pack_version'], $controller->pack(7)->getData()['pack_version']);
 	}
 
 }

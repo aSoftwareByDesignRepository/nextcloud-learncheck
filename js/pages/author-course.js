@@ -126,6 +126,17 @@
 		required.checked = !!m.required;
 		var reqId = 'lrc-ac-mreq-' + m.id;
 		required.id = reqId;
+		var pretest = null;
+		if (m.kind === 'quiz') {
+			pretest = el('input', { type: 'checkbox' });
+			pretest.checked = !!m.pretest;
+			pretest.id = 'lrc-ac-mpretest-' + m.id;
+			pretest.addEventListener('change', function () {
+				required.disabled = pretest.checked ? 'disabled' : null;
+				if (pretest.checked) required.checked = false;
+			});
+			if (pretest.checked) required.disabled = 'disabled';
+		}
 		var dwell = el('input', { class: 'lrc-input', type: 'number', min: '0', step: '1' });
 		dwell.value = String(m.min_dwell_seconds || 0);
 
@@ -138,6 +149,15 @@
 			])
 		]));
 		body.appendChild(labeledField(t('Minimum dwell time (seconds)'), dwell));
+		if (pretest) {
+			body.appendChild(el('div', { class: 'lrc-field' }, [
+				el('span', { class: 'lrc-qe-rule' }, [
+					pretest,
+					el('label', { 'for': pretest.id, class: 'lrc-label--inline', text: t('Diagnostic pretest') })
+				]),
+				el('p', { class: 'lrc-field-hint', text: t('Measures prior knowledge without blocking progress or counting toward completion.') })
+			]));
+		}
 
 		var kindSpecific = [];
 		if (m.kind === 'lesson') {
@@ -227,7 +247,8 @@
 					method: 'PUT',
 					json: {
 						title: titleVal,
-						required: required.checked ? 1 : 0,
+						required: pretest && pretest.checked ? 0 : (required.checked ? 1 : 0),
+						pretest: pretest ? (pretest.checked ? 1 : 0) : 0,
 						min_dwell_seconds: Math.max(0, parseInt(dwell.value, 10) || 0),
 						payload: newPayload
 					}
@@ -769,6 +790,11 @@
 
 	/* ---------- rendering ---------- */
 
+	function moduleKindLabel(kind) {
+		var map = { lesson: t('Lesson'), quiz: t('Quiz'), exam: t('Exam'), ack: t('Acknowledgement') };
+		return map[kind] || kind;
+	}
+
 	function renderModules(modules) {
 		var host = document.getElementById('lrc-ac-modules');
 		host.textContent = '';
@@ -803,7 +829,7 @@
 			});
 
 			host.appendChild(el('li', { class: 'lrc-module' }, [
-				el('span', { class: 'lrc-module__kind', text: m.kind }),
+				el('span', { class: 'lrc-module__kind', text: moduleKindLabel(m.kind) + (m.pretest ? ' · ' + t('Diagnostic pretest') : '') }),
 				el('span', { class: 'lrc-module__title', text: m.title }),
 				el('span', { class: 'lrc-module__actions' }, [up, down, edit, del])
 			]));
@@ -1015,6 +1041,11 @@
 			}
 		}
 		if (passRow) passRow.hidden = !(kind === 'quiz' || kind === 'exam');
+		var pretestRow = document.getElementById('lrc-ac-mod-pretest-row');
+		if (pretestRow) {
+			pretestRow.hidden = kind !== 'quiz';
+			if (pretestRow.hidden) document.getElementById('lrc-ac-mod-pretest').checked = false;
+		}
 		if (examRow) examRow.hidden = kind !== 'exam';
 		if (ackRow) ackRow.hidden = kind !== 'ack';
 	}
@@ -1087,9 +1118,12 @@
 			}
 			payload.statement = stmt;
 		}
-		LRC.api('/courses/' + courseId + '/modules', { method: 'POST', json: { title: title, kind: kind, payload: payload } })
+		var pretestInput = document.getElementById('lrc-ac-mod-pretest');
+		var pretest = kind === 'quiz' && pretestInput && pretestInput.checked;
+		LRC.api('/courses/' + courseId + '/modules', { method: 'POST', json: { title: title, kind: kind, required: pretest ? 0 : 1, pretest: pretest ? 1 : 0, payload: payload } })
 			.then(function () {
 				document.getElementById('lrc-ac-mod-title').value = '';
+				if (pretestInput) pretestInput.checked = false;
 				load();
 			})
 			.catch(LRC.handleError);

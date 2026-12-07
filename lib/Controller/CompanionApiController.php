@@ -157,13 +157,14 @@ class CompanionApiController extends Controller
 		$versionParts = [(string)$course->getId(), (string)$course->getUpdatedAt()?->format('U')];
 		foreach ($this->modules->listFor($uid, $courseId) as $m) {
 			$payload = json_decode((string)$m->getPayloadJson(), true) ?: [];
-			$versionParts[] = $m->getId() . ':' . $m->getPosition() . ':' . md5((string)$m->getPayloadJson());
+			$versionParts[] = $m->getId() . ':' . md5((string)$m->getTitle()) . ':' . $m->getKind() . ':' . $m->getPosition() . ':' . $m->getRequired() . ':' . $m->getPretest() . ':' . $m->getMinDwellSeconds() . ':' . md5((string)$m->getPayloadJson());
 			$outModules[] = [
 				'id' => $m->getId(),
 				'kind' => $m->getKind(),
 				'title' => $m->getTitle(),
 				'position' => $m->getPosition(),
 				'required' => $m->getRequired() === 1,
+				'pretest' => $m->getPretest() === 1,
 				'min_dwell_seconds' => $m->getMinDwellSeconds(),
 				'content_markdown' => $m->getKind() === 'lesson' ? (string)($payload['body_markdown'] ?? '') : null,
 				'payload' => $m->getKind() === 'exam' ? ['online_only' => true] : $payload,

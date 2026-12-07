@@ -54,7 +54,7 @@ class ExportApiController extends ApiController
 		$t = $this->reports->transcript($this->uid());
 		$rows = [];
 		foreach ($t['courses'] as $c) {
-			$rows[] = ['course', $c['course_title'] ?? '', '', 'progress', $c['progress_pct'] ?? '', 'readiness:' . ($c['readiness_band'] ?? 'insufficient_data')];
+			$rows[] = ['course', $c['course_title'] ?? '', '', 'progress', $c['progress_pct'] ?? '', 'readiness:' . ($c['readiness_band'] ?? 'insufficient_data') . ';diagnostic:' . ($c['baseline_final_status'] ?? 'pending_baseline') . ';delta:' . ($c['baseline_final_delta'] ?? '')];
 		}
 		foreach ($t['attempts'] as $a) {
 			$rows[] = [

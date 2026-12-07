@@ -49,7 +49,16 @@ class ModuleService
 		$module->setKind($kind);
 		$module->setTitle($title);
 		$module->setPosition($this->nextPosition($courseId));
-		$module->setRequired(isset($data['required']) ? (int)(bool)$data['required'] : 1);
+		$required = array_key_exists('required', $data) ? $this->boolParam($data['required'], 'required') : true;
+		$pretest = array_key_exists('pretest', $data) ? $this->boolParam($data['pretest'], 'pretest') : false;
+		if ($pretest && $kind !== 'quiz') {
+			throw new ValidationException(['pretest' => 'diagnostic pretests are quiz modules']);
+		}
+		if ($pretest && array_key_exists('required', $data) && $required) {
+			throw new ValidationException(['required' => 'diagnostic pretests are excluded from completion requirements']);
+		}
+		$module->setRequired($pretest ? 0 : ($required ? 1 : 0));
+		$module->setPretest($pretest ? 1 : 0);
 		$module->setMinDwellSeconds(isset($data['min_dwell_seconds']) ? max(0, (int)$data['min_dwell_seconds']) : 0);
 		$payload = (array)($data['payload'] ?? []);
 		$this->validatePayload($kind, $payload);
@@ -70,11 +79,24 @@ class ModuleService
 			}
 			$module->setTitle($title);
 		}
-		foreach (['required', 'min_dwell_seconds'] as $key) {
-			if (array_key_exists($key, $data)) {
-				$setter = 'set' . str_replace(' ', '', ucwords(str_replace('_', ' ', $key)));
-				$module->$setter(max(0, (int)$data[$key]));
+		if (array_key_exists('required', $data)) {
+			$module->setRequired($this->boolParam($data['required'], 'required') ? 1 : 0);
+		}
+		if (array_key_exists('min_dwell_seconds', $data)) {
+			$module->setMinDwellSeconds(max(0, (int)$data['min_dwell_seconds']));
+		}
+		if (array_key_exists('pretest', $data)) {
+			$pretest = $this->boolParam($data['pretest'], 'pretest');
+			if ($pretest && $module->getKind() !== 'quiz') {
+				throw new ValidationException(['pretest' => 'diagnostic pretests are quiz modules']);
 			}
+			$module->setPretest($pretest ? 1 : 0);
+		}
+		if ($module->getPretest() === 1) {
+			if (array_key_exists('required', $data) && $module->getRequired() === 1) {
+				throw new ValidationException(['required' => 'diagnostic pretests are excluded from completion requirements']);
+			}
+			$module->setRequired(0);
 		}
 		if (array_key_exists('payload', $data)) {
 			$payload = (array)$data['payload'];
@@ -118,6 +140,29 @@ class ModuleService
 				$this->modules->update($module);
 			}
 		}
+	}
+
+	/** JSON boolean coercion: form-style string "false" must not become true. */
+	private function boolParam(mixed $value, string $field): bool
+	{
+		if (is_bool($value)) {
+			return $value;
+		}
+		if (is_int($value)) {
+			if ($value === 0) {
+				return false;
+			}
+			if ($value === 1) {
+				return true;
+			}
+		}
+		if (is_string($value)) {
+			$parsed = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+			if ($parsed !== null) {
+				return $parsed;
+			}
+		}
+		throw new ValidationException([$field => 'boolean expected']);
 	}
 
 	/** @return list<Module> */

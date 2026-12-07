@@ -361,6 +361,7 @@ class CourseApiController extends ApiController
 			'title' => $m->getTitle(),
 			'position' => $m->getPosition(),
 			'required' => $m->getRequired() === 1,
+			'pretest' => $m->getPretest() === 1,
 			'min_dwell_seconds' => $m->getMinDwellSeconds(),
 			'ref_pool_id' => $m->getRefPoolId(),
 			'payload' => json_decode($m->getPayloadJson() ?: '{}', true),
