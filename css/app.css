@@ -2595,6 +2595,11 @@ html.lrc-reduced-motion #content.app-learncheck *::after {
 }
 
 /* Dual-mode lesson editor (§10.9e) */
+.lrc-lesson-field,
+.lrc-lesson-editor-host {
+	width: 100%;
+	min-width: 0;
+}
 .lrc-lesson-editor {
 	display: grid;
 	gap: var(--lrc-space-3, 12px);
@@ -2656,7 +2661,7 @@ html.lrc-reduced-motion #content.app-learncheck *::after {
 	border: 1px dashed var(--color-border-dark);
 	border-radius: var(--lrc-radius-md, 8px);
 	padding: var(--lrc-space-2, 8px);
-	background: color-mix(in srgb, var(--color-warning) 10%, var(--color-main-background));
+	background: var(--lrc-tint-warning);
 }
 .lrc-lesson-editor__raw pre {
 	white-space: pre-wrap;

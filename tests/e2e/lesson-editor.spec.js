@@ -47,7 +47,7 @@ async function createFixture(page, markdown) {
 }
 
 async function deleteCourseQuietly(page, courseId) {
-	if (courseId) await api(page, 'DELETE', `/courses/${courseId}`).catch(() => {});
+	if (courseId) await api(page, 'DELETE', `/courses/${courseId}`).catch((err) => console.warn('learncheck editor course cleanup failed', err));
 }
 
 async function davUrl(page, path) {
@@ -92,7 +92,7 @@ async function deleteDavQuietly(page, path) {
 	if (!path) return;
 	const url = await davUrl(page, path).catch(() => '');
 	if (!url) return;
-	await page.evaluate((url) => fetch(url, { method: 'DELETE', credentials: 'same-origin', headers: { requesttoken: window.OC?.requestToken || '' } }).catch(() => {}), url);
+	await page.evaluate((url) => fetch(url, { method: 'DELETE', credentials: 'same-origin', headers: { requesttoken: window.OC?.requestToken || '' } }).catch((err) => console.warn('learncheck editor DAV cleanup failed', err)), url);
 }
 
 function occ(args) {
@@ -199,7 +199,7 @@ test.describe('dual-mode lesson editor', () => {
 			expect(saved.payload.body_markdown).not.toContain('onclick');
 		} finally {
 			await deleteCourseQuietly(page, courseId);
-			if (originalPrefs.status === 200) await api(page, 'PUT', '/me/preferences', { preferences: originalPrefs.body.preferences || {} }).catch(() => {});
+			if (originalPrefs.status === 200) await api(page, 'PUT', '/me/preferences', { preferences: originalPrefs.body.preferences || {} }).catch((err) => console.warn('learncheck editor preference restore failed', err));
 		}
 	});
 
@@ -227,7 +227,7 @@ test.describe('dual-mode lesson editor', () => {
 			await expect(page.locator('.lrc-lesson-editor__markdown')).toHaveValue('Manual **markdown**\n\n- direct\n');
 		} finally {
 			await deleteCourseQuietly(page, courseId);
-			if (originalPrefs.status === 200) await api(page, 'PUT', '/me/preferences', { preferences: originalPrefs.body.preferences || {} }).catch(() => {});
+			if (originalPrefs.status === 200) await api(page, 'PUT', '/me/preferences', { preferences: originalPrefs.body.preferences || {} }).catch((err) => console.warn('learncheck editor preference restore failed', err));
 		}
 	});
 
@@ -336,7 +336,7 @@ test.describe('dual-mode lesson editor', () => {
 			expect(streamed.contentRange).toMatch(/^bytes 0-0\/\d+$/);
 			expect(streamed.acceptRanges).toBe('bytes');
 		} finally {
-			if (mediaId) await api(page, 'DELETE', `/media/${mediaId}`).catch(() => {});
+			if (mediaId) await api(page, 'DELETE', `/media/${mediaId}`).catch((err) => console.warn('learncheck editor media cleanup failed', err));
 			await deleteCourseQuietly(page, courseId);
 			await deleteDavQuietly(page, mediaPath);
 		}
@@ -395,7 +395,7 @@ test.describe('dual-mode lesson editor', () => {
 				await api(page, 'POST', '/settings/toggles', {
 					allow_external_media: originalToggles.allow_external_media === true,
 					editor_default: originalToggles.editor_default,
-				}).catch(() => {});
+				}).catch((err) => console.warn('learncheck editor settings restore failed', err));
 			}
 			if (page) await deleteCourseQuietly(page, courseId);
 			if (session) await session.context.close().catch(() => {});

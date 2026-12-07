@@ -121,9 +121,12 @@
 		return out.filter(function (part) { return part !== ''; }).join('\n\n') + (out.length ? '\n' : '');
 	}
 
-	function mediaFileUrl(id) {
-		var path = '/apps/learncheck/api/v1/media/file/' + encodeURIComponent(String(id));
+	function generateAppUrl(path) {
 		return typeof window !== 'undefined' && window.OC && OC.generateUrl ? OC.generateUrl(path) : path;
+	}
+
+	function mediaFileUrl(id) {
+		return generateAppUrl('/apps/learncheck/api/v1/media/file/' + encodeURIComponent(String(id)));
 	}
 
 	function escapeHtml(s) {
