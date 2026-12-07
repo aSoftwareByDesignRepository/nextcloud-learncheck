@@ -243,6 +243,7 @@ class LearnApiController extends ApiController
 		return $this->json([
 			'xp' => $this->gamification->xpFor($uid),
 			'streak' => $this->gamification->streak($uid),
+			'freezes' => $this->gamification->freezeStatus($uid),
 			'ledger' => array_map(fn ($e) => [
 				'kind' => $e->getKind(),
 				'points' => $e->getPoints(),

@@ -618,6 +618,75 @@
       ],
       "mobile": null,
       "mobileReason": "misconception taxonomy authoring is web-only in v1; companions only consume additive feedback metadata"
+    },
+    {
+      "id": "streak-freeze-status",
+      "param": "freezes",
+      "description": "Learner stats expose the server-owned streak-freeze economy as additive freeze status. Web and companion render the same available count only after a freeze was earned or used; neither client derives or mutates the economy locally.",
+      "errorCodes": [],
+      "server": [
+        {
+          "file": "lib/Controller/LearnApiController.php",
+          "needles": [
+            "'freezes' => $this->gamification->freezeStatus($uid)"
+          ]
+        },
+        {
+          "file": "lib/Controller/CompanionApiController.php",
+          "needles": [
+            "'freezes' => $this->gamification->freezeStatus($uid)"
+          ]
+        },
+        {
+          "file": "lib/Service/GamificationService.php",
+          "needles": [
+            "freezeStatus",
+            "freeze_earned",
+            "freeze_used"
+          ]
+        }
+      ],
+      "web": [
+        {
+          "file": "js/pages/dashboard.js",
+          "needles": [
+            "streak-freezes",
+            "streak shields",
+            "freezes.available"
+          ]
+        },
+        {
+          "file": "templates/dashboard.php",
+          "needles": [
+            "lrc-shield-icon-template",
+            "IconCatalog::render('shield')"
+          ]
+        }
+      ],
+      "mobile": [
+        {
+          "file": "src/screens/HomeScreen.tsx",
+          "needles": [
+            "streakFreezes",
+            "freezeStatus.available",
+            "stats?.freezes"
+          ]
+        },
+        {
+          "file": "src/types.ts",
+          "needles": [
+            "StreakFreezeStatus",
+            "freezes?"
+          ]
+        },
+        {
+          "file": "src/screens/__tests__/HomeScreen.test.tsx",
+          "needles": [
+            "1 streak shield",
+            "does not invent a zero shield"
+          ]
+        }
+      ]
     }
   ]
 }

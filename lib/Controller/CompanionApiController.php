@@ -371,6 +371,7 @@ class CompanionApiController extends Controller
 		return new JSONResponse([
 			'xp' => $this->gamification->xpFor($uid),
 			'streak' => $this->gamification->streak($uid),
+			'freezes' => $this->gamification->freezeStatus($uid),
 			'profile' => $this->gamification->profile($uid),
 			'obligations' => array_map(fn ($o) => [
 				'assignment_id' => $o->getAssignmentId(),

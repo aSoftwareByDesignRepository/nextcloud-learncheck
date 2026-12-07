@@ -701,6 +701,17 @@
 	background: var(--lrc-bg-soft, var(--color-main-background));
 }
 
+#app-content.lrc-app .lrc-progress-strip__icon {
+	display: inline-flex;
+	align-items: center;
+	align-self: center;
+}
+
+#app-content.lrc-app .lrc-progress-strip__icon .lrc-icon {
+	width: var(--lrc-icon-md, 1.125rem);
+	height: var(--lrc-icon-md, 1.125rem);
+}
+
 #app-content.lrc-app .lrc-progress-strip__value {
 	font-size: var(--lrc-fs-xl, 1.5rem);
 	font-weight: 700;

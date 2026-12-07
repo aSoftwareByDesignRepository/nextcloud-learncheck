@@ -270,4 +270,47 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertNotSame($data['pack_version'], $controller->pack(7)->getData()['pack_version']);
 	}
 
+
+	public function testStatsExposesTopLevelStreakFreezeStatus(): void
+	{
+		$request = $this->createMock(IRequest::class);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('learner1');
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+
+		$gamification = $this->createMock(GamificationService::class);
+		$gamification->method('xpFor')->willReturn(42);
+		$gamification->method('streak')->willReturn(7);
+		$gamification->method('freezeStatus')->willReturn(['earned' => 2, 'used' => 1, 'available' => 1]);
+		$gamification->method('profile')->willReturn(['xp' => 42, 'streak' => 7]);
+		$obligations = $this->createMock(ObligationService::class);
+		$obligations->method('openFor')->with('learner1')->willReturn([]);
+
+		$controller = new CompanionApiController(
+			$request,
+			$session,
+			$this->createMock(AccessControlService::class),
+			$this->createMock(CourseService::class),
+			$this->createMock(QuestionService::class),
+			$this->createMock(CardStateService::class),
+			$this->createMock(AttemptService::class),
+			$gamification,
+			$obligations,
+			$this->createMock(ModuleService::class),
+			$this->createMock(LicenseService::class),
+			$this->createMock(SettingsService::class),
+			$this->createMock(SynceventMapper::class),
+			$this->createMock(ResponseMapper::class),
+			$this->createMock(PreferenceService::class),
+			$this->createMock(IDBConnection::class),
+		);
+
+		$data = $controller->stats()->getData();
+		$this->assertSame(42, $data['xp']);
+		$this->assertSame(7, $data['streak']);
+		$this->assertSame(['earned' => 2, 'used' => 1, 'available' => 1], $data['freezes']);
+		$this->assertSame(['xp' => 42, 'streak' => 7], $data['profile']);
+	}
+
 }

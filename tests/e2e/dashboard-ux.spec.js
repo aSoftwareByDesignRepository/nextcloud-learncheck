@@ -192,6 +192,27 @@ test.describe('dashboard user experience', () => {
 		await expect(row).toHaveAttribute('href', /\/apps\/learncheck\/course\/7$/);
 	});
 
+	test('earned streak freezes render as a shield stat without relying on copy', async ({ page }) => {
+		await page.route('**/api/v1/me/stats', async (route) => {
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					xp: 20,
+					streak: 8,
+					freezes: { earned: 2, used: 1, available: 1 },
+					ledger: [],
+					obligations: [],
+				}),
+			});
+		});
+		await openDashboard(page);
+		const freezeStat = page.locator('[data-stat="streak-freezes"]');
+		await expect(freezeStat).toBeVisible();
+		await expect(freezeStat.locator('.lrc-progress-strip__value')).toHaveText('1');
+		await expect(freezeStat.locator('svg')).toHaveCount(1);
+	});
+
 	test('learner privacy opt-outs hide XP and streak without hiding required work count', async ({ page }) => {
 		await page.route('**/api/v1/me/preferences', async (route) => {
 			await route.fulfill({

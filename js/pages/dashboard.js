@@ -72,19 +72,37 @@
 		}, [el('span', { class: 'lrc-progress-bar__fill', style: 'width: ' + value + '%' })]);
 	}
 
-	function statItem(value, label) {
-		return el('li', { class: 'lrc-progress-strip__item' }, [
-			el('span', { class: 'lrc-progress-strip__value', text: String(value) }),
-			el('span', { class: 'lrc-progress-strip__label', text: label })
-		]);
+	function shieldIcon() {
+		var template = document.getElementById('lrc-shield-icon-template');
+		if (!template || !template.content || !template.content.firstElementChild) return null;
+		return template.content.firstElementChild.cloneNode(true);
+	}
+
+	function statItem(value, label, icon, statName) {
+		var children = [];
+		if (icon) {
+			children.push(el('span', { class: 'lrc-progress-strip__icon', 'aria-hidden': 'true' }, [icon]));
+		}
+		children.push(el('span', { class: 'lrc-progress-strip__value', text: String(value) }));
+		children.push(el('span', { class: 'lrc-progress-strip__label', text: label }));
+		var attrs = { class: 'lrc-progress-strip__item' };
+		if (statName) attrs['data-stat'] = statName;
+		return el('li', attrs, children);
 	}
 
 	function renderStats(stats, prefs) {
 		var vis = visibility(prefs || {});
 		var items = [];
-		if (vis.xp) items.push(statItem(stats.xp || 0, t('XP earned')));
-		if (vis.streaks) items.push(statItem(stats.streak || 0, t('day streak')));
-		items.push(statItem((stats.obligations || []).length, t('tasks due')));
+		if (vis.xp) items.push(statItem(stats.xp || 0, t('XP earned'), null, 'xp'));
+		if (vis.streaks) {
+			items.push(statItem(stats.streak || 0, t('day streak'), null, 'streak'));
+			var freezes = stats.freezes || {};
+			if ((freezes.earned || 0) > 0 || (freezes.used || 0) > 0) {
+				var available = freezes.available || 0;
+				items.push(statItem(available, available === 1 ? t('streak shield') : t('streak shields'), shieldIcon(), 'streak-freezes'));
+			}
+		}
+		items.push(statItem((stats.obligations || []).length, t('tasks due'), null, 'tasks-due'));
 		statsHost.textContent = '';
 		items.forEach(function (item) { statsHost.appendChild(item); });
 		statsHost.hidden = items.length === 0;

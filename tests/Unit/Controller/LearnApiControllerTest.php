@@ -50,6 +50,7 @@ final class LearnApiControllerTest extends TestCase
 		$gamification = $this->createMock(GamificationService::class);
 		$gamification->method('xpFor')->willReturn(0);
 		$gamification->method('streak')->willReturn(0);
+		$gamification->method('freezeStatus')->willReturn(['earned' => 1, 'used' => 0, 'available' => 1]);
 		$gamification->method('history')->willReturn([]);
 		return new LearnApiController(
 			$this->createMock(IRequest::class),
@@ -99,6 +100,7 @@ final class LearnApiControllerTest extends TestCase
 		$courses->method('canView')->with('learner1', $course)->willReturn(true);
 
 		$data = $this->controller($obligations, $assignments, $courses)->myStats()->getData();
+		$this->assertSame(['earned' => 1, 'used' => 0, 'available' => 1], $data['freezes']);
 		$this->assertSame('Annual safety refresh', $data['obligations'][0]['assignment_title']);
 		$this->assertSame(7, $data['obligations'][0]['course_id']);
 		$this->assertSame('Safety basics', $data['obligations'][0]['course_title']);

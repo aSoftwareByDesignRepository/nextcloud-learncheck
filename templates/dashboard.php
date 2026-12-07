@@ -15,6 +15,7 @@
 	</div>
 
 	<ul id="lrc-dashboard-stats" class="lrc-progress-strip" aria-label="<?php p($l->t('Your learning progress')); ?>" hidden></ul>
+	<template id="lrc-shield-icon-template"><?php print_unescaped(\OCA\LearnCheck\Service\IconCatalog::render('shield')); ?></template>
 
 	<div class="lrc-dashboard__grid">
 		<section id="lrc-dashboard-due" class="lrc-card lrc-home-card" aria-label="<?php p($l->t('Due work')); ?>"></section>

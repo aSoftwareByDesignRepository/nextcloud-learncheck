@@ -1360,6 +1360,8 @@ OC.L10N.register(
 	"set it on this instance" : "set it on this instance",
 	"single-choice needs exactly one correct option" : "single-choice needs exactly one correct option",
 	"stem required" : "stem required",
+	"streak shield" : "streak shield",
+	"streak shields" : "streak shields",
 	"string expected" : "string expected",
 	"target must belong to the same course" : "target must belong to the same course",
 	"target required (max 191 chars)" : "target required (max 191 chars)",
