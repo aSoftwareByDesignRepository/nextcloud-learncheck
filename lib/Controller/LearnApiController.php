@@ -10,6 +10,7 @@ use OCA\LearnCheck\Service\AccessControlService;
 use OCA\LearnCheck\Service\AttemptService;
 use OCA\LearnCheck\Service\CardStateService;
 use OCA\LearnCheck\Service\CompletionService;
+use OCA\LearnCheck\Service\FlashcardReviewService;
 use OCA\LearnCheck\Service\GamificationService;
 use OCA\LearnCheck\Service\MisconceptionFeedbackService;
 use OCA\LearnCheck\Service\ModuleService;
@@ -45,6 +46,7 @@ class LearnApiController extends ApiController
 		private readonly PreferenceService $preferences,
 		private readonly MisconceptionFeedbackService $misconceptionFeedback,
 		private readonly AssignmentMapper $assignmentMapper,
+		private readonly FlashcardReviewService $flashcardReviews,
 	) {
 		parent::__construct($request, $userSession, $access);
 	}
@@ -166,7 +168,11 @@ class LearnApiController extends ApiController
 				'recall_first' => $this->attempts->recallFirstForQuestion($q),
 			];
 		}
-		return $this->json(['queue' => $queue, 'count' => count($queue)]);
+		return $this->json([
+			'queue' => $queue,
+			'count' => count($queue),
+			'confidence_enabled' => $this->preferences->get($this->uid(), 'confidence_capture') === '1',
+		]);
 	}
 
 	#[NoAdminRequired]
@@ -180,28 +186,39 @@ class LearnApiController extends ApiController
 		if ($uuid !== '' && !preg_match('/^[A-Za-z0-9_-]{8,64}$/', $uuid)) {
 			throw new \OCA\LearnCheck\Exception\DomainException('bad_client_uuid', 'client_uuid must be 8-64 chars', 422);
 		}
+		$confidence = $this->intParam('confidence');
+		if ($confidence !== null && ($confidence < 0 || $confidence > 2)) {
+			throw new \OCA\LearnCheck\Exception\ValidationException(['confidence' => '0..2 (low, medium, high)']);
+		}
+		$recallRaw = $this->request->getParam('recall');
+		if ($recallRaw !== null && !is_array($recallRaw)) {
+			throw new \OCA\LearnCheck\Exception\ValidationException(['recall' => 'recall must be an object']);
+		}
 		$q = $this->questions->requireQuestion($this->uid(), $questionId);
+		$recall = RecallMetadata::normalize(is_array($recallRaw) ? $recallRaw : null, (string)$q->getType(), false);
 		$pool = $this->questions->requirePool($this->uid(), (int)$q->getPoolId());
 		if (in_array((int)$pool->getId(), $this->modules->examPoolIds((int)$pool->getCourseId()), true)) {
 			throw new \OCA\LearnCheck\Exception\DomainException('exam_pool_practice_forbidden', 'Questions bound to an exam stay out of practice', 422);
 		}
-		// client_uuid dedupes the WHOLE operation via the ledger's unique
-		// index — claimed atomically before side effects, so a concurrent
-		// retry can never move the card twice or re-award XP (edge 14).
-		if ($uuid !== '') {
-			if (!$this->gamification->recordReviewClaimed($this->uid(), $questionId, $correct, (int)$pool->getCourseId(), $uuid)) {
-				$cs = $this->cards->findForUserQuestion($this->uid(), $questionId);
-				return $this->json([
-					'box' => $cs?->getBox(),
-					'due_at' => $cs?->getDueAt()?->format('c'),
-					'deduplicated' => true,
-				]);
-			}
-		} else {
-			$this->gamification->recordReview($this->uid(), $questionId, $correct, (int)$pool->getCourseId(), null);
+		// The review service owns the atomic ledger claim + immutable response
+		// fact + card transition. client_uuid dedupes the WHOLE operation, so a
+		// concurrent retry can never move the card twice, re-award XP, or write
+		// duplicate calibration evidence (edge 14, NN-02).
+		$result = $this->flashcardReviews->record(
+			$this->uid(),
+			$questionId,
+			$correct,
+			(int)$pool->getCourseId(),
+			$uuid !== '' ? $uuid : null,
+			$confidence,
+			$recall,
+		);
+		$cs = $result['state'];
+		$out = ['box' => $cs?->getBox(), 'due_at' => $cs?->getDueAt()?->format('c')];
+		if ($result['deduplicated']) {
+			$out['deduplicated'] = true;
 		}
-		$cs = $this->cards->applyResult($this->uid(), $questionId, $correct);
-		return $this->json(['box' => $cs->getBox(), 'due_at' => $cs->getDueAt()->format('c')]);
+		return $this->json($out);
 	}
 
 	#[NoAdminRequired]

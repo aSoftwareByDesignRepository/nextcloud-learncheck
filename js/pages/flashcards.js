@@ -7,7 +7,7 @@
 	var courseId = root.dataset.courseId;
 	var state = {
 		queue: [], idx: 0, flipped: false, reviewed: 0, known: 0, missed: 0,
-		nextDue: null, answering: false
+		nextDue: null, answering: false, confidence: null, confidenceEnabled: false
 	};
 
 	function text(v) {
@@ -71,6 +71,41 @@
 		refresh.focus();
 	}
 
+	function confidenceView() {
+		if (!state.confidenceEnabled) return null;
+		var fs = el('fieldset', { class: 'lrc-confidence' });
+		fs.addEventListener('click', function (ev) { ev.stopPropagation(); });
+		fs.appendChild(el('legend', { class: 'lrc-confidence__legend', text: t('How confident are you?') }));
+		fs.appendChild(el('p', { class: 'lrc-hint', text: t('Optional — skip if you prefer.') }));
+		var row = el('div', { class: 'lrc-confidence__row' });
+		[
+			[0, t('Guessing')],
+			[1, t('Unsure')],
+			[2, t('Sure')]
+		].forEach(function (pair) {
+			var value = pair[0];
+			var selected = state.confidence === value;
+			var btn = el('button', {
+				class: 'lrc-confidence__chip' + (selected ? ' is-selected' : ''),
+				type: 'button',
+				'aria-pressed': selected ? 'true' : 'false',
+				text: pair[1]
+			});
+			btn.addEventListener('click', function (ev) {
+				ev.stopPropagation();
+				state.confidence = state.confidence === value ? null : value;
+				Array.prototype.forEach.call(row.children, function (chip, i) {
+					var on = state.confidence === [0, 1, 2][i];
+					chip.classList.toggle('is-selected', on);
+					chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+				});
+			});
+			row.appendChild(btn);
+		});
+		fs.appendChild(row);
+		return fs;
+	}
+
 	function render() {
 		var card = document.getElementById('lrc-fc-card');
 		var actions = document.getElementById('lrc-fc-actions');
@@ -87,6 +122,8 @@
 		if (!state.flipped) {
 			card.appendChild(el('p', { class: 'lrc-flashcard__stem', text: q.stem }));
 			card.appendChild(el('p', { class: 'lrc-hint', text: t('Think of the answer, then show it.') }));
+			var confidence = confidenceView();
+			if (confidence) card.appendChild(confidence);
 			card.onclick = function () { state.flipped = true; render(); };
 			var flip = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Show answer') });
 			flip.addEventListener('click', function () { state.flipped = true; render(); });
@@ -125,7 +162,13 @@
 		if (!q._uuid) {
 			q._uuid = (window.crypto && crypto.randomUUID) ? ('fc-' + crypto.randomUUID().replace(/-/g, '')).slice(0, 64) : ('fc-' + Date.now() + '-' + state.idx).slice(0, 64);
 		}
-		LRC.api('/questions/' + q.question_id + '/review', { method: 'POST', json: { correct: correct, client_uuid: q._uuid } })
+		var body = {
+			correct: correct,
+			client_uuid: q._uuid,
+			recall: { mode: 'self_grade', committed: true, options_revealed: true }
+		};
+		if (state.confidenceEnabled && state.confidence !== null) body.confidence = state.confidence;
+		LRC.api('/questions/' + q.question_id + '/review', { method: 'POST', json: body })
 			.then(function (r) {
 				state.answering = false;
 				state.reviewed++;
@@ -133,6 +176,7 @@
 				rememberDue(r && r.due_at);
 				state.idx++;
 				state.flipped = false;
+				state.confidence = null;
 				render();
 			})
 			.catch(function (e) {
@@ -149,6 +193,8 @@
 		document.getElementById('lrc-fc-progress').textContent = t('Loading…');
 		LRC.api('/courses/' + courseId + '/cardqueue').then(function (r) {
 			state.queue = r.queue || [];
+			state.confidenceEnabled = r.confidence_enabled === true;
+			state.confidence = null;
 			state.idx = 0;
 			state.flipped = false;
 			state.reviewed = 0;

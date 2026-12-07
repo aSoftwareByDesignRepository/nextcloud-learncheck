@@ -18,6 +18,7 @@ use OCA\LearnCheck\Service\AttemptService;
 use OCA\LearnCheck\Service\CardStateService;
 use OCA\LearnCheck\Service\CompletionService;
 use OCA\LearnCheck\Service\CourseService;
+use OCA\LearnCheck\Service\FlashcardReviewService;
 use OCA\LearnCheck\Service\GamificationService;
 use OCA\LearnCheck\Service\MisconceptionFeedbackService;
 use OCA\LearnCheck\Service\ModuleService;
@@ -42,6 +43,8 @@ final class LearnApiControllerTest extends TestCase
 		?QuestionService $questions = null,
 		?ScoringService $scoring = null,
 		?AttemptService $attempts = null,
+		?FlashcardReviewService $flashcardReviews = null,
+		?IRequest $request = null,
 	): LearnApiController {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('learner1');
@@ -53,7 +56,7 @@ final class LearnApiControllerTest extends TestCase
 		$gamification->method('freezeStatus')->willReturn(['earned' => 1, 'used' => 0, 'available' => 1]);
 		$gamification->method('history')->willReturn([]);
 		return new LearnApiController(
-			$this->createMock(IRequest::class),
+			$request ?? $this->createMock(IRequest::class),
 			$session,
 			$this->createMock(AccessControlService::class),
 			$attempts ?? $this->createMock(AttemptService::class),
@@ -68,6 +71,7 @@ final class LearnApiControllerTest extends TestCase
 			$this->createMock(PreferenceService::class),
 			$this->createMock(MisconceptionFeedbackService::class),
 			$assignmentMapper,
+			$flashcardReviews ?? $this->createMock(FlashcardReviewService::class),
 		);
 	}
 
@@ -209,6 +213,58 @@ final class LearnApiControllerTest extends TestCase
 		$this->assertSame('2026-03-04T12:30:00+00:00', $data['attempt']['submitted_at']);
 		$this->assertTrue($data['attempt']['review_mode']);
 		$this->assertSame(21, $data['attempt']['questions'][0]['question_id']);
+	}
+
+	public function testReviewCardPassesConfidenceAndSelfGradeRecallIntoDurableReviewService(): void
+	{
+		$uuid = 'fcvalid123456789';
+		$recall = ['mode' => 'self_grade', 'committed' => true, 'options_revealed' => true];
+		$request = $this->createMock(IRequest::class);
+		$request->method('getParam')->willReturnCallback(static function (string $name, mixed $default = null) use ($uuid, $recall) {
+			return [
+				'correct' => true,
+				'client_uuid' => $uuid,
+				'confidence' => 2,
+				'recall' => $recall,
+			][$name] ?? $default;
+		});
+
+		$question = new Question();
+		$question->setId(21);
+		$question->setPoolId(10);
+		$question->setType('single');
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setCourseId(7);
+		$questions = $this->createMock(QuestionService::class);
+		$questions->method('requireQuestion')->with('learner1', 21)->willReturn($question);
+		$questions->method('requirePool')->with('learner1', 10)->willReturn($pool);
+		$modules = $this->createMock(ModuleService::class);
+		$modules->method('examPoolIds')->with(7)->willReturn([]);
+		$state = new Cardstate();
+		$state->setBox(2);
+		$state->setDueAt(new \DateTime('2026-12-08T08:00:00+00:00'));
+		$reviews = $this->createMock(FlashcardReviewService::class);
+		$reviews->expects($this->once())
+			->method('record')
+			->with('learner1', 21, true, 7, $uuid, 2, $recall)
+			->willReturn(['state' => $state, 'deduplicated' => false]);
+
+		$data = $this->controller(
+			$this->createMock(ObligationService::class),
+			$this->createMock(AssignmentMapper::class),
+			$this->createMock(CourseService::class),
+			null,
+			$modules,
+			$questions,
+			null,
+			null,
+			$reviews,
+			$request,
+		)->reviewCard(21)->getData();
+
+		$this->assertSame(2, $data['box']);
+		$this->assertSame('2026-12-08T08:00:00+00:00', $data['due_at']);
 	}
 
 }

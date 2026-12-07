@@ -67,6 +67,17 @@ class ResponseMapper extends LrcMapper
 		}
 	}
 
+	public function findByClientUuid(string $clientUuid): ?Response
+	{
+		$qb = $this->effectiveQuery();
+		$qb->where($qb->expr()->eq('r.client_uuid', $qb->createNamedParameter($clientUuid)));
+		try {
+			return $this->findEntity($qb);
+		} catch (DoesNotExistException) {
+			return null;
+		}
+	}
+
 	/**
 	 * Raw correctness counts feeding the server-internal adaptive-practice
 	 * difficulty signal. This deliberately mirrors pool-health numerator

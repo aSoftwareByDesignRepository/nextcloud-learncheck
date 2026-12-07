@@ -138,6 +138,104 @@
    ]
   },
   {
+   "id": "card-review-recall",
+   "param": "recall",
+   "description": "Flashcard self-reviews persist self_grade recall metadata without raw recall_text; web and companion clients use the same mode/committed/options_revealed shape.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Controller/LearnApiController.php",
+     "needles": [
+      "RecallMetadata::normalize",
+      "flashcardReviews"
+     ]
+    },
+    {
+     "file": "lib/Service/FlashcardReviewService.php",
+     "needles": [
+      "setRecall",
+      "recall"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/flashcards.js",
+     "needles": [
+      "mode: 'self_grade'",
+      "options_revealed"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/screens/SessionScreen.tsx",
+     "needles": [
+      "mode: 'self_grade'",
+      "recall:"
+     ]
+    },
+    {
+     "file": "src/api/client.ts",
+     "needles": [
+      "recall?: RecallMetadata",
+      "metadata.recall"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-review-confidence",
+   "param": "confidence",
+   "description": "Flashcard self-reviews may carry the same optional pre-feedback confidence 0/1/2 as practice responses; the web flashcard UI collects it only when the server-enabled learner preference is on, and the durable review write stores NULL when skipped.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Controller/LearnApiController.php",
+     "needles": [
+      "confidence",
+      "flashcardReviews"
+     ]
+    },
+    {
+     "file": "lib/Service/FlashcardReviewService.php",
+     "needles": [
+      "setConfidence",
+      "confidence"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/flashcards.js",
+     "needles": [
+      "body.confidence",
+      "confidence_enabled"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/screens/SessionScreen.tsx",
+     "needles": [
+      "confidence",
+      "isFlashcard"
+     ]
+    },
+    {
+     "file": "src/api/client.ts",
+     "needles": [
+      "metadata.confidence",
+      "confidence"
+     ]
+    }
+   ]
+  },
+  {
    "id": "ai-master-acknowledgement",
    "param": "ai_acknowledge",
    "description": "POST /api/v1/settings/toggles with ai_master_enabled=1 requires ai_acknowledge=1 while no ack is recorded — the settings AI section renders the notice checkbox under the same condition (!ai_ack_recorded).",
