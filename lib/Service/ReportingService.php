@@ -7,6 +7,7 @@ namespace OCA\LearnCheck\Service;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
 use OCA\LearnCheck\Db\Assignment;
+use OCA\LearnCheck\Support\CalibrationInsight;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IURLGenerator;
@@ -168,6 +169,7 @@ class ReportingService
 			'modules' => $rows,
 			'attempts' => $attempts,
 			'certificates' => $completions,
+			'calibration' => $this->calibrationInsight($uid),
 			'streak_days' => $this->streakDays($uid),
 		];
 	}
@@ -226,6 +228,34 @@ class ReportingService
 		}
 		unset($row);
 		return $out;
+	}
+
+	/**
+	 * L4 transcript calibration curve + tag-level overconfidence insight.
+	 * Effective correctness mirrors the immutable-fact/review-verdict contract:
+	 * an accepted free-text review counts as correct, a rejected one as wrong.
+	 */
+	private function calibrationInsight(string $uid): array
+	{
+		$rows = $this->query(
+			'SELECT q.tags, r.confidence,'
+			. " CASE WHEN rev.verdict = 'accepted' THEN 1 WHEN rev.verdict = 'rejected' THEN 0 ELSE r.correct END AS effective_correct"
+			. ' FROM *PREFIX*lrc_response r'
+			. ' JOIN *PREFIX*lrc_question q ON q.id = r.question_id'
+			. ' LEFT JOIN *PREFIX*lrc_review rev ON rev.response_id = r.id'
+			. ' WHERE r.user_id = ? AND r.confidence IS NOT NULL',
+			[$uid]
+		);
+		$state = CalibrationInsight::init();
+		foreach ($rows as $row) {
+			CalibrationInsight::add(
+				$state,
+				$row['confidence'] === null ? null : (int)$row['confidence'],
+				$row['effective_correct'] === null ? null : (int)$row['effective_correct'],
+				CalibrationInsight::tagsFromJson(isset($row['tags']) ? (string)$row['tags'] : null)
+			);
+		}
+		return CalibrationInsight::finish($state);
 	}
 
 	/** Current consecutive-day learning streak from the append-only XP ledger. */
@@ -983,6 +1013,24 @@ class ReportingService
 			['', 8, false],
 			['Current streak: ' . $t['streak_days'] . ' day(s)', 11, true],
 		];
+		if (isset($t['calibration']) && is_array($t['calibration'])) {
+			$cal = $t['calibration'];
+			$lines[] = ['Calibration confidence answers: ' . ($cal['confidence_answers'] ?? 0), 10, true];
+			if (($cal['sufficient_data'] ?? false)) {
+				foreach (($cal['buckets'] ?? []) as $bucket) {
+					$accuracy = $bucket['accuracy'] === null ? 'no data' : round($bucket['accuracy'] * 100, 1) . '% correct';
+					$lines[] = ['  ' . ucfirst((string)$bucket['label']) . ' confidence: ' . $accuracy . ' across ' . $bucket['answers'] . ' answers.', 9, false];
+				}
+			}
+			if (($cal['sufficient_data'] ?? false) && ($cal['overconfident_tags'] ?? []) !== []) {
+				$lines[] = ['Overconfident topics:', 10, true];
+				foreach ($cal['overconfident_tags'] as $tag) {
+					$lines[] = ['  ' . $tag['tag'] . ': ' . $tag['confident_wrong'] . ' of ' . $tag['high_confidence_answers'] . ' high-confidence answers wrong', 9, false];
+				}
+			} elseif (!($cal['sufficient_data'] ?? false)) {
+				$lines[] = ['Tag-level calibration unlocks after ' . ($cal['required_confidence_answers'] ?? 30) . ' confidence-marked answers.', 9, false];
+			}
+		}
 		foreach ($t['courses'] as $c) {
 			$lines[] = [
 				(string)$c['course_title'] . ' — progress ' . $c['progress_pct'] . '%, mastery '

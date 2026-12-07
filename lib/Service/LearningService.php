@@ -14,6 +14,7 @@ use OCA\LearnCheck\Db\Studyplan;
 use OCA\LearnCheck\Db\StudyplanMapper;
 use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Exception\ValidationException;
+use OCA\LearnCheck\Support\CalibrationInsight;
 
 /**
  * v1.1 learning-science surface: weak-spot analytics, calibration,
@@ -94,47 +95,32 @@ class LearningService
 		return array_slice($rows, 0, max(1, min(100, $limit)));
 	}
 
-	/** Calibration by confidence bucket (v1.1 F4). */
+	/** Calibration by confidence bucket plus L4 tag-level overconfidence insight. */
 	public function calibration(string $uid, int $courseId): array
 	{
 		$this->courses->requireVisible($uid, $courseId);
 		$courseQuestions = $this->activeQuestions($courseId);
-		$buckets = [
-			'0' => ['label' => 'low', 'answers' => 0, 'correct' => 0],
-			'1' => ['label' => 'medium', 'answers' => 0, 'correct' => 0],
-			'2' => ['label' => 'high', 'answers' => 0, 'correct' => 0],
-		];
+		$state = CalibrationInsight::init();
 		$elapsed = ['sum' => 0, 'n' => 0];
 		foreach ($this->responses->findForUser($uid, 2000) as $r) {
-			if (!isset($courseQuestions[(int)$r->getQuestionId()])) {
+			$qid = (int)$r->getQuestionId();
+			if (!isset($courseQuestions[$qid])) {
 				continue;
 			}
-			$c = $r->getConfidence();
-			if ($c !== null && isset($buckets[(string)$c]) && $r->getCorrect() !== null) {
-				$buckets[(string)$c]['answers']++;
-				$buckets[(string)$c]['correct'] += $r->getCorrect() === 1 ? 1 : 0;
-			}
+			CalibrationInsight::add(
+				$state,
+				$r->getConfidence(),
+				$r->getCorrect(),
+				CalibrationInsight::tagsFromJson($courseQuestions[$qid]->getTags())
+			);
 			if ($r->getElapsedMs() !== null) {
 				$elapsed['sum'] += $r->getElapsedMs();
 				$elapsed['n']++;
 			}
 		}
-		$out = [];
-		foreach ($buckets as $key => $b) {
-			$accuracy = $b['answers'] > 0 ? $b['correct'] / $b['answers'] : null;
-			$expected = ((int)$key + 1) / 3;
-			$out[] = [
-				'confidence' => (int)$key,
-				'label' => $b['label'],
-				'answers' => $b['answers'],
-				'accuracy' => $accuracy === null ? null : round($accuracy, 4),
-				'calibration_gap' => $accuracy === null ? null : round($accuracy - $expected, 4),
-			];
-		}
-		return [
-			'buckets' => $out,
-			'avg_answer_seconds' => $elapsed['n'] > 0 ? round($elapsed['sum'] / $elapsed['n'] / 1000, 2) : null,
-		];
+		$out = CalibrationInsight::finish($state);
+		$out['avg_answer_seconds'] = $elapsed['n'] > 0 ? round($elapsed['sum'] / $elapsed['n'] / 1000, 2) : null;
+		return $out;
 	}
 
 	/** Upsert the one active study plan per user+course; the server owns pace. */

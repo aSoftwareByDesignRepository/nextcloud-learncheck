@@ -342,7 +342,29 @@ final class LearningServiceTest extends TestCase
 		$this->assertNull($result['avg_answer_seconds']);
 	}
 
-	// ── saveStudyPlan / deleteStudyPlan ───────────────────────────
+	public function testCalibrationExposesOverconfidentTagsOnlyAtEvidenceThreshold(): void
+	{
+		$question = $this->question(1);
+		$question->setTags(json_encode(['safety', 'fire']));
+		$this->seedPool([$question]);
+		$rows = [];
+		for ($i = 0; $i < 28; $i++) {
+			$rows[] = $this->response(1, 1, 1);
+		}
+		$rows[] = $this->response(1, 0, 2);
+		$rows[] = $this->response(1, 0, 2);
+		$this->responses->method('findForUser')->willReturn($rows);
+
+		$result = $this->s->calibration('u1', self::COURSE);
+		$this->assertSame(30, $result['confidence_answers']);
+		$this->assertSame(30, $result['required_confidence_answers']);
+		$this->assertTrue($result['sufficient_data']);
+		$this->assertSame(['fire', 'safety'], array_column($result['overconfident_tags'], 'tag'));
+		$this->assertSame(2, $result['overconfident_tags'][0]['confident_wrong']);
+		$this->assertSame(0.0, $result['overconfident_tags'][0]['high_confidence_accuracy']);
+	}
+
+		// ── saveStudyPlan / deleteStudyPlan ───────────────────────────
 
 	private function todayPlus(string $modify): string
 	{

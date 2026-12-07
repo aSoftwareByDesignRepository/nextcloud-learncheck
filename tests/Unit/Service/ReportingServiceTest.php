@@ -320,6 +320,35 @@ final class ReportingServiceTest extends TestCase
 		);
 	}
 
+	public function testTranscriptIncludesCalibrationCurveAndThresholdGatedTagInsight(): void
+	{
+		$rows = [];
+		for ($i = 0; $i < 28; $i++) {
+			$rows[] = ['tags' => '[]', 'confidence' => 1, 'effective_correct' => 1];
+		}
+		$rows[] = ['tags' => '["safety","fire"]', 'confidence' => 2, 'effective_correct' => 0];
+		$rows[] = ['tags' => '["fire"]', 'confidence' => 2, 'effective_correct' => 0];
+		$this->withSqlRows([
+			['SELECT q.tags, r.confidence,', $rows],
+		]);
+
+		$transcript = $this->service()->transcript('alice');
+		$calibration = $transcript['calibration'];
+		$this->assertSame(30, $calibration['confidence_answers']);
+		$this->assertTrue($calibration['sufficient_data']);
+		$this->assertSame('fire', $calibration['overconfident_tags'][0]['tag']);
+		$this->assertSame(2, $calibration['overconfident_tags'][0]['confident_wrong']);
+		$calibrationSql = '';
+		foreach ($this->sqlLog as $sql) {
+			if (str_contains($sql, 'SELECT q.tags, r.confidence,')) {
+				$calibrationSql = $sql;
+			}
+		}
+		$this->assertStringContainsString('LEFT JOIN oc_lrc_review rev', $calibrationSql);
+		$this->assertStringContainsString("WHEN rev.verdict = 'accepted' THEN 1", $calibrationSql);
+		$this->assertStringContainsString('WHERE r.user_id = ?', $calibrationSql);
+	}
+
 	public function testCsvLinesAreFormulaSafeAndHandleLargeRowCountsIncrementally(): void
 	{
 		$rows = [];

@@ -68,6 +68,30 @@ class ExportApiController extends ApiController
 				'issued', $c['score'] ?? '', $c['issued_at'],
 			];
 		}
+		$calibration = $t['calibration'] ?? [];
+		if ($calibration !== []) {
+			$rows[] = [
+				'calibration', '', 'confidence_answers', 'evidence',
+				$calibration['confidence_answers'] ?? 0,
+				'required:' . ($calibration['required_confidence_answers'] ?? 30),
+			];
+			if (($calibration['sufficient_data'] ?? false)) {
+				foreach (($calibration['buckets'] ?? []) as $bucket) {
+					$rows[] = [
+						'calibration', '', 'confidence:' . ($bucket['label'] ?? $bucket['confidence']), 'bucket',
+						$bucket['accuracy'] === null ? '' : round($bucket['accuracy'] * 100, 1),
+						'answers:' . $bucket['answers'],
+					];
+				}
+			}
+			foreach (($calibration['overconfident_tags'] ?? []) as $tag) {
+				$rows[] = [
+					'calibration', '', 'tag:' . $tag['tag'], 'overconfident',
+					round($tag['high_confidence_accuracy'] * 100, 1),
+					'confident_wrong:' . $tag['confident_wrong'] . '/' . $tag['high_confidence_answers'],
+				];
+			}
+		}
 		return $this->csvStream(
 			'learncheck-transcript.csv',
 			['kind', 'course', 'module_or_pool', 'state_or_status', 'score', 'at'],

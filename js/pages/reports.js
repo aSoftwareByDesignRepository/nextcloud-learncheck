@@ -146,6 +146,38 @@
 				));
 				frag.appendChild(el('p', { class: 'lrc-muted', text: t('Current streak: %s days', [r.streak_days || 0]) }));
 			}
+			var calibration = r.calibration || null;
+			if (calibration) {
+				var calSection = el('div', { 'data-testid': 'transcript-calibration' });
+				calSection.appendChild(el('h3', { class: 'lrc-section-title', text: t('Calibration insight') }));
+				if (calibration.sufficient_data && (calibration.confidence_answers || 0) > 0) {
+					calSection.appendChild(table(
+						[t('Confidence'), t('Accuracy'), t('Answers')],
+						(calibration.buckets || []).map(function (b) {
+							return [
+								b.label || String(b.confidence),
+								b.accuracy === null || b.accuracy === undefined ? '—' : Math.round(b.accuracy * 100) + '%',
+								String(b.answers || 0)
+							];
+						})
+					));
+				} else {
+					calSection.appendChild(el('p', { class: 'lrc-muted', text: t('No confidence-marked answers yet.') }));
+				}
+				if (!calibration.sufficient_data) {
+					calSection.appendChild(el('p', { class: 'lrc-muted', text: t('Tag insight unlocks after %s confidence-marked answers (%s recorded).', [calibration.required_confidence_answers || 30, calibration.confidence_answers || 0]) }));
+				} else if ((calibration.overconfident_tags || []).length) {
+					calSection.appendChild(el('h4', { text: t('Overconfident topics') }));
+					var tagList = el('ul');
+					calibration.overconfident_tags.forEach(function (tag) {
+						tagList.appendChild(el('li', { text: t('%s: %s of %s high-confidence answers were wrong', [tag.tag, tag.confident_wrong, tag.high_confidence_answers]) }));
+					});
+					calSection.appendChild(tagList);
+				} else {
+					calSection.appendChild(el('p', { class: 'lrc-muted', text: t('No repeated high-confidence mistakes by topic yet.') }));
+				}
+				frag.appendChild(calSection);
+			}
 			if (attempts.length) {
 				var rows = attempts.slice().reverse().slice(0, 25).map(function (a) {
 					return [
