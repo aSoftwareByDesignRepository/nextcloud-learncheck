@@ -44,12 +44,13 @@ class CourseService
 		$course->setOwnerUid($uid);
 		$course->setVisibility($this->validVisibility($data['visibility'] ?? 'private'));
 		$course->setPathMode(($data['path_mode'] ?? 'free') === 'sequential' ? 'sequential' : 'free');
-		$course->setCertTrack(!empty($data['cert_track']) ? 1 : 0);
+		$course->setCertTrack(array_key_exists('cert_track', $data) ? (int)$this->boolValue($data['cert_track']) : 0);
 		$course->setCertValidityMonths(isset($data['cert_validity_months']) ? (int)$data['cert_validity_months'] : null);
-		$course->setAdaptivePractice(isset($data['adaptive_practice']) ? (int)(bool)$data['adaptive_practice'] : 1);
-		$course->setGamificationOff(!empty($data['gamification_off']) ? 1 : 0);
-		$course->setLeaderboardOn(!empty($data['leaderboard_on']) ? 1 : 0);
-		$course->setPublished(!empty($data['published']) ? 1 : 0);
+		$course->setAdaptivePractice(array_key_exists('adaptive_practice', $data) ? (int)$this->boolValue($data['adaptive_practice']) : 1);
+		$course->setInterleave(array_key_exists('interleave', $data) ? (int)$this->boolValue($data['interleave']) : 0);
+		$course->setGamificationOff(array_key_exists('gamification_off', $data) ? (int)$this->boolValue($data['gamification_off']) : 0);
+		$course->setLeaderboardOn(array_key_exists('leaderboard_on', $data) ? (int)$this->boolValue($data['leaderboard_on']) : 0);
+		$course->setPublished(array_key_exists('published', $data) ? (int)$this->boolValue($data['published']) : 0);
 		$course->setSourceRef(isset($data['source_ref']) ? (string)$data['source_ref'] : null);
 		$now = new \DateTime();
 		$course->setCreatedAt($now);
@@ -85,7 +86,7 @@ class CourseService
 			'interleave' => 'setInterleave',
 		] as $key => $setter) {
 			if (array_key_exists($key, $data)) {
-				$course->$setter((int)(bool)$data[$key]);
+				$course->$setter((int)$this->boolValue($data[$key]));
 			}
 		}
 		if (array_key_exists('cert_validity_months', $data)) {
@@ -234,6 +235,21 @@ class CourseService
 	public function listShares(int $courseId): array
 	{
 		return $this->shares->findByCourse($courseId);
+	}
+
+	private function boolValue(mixed $value): bool
+	{
+		if (is_bool($value)) {
+			return $value;
+		}
+		if (is_int($value)) {
+			return $value !== 0;
+		}
+		if (is_string($value)) {
+			$parsed = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+			return $parsed === true;
+		}
+		return $value !== null;
 	}
 
 	/** Canonical content hash input for certificates (§10.6). */

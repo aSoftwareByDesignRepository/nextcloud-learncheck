@@ -803,6 +803,41 @@
      ]
     }
    ]
+  },
+  {
+   "id": "course-practice-interleave",
+   "param": "interleave",
+   "description": "PUT /api/v1/courses/{id} accepts the course practice flags interleave and adaptive_practice. Interleaving is opt-in, practice/flashcards only, and the author editor exposes the same persisted booleans it sends.",
+   "errorCodes": [],
+   "server": [
+    {
+     "file": "lib/Service/CourseService.php",
+     "needles": [
+      "'interleave' => 'setInterleave'",
+      "setInterleave",
+      "boolValue"
+     ]
+    },
+    {
+     "file": "lib/Controller/CourseApiController.php",
+     "needles": [
+      "'interleave' => $c->getInterleave() === 1"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/author-course.js",
+     "needles": [
+      "lrc-ac-course-interleave",
+      "'interleave'",
+      "Interleave practice topics",
+      "payload[name] = desired"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "course authoring is web-only; the companion consumes the additive pack/course interleave flag for offline practice ordering"
   }
  ]
 }

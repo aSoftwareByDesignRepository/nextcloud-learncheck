@@ -125,6 +125,7 @@ class CompanionApiController extends Controller
 				// private to the learner's device, so payloads stay full.
 				$outQuestions[] = [
 					'id' => $q->getId(),
+					'pool_id' => $q->getPoolId(),
 					'type' => $q->getType(),
 					'stem' => $q->getStem(),
 					'payload' => $payload,
@@ -133,6 +134,7 @@ class CompanionApiController extends Controller
 					'feedback' => (string)($pool->getFeedback() ?: 'immediate'),
 					'session_cap' => $pool->getSessionCap(),
 					'recall_first' => (int)$pool->getRecallFirst() === 1 && RecallMetadata::supports((string)$q->getType()),
+					'tags' => json_decode($q->getTags() ?: '[]', true) ?: [],
 				];
 			}
 		}

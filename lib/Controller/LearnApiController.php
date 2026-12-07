@@ -20,6 +20,7 @@ use OCA\LearnCheck\Service\PreferenceService;
 use OCA\LearnCheck\Service\QuestionService;
 use OCA\LearnCheck\Service\ScoringService;
 use OCA\LearnCheck\Support\RecallMetadata;
+use OCA\LearnCheck\Support\TopicInterleaver;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\IRequest;
@@ -140,8 +141,8 @@ class LearnApiController extends ApiController
 	#[NoAdminRequired]
 	public function cardQueue(int $courseId): JSONResponse
 	{
-		$this->courses->requireVisible($this->uid(), $courseId);
-		$queue = [];
+		$course = $this->courses->requireVisible($this->uid(), $courseId);
+		$entries = [];
 		$examPoolIds = array_flip($this->modules->examPoolIds($courseId));
 		foreach ($this->cards->dueQueue($this->uid(), $courseId) as $cs) {
 			try {
@@ -154,8 +155,9 @@ class LearnApiController extends ApiController
 			}
 			$rawPayload = json_decode($q->getPayload(), true) ?: [];
 			$pool = $this->questions->requirePool($this->uid(), (int)$q->getPoolId());
-			$queue[] = [
+			$entries[] = ['question' => $q, 'row' => [
 				'question_id' => $q->getId(),
+				'pool_id' => $q->getPoolId(),
 				'type' => $q->getType(),
 				'stem' => $q->getStem(),
 				'payload' => $this->scoring->learnerPayload($q->getType(), $rawPayload, 'card:' . $this->uid() . ':' . $q->getId()),
@@ -166,11 +168,24 @@ class LearnApiController extends ApiController
 				'box' => $cs->getBox(),
 				'due_at' => $cs->getDueAt()->format('c'),
 				'recall_first' => $this->attempts->recallFirstForQuestion($q),
-			];
+			]];
+		}
+		if ($course->getInterleave() === 1) {
+			$rowsByQuestionId = [];
+			foreach ($entries as $entry) {
+				$rowsByQuestionId[(int)$entry['question']->getId()] = $entry['row'];
+			}
+			$queue = [];
+			foreach (TopicInterleaver::order(array_map(static fn (array $entry) => $entry['question'], $entries)) as $question) {
+				$queue[] = $rowsByQuestionId[(int)$question->getId()];
+			}
+		} else {
+			$queue = array_map(static fn (array $entry) => $entry['row'], $entries);
 		}
 		return $this->json([
 			'queue' => $queue,
 			'count' => count($queue),
+			'interleave' => $course->getInterleave() === 1,
 			'confidence_enabled' => $this->preferences->get($this->uid(), 'confidence_capture') === '1',
 		]);
 	}

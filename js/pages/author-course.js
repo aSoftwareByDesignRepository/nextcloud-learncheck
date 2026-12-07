@@ -994,6 +994,44 @@
 		});
 	}
 
+
+	function coursePracticeSwitch(id, name, title, hint, checked) {
+		var input = el('input', {
+			type: 'checkbox',
+			id: id,
+			name: name,
+			class: 'lrc-switch-field__input'
+		});
+		input.checked = !!checked;
+		input.addEventListener('change', function () {
+			var desired = input.checked;
+			var payload = {};
+			payload[name] = desired;
+			input.disabled = true;
+			LRC.api('/courses/' + courseId, { method: 'PUT', json: payload })
+				.then(function () {
+					LRC.toast(t('Practice setting saved'), 'success');
+				})
+				.catch(function (e) {
+					input.checked = !desired;
+					LRC.handleError(e);
+				})
+				.finally(function () {
+					input.disabled = false;
+				});
+		});
+		return el('div', { class: 'lrc-switch-field' }, [
+			input,
+			el('label', { class: 'lrc-switch-field__label', 'for': input.id }, [
+				el('span', { class: 'lrc-switch-field__track', 'aria-hidden': 'true' }),
+				el('span', { class: 'lrc-switch-field__text' }, [
+					el('strong', { text: title }),
+					el('span', { class: 'lrc-switch-field__hint', text: hint })
+				])
+			])
+		]);
+	}
+
 	function load() {
 		LRC.api('/courses/' + courseId).then(function (r) {
 			var c = r.course;
@@ -1007,11 +1045,28 @@
 				el('h2', { class: 'lrc-ac-course-head__title', text: c.title }),
 				c.description ? el('p', { class: 'lrc-ac-course-head__desc', text: c.description }) : null
 			]);
+			var practiceSettings = el('div', { class: 'lrc-ac-course-settings', 'aria-label': t('Practice settings') }, [
+				coursePracticeSwitch(
+					'lrc-ac-course-adaptive-practice',
+					'adaptive_practice',
+					t('Adaptive practice'),
+					t('Prioritizes harder questions the learner has not mastered yet. Exams are never adaptive.'),
+					c.adaptive_practice !== false
+				),
+				coursePracticeSwitch(
+					'lrc-ac-course-interleave',
+					'interleave',
+					t('Interleave practice topics'),
+					t('Practice sessions mix active questions across this course’s non-exam pools. Exams always stay inside their own pool.'),
+					c.interleave === true
+				)
+			]);
 			host.appendChild(el('div', { class: 'lrc-ac-course-head' }, [
 				copy,
 				el('div', { class: 'lrc-ac-course-head__side' }, [
 					c.published ? LRC.badge('success', t('Published')) : LRC.badge('warn', t('Draft')),
-					pub
+					pub,
+					practiceSettings
 				])
 			]));
 		}).catch(LRC.handleError);

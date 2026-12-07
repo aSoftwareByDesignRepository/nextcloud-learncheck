@@ -1388,6 +1388,14 @@
 	flex: 0 0 auto;
 }
 
+#app-content.lrc-app .lrc-ac-course-settings {
+	display: grid;
+	gap: var(--lrc-space-2, 8px);
+	margin-block-start: var(--lrc-space-2, 8px);
+	flex: 1 1 100%;
+	max-width: 34rem;
+}
+
 @media (max-width: 768.98px) {
 	#app-content.lrc-app .lrc-ac-course-head,
 	#app-content.lrc-app .lrc-ac-course-head__side {

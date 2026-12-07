@@ -75,4 +75,41 @@ final class CourseServiceTest extends TestCase
 
 		$this->assertSame([], $this->service->listFor('ghost', true));
 	}
+	public function testCreateCoercesInterleaveAndStringBooleanValues(): void
+	{
+		$this->access->method('assertAuthor')->with('author1');
+		$this->courses->method('insert')->willReturnCallback(static function (Course $course): Course {
+			$course->setId(9);
+			return $course;
+		});
+
+		$course = $this->service->create('author1', [
+			'title' => 'Interleaving course',
+			'adaptive_practice' => 'false',
+			'interleave' => 'true',
+			'cert_track' => 'false',
+			'gamification_off' => 'false',
+			'leaderboard_on' => 'false',
+			'published' => 'false',
+		]);
+
+		$this->assertSame(0, $course->getAdaptivePractice(), 'form string "false" must not become true');
+		$this->assertSame(1, $course->getInterleave());
+		$this->assertSame(0, $course->getCertTrack());
+		$this->assertSame(0, $course->getGamificationOff());
+		$this->assertSame(0, $course->getLeaderboardOn());
+		$this->assertSame(0, $course->getPublished());
+	}
+
+	public function testCreateDefaultsInterleaveOffAndAdaptiveOn(): void
+	{
+		$this->access->method('assertAuthor')->with('author1');
+		$this->courses->method('insert')->willReturnArgument(0);
+
+		$course = $this->service->create('author1', ['title' => 'Defaults']);
+
+		$this->assertSame(1, $course->getAdaptivePractice());
+		$this->assertSame(0, $course->getInterleave());
+	}
+
 }

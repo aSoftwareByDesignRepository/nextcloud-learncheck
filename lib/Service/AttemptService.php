@@ -24,6 +24,7 @@ use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
 use OCA\LearnCheck\Support\AdaptivePractice;
 use OCA\LearnCheck\Support\RecallMetadata;
+use OCA\LearnCheck\Support\TopicInterleaver;
 use OCP\IDBConnection;
 
 /**
@@ -89,18 +90,37 @@ class AttemptService
 		if ($all === []) {
 			throw new DomainException('empty_pool', 'Pool has no active questions', 422);
 		}
-		$count = isset($payload['question_count']) ? (int)$payload['question_count'] : count($all);
-		$count = max(1, min($count, count($all)));
-		if ($module->getKind() !== 'exam' && $pool->getSessionCap() !== null) {
-			$count = min($count, (int)$pool->getSessionCap());
-		}
+		$requestedCount = isset($payload['question_count']) ? max(1, (int)$payload['question_count']) : null;
 		$seed = random_int(1, PHP_INT_MAX);
 		$course = $this->courses->get((int)$module->getCourseId());
-		$sampled = ($module->getKind() !== 'exam' && $course !== null && $course->getAdaptivePractice() === 1)
-			? $this->adaptiveSample($uid, $all, $count, $seed)
-			: $this->sample($all, $count, $seed);
-		if ($module->getKind() !== 'exam' && $course !== null && $course->getInterleave() === 1) {
-			$sampled = $this->interleaveDue($uid, (int)$module->getCourseId(), (int)$poolId, $sampled, $count, $seed);
+		if ($module->getKind() === 'exam') {
+			$count = min($requestedCount ?? count($all), count($all));
+			$sampled = $this->sample($all, $count, $seed);
+		} else {
+			$interleave = $course !== null && $course->getInterleave() === 1;
+			$practiceQuestions = $interleave
+				? $this->coursePracticeQuestions((int)$module->getCourseId())
+				: $all;
+			if ($practiceQuestions === []) {
+				$practiceQuestions = $all;
+			}
+			$count = min($requestedCount ?? count($practiceQuestions), count($practiceQuestions));
+			$sessionCap = $pool->getSessionCap();
+			if ($interleave) {
+				$courseCap = $this->coursePracticeSessionCap((int)$module->getCourseId());
+				$sessionCap = $sessionCap !== null && $courseCap !== null
+					? min((int)$sessionCap, (int)$courseCap)
+					: ($sessionCap !== null ? (int)$sessionCap : $courseCap);
+			}
+			if ($sessionCap !== null) {
+				$count = min($count, (int)$sessionCap);
+			}
+			$sampled = ($course !== null && $course->getAdaptivePractice() === 1)
+				? $this->adaptiveSample($uid, $practiceQuestions, $count, $seed)
+				: $this->sample($practiceQuestions, $count, $seed);
+			if ($interleave) {
+				$sampled = TopicInterleaver::order($sampled);
+			}
 		}
 
 		$questionIds = array_map(fn ($q) => (int)$q->getId(), $sampled);
@@ -388,7 +408,8 @@ class AttemptService
 	public function snapshots(Attempt $attempt): array
 	{
 		$out = [];
-		$recallFirst = $this->recallFirstFor($attempt);
+		$isPractice = $attempt->getQuizKind() === 'practice';
+		$poolRecallCache = [];
 		foreach ($this->snaps->findByAttempt((int)$attempt->getId()) as $snap) {
 			$data = json_decode($snap->getSnapshotJson(), true) ?: [];
 			$type = (string)($data['type'] ?? '');
@@ -403,12 +424,24 @@ class AttemptService
 				'type' => $data['type'] ?? null,
 				'stem' => $data['stem'] ?? null,
 				'payload' => $payload,
-				// Recall-first is a practice-only affordance. Unsupported types
-				// fall back to normal rendering instead of hiding their content.
-				'recall_first' => $recallFirst && RecallMetadata::supports($type),
+				'recall_first' => $isPractice && $this->snapshotRecallFirst($snap, $poolRecallCache) && RecallMetadata::supports($type),
 			];
 		}
 		return $out;
+	}
+
+	private function snapshotRecallFirst(Attsnap $snap, array &$poolRecallCache): bool
+	{
+		$question = $this->questions->findById((int)$snap->getQuestionId());
+		if ($question === null) {
+			return false;
+		}
+		$poolId = (int)$question->getPoolId();
+		if (!array_key_exists($poolId, $poolRecallCache)) {
+			$pool = $this->pools->findById($poolId);
+			$poolRecallCache[$poolId] = $pool !== null && (int)$pool->getRecallFirst() === 1;
+		}
+		return $poolRecallCache[$poolId];
 	}
 
 	/** True only for a practice attempt whose pool opted into recall-first. */
@@ -587,40 +620,38 @@ class AttemptService
 		return array_map(fn ($x) => $x['q'], array_slice($weighted, 0, $count));
 	}
 
-	/**
-	 * Interleaving: replace up to one quarter of a practice sample with due
-	 * cards from other pools in the same course. Exam composition remains
-	 * strictly pool-bound; practice gets spaced cross-topic retrieval.
-	 * @param list<\OCA\LearnCheck\Db\Question> $sampled
-	 * @return list<\OCA\LearnCheck\Db\Question>
-	 */
-	private function interleaveDue(string $uid, int $courseId, int $poolId, array $sampled, int $count, int $seed): array
+	private function coursePracticeSessionCap(int $courseId): ?int
 	{
-		$replacementCount = min(count($sampled) - 1, intdiv(count($sampled), 4));
-		if ($replacementCount < 1) {
-			return $sampled;
-		}
-		$candidates = [];
 		$examPoolIds = array_flip($this->moduleService->examPoolIds($courseId));
-		foreach ($this->pools->findByCourse($courseId) as $otherPool) {
-			if ((int)$otherPool->getId() === $poolId || isset($examPoolIds[(int)$otherPool->getId()])) {
+		$cap = null;
+		foreach ($this->pools->findByCourse($courseId) as $pool) {
+			if (isset($examPoolIds[(int)$pool->getId()]) || $pool->getSessionCap() === null || (int)$pool->getSessionCap() <= 0) {
 				continue;
 			}
-			foreach ($this->questions->findByPool((int)$otherPool->getId()) as $q) {
-				if ($q->getActive() !== 1) {
+			$cap = $cap === null ? (int)$pool->getSessionCap() : min($cap, (int)$pool->getSessionCap());
+		}
+		return $cap;
+	}
+
+	private function coursePracticeQuestions(int $courseId): array
+	{
+		$examPoolIds = array_flip($this->moduleService->examPoolIds($courseId));
+		$out = [];
+		$seen = [];
+		foreach ($this->pools->findByCourse($courseId) as $pool) {
+			if (isset($examPoolIds[(int)$pool->getId()])) {
+				continue;
+			}
+			foreach ($this->questions->findByPool((int)$pool->getId()) as $question) {
+				$qid = (int)$question->getId();
+				if ($question->getActive() !== 1 || isset($seen[$qid])) {
 					continue;
 				}
-				$state = $this->cardStates->findForUserQuestion($uid, (int)$q->getId());
-				if ($state !== null && $state->getDueAt() !== null && $state->getDueAt() <= new \DateTime()) {
-					$candidates[] = $q;
-				}
+				$seen[$qid] = true;
+				$out[] = $question;
 			}
 		}
-		if ($candidates === []) {
-			return $sampled;
-		}
-		$extras = $this->sample($candidates, $replacementCount, $seed + 104729);
-		return array_merge(array_slice($sampled, 0, max(1, $count - count($extras))), $extras);
+		return $out;
 	}
 
 	/**

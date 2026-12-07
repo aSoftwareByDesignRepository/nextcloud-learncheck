@@ -320,6 +320,7 @@ class CourseApiController extends ApiController
 			'cert_validity_months' => $c->getCertValidityMonths(),
 			'published' => $c->getPublished() === 1,
 			'adaptive_practice' => $c->getAdaptivePractice() === 1,
+			'interleave' => $c->getInterleave() === 1,
 			'gamification_off' => $c->getGamificationOff() === 1,
 			'leaderboard_on' => $c->getLeaderboardOn() === 1,
 		];

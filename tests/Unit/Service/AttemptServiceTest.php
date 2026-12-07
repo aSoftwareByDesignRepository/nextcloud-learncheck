@@ -394,4 +394,203 @@ final class AttemptServiceTest extends TestCase
 
 		$this->assertSame([101], array_map('intval', json_decode((string)$attempt->getQuestionIds(), true)));
 	}
+	private function activeQuestion(int $id, int $poolId, string $tag): Question
+	{
+		$q = new Question();
+		$q->setId($id);
+		$q->setPoolId($poolId);
+		$q->setType('truefalse');
+		$q->setStem('q' . $id);
+		$q->setPayload('{"correct":true}');
+		$q->setTags(json_encode([$tag]));
+		$q->setActive(1);
+		return $q;
+	}
+
+	private function practiceModuleFixture(?int $questionCount = 4): array
+	{
+		$module = new Module();
+		$module->setId(21);
+		$module->setCourseId(7);
+		$module->setKind('quiz');
+		$module->setRefPoolId(10);
+		$module->setPayloadJson($questionCount === null ? '{}' : '{"question_count":' . $questionCount . '}');
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setCourseId(7);
+		$pool->setSessionCap(null);
+		$course = new Course();
+		$course->setId(7);
+		$course->setAdaptivePractice(0);
+		$this->moduleService->method('requireModule')->with('u1', 21)->willReturn($module);
+		$this->moduleService->method('isUnlocked')->with('u1', $module)->willReturn(true);
+		$this->attempts->method('findInProgress')->with('u1', 21)->willReturn(null);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+		$this->courses->method('get')->with(7)->willReturn($course);
+		$this->attempts->method('insert')->willReturnArgument(0);
+		$this->snaps->method('insert')->willReturnArgument(0);
+		$this->projections->method('insert')->willReturnArgument(0);
+		return [$module, $pool, $course];
+	}
+
+	public function testInterleavedPracticeSamplesAcrossNonExamPoolsAndAlternatesTopics(): void
+	{
+		[, $pool, $course] = $this->practiceModuleFixture(4);
+		$course->setInterleave(1);
+		$primary = [
+			$this->activeQuestion(101, 10, 'math'),
+			$this->activeQuestion(103, 10, 'math'),
+		];
+		$secondaryPool = new Pool();
+		$secondaryPool->setId(11);
+		$secondaryPool->setCourseId(7);
+		$examPool = new Pool();
+		$examPool->setId(12);
+		$examPool->setCourseId(7);
+		$secondary = [
+			$this->activeQuestion(102, 11, 'science'),
+			$this->activeQuestion(104, 11, 'science'),
+		];
+		$examQuestions = [$this->activeQuestion(999, 12, 'exam')];
+
+		$this->moduleService->method('examPoolIds')->with(7)->willReturn([12]);
+		$this->pools->method('findByCourse')->with(7)->willReturn([$pool, $secondaryPool, $examPool]);
+		$this->questions->method('findByPool')->willReturnCallback(static function (int $poolId) use ($primary, $secondary, $examQuestions): array {
+			return match ($poolId) {
+				10 => $primary,
+				11 => $secondary,
+				12 => $examQuestions,
+				default => [],
+			};
+		});
+
+		$attempt = $this->s->start('u1', 21, 'req-interleave-cross-pool');
+		$ids = array_map('intval', json_decode((string)$attempt->getQuestionIds(), true));
+
+		$this->assertCount(4, $ids, 'course-wide interleaving is not capped by the originating pool size');
+		$this->assertNotContains(999, $ids, 'exam-bound pool questions are never mixed into practice');
+		$this->assertEmpty(array_diff($ids, [101, 102, 103, 104]));
+		$topics = array_map(static fn (int $id): string => in_array($id, [101, 103], true) ? 'math' : 'science', $ids);
+		foreach ($topics as $i => $topic) {
+			if ($i > 0) {
+				$this->assertNotSame($topics[$i - 1], $topic, 'adjacent questions should switch topic when another topic remains');
+			}
+		}
+	}
+
+	public function testInterleaveOffKeepsPracticeWithinBoundPool(): void
+	{
+		[, $pool, $course] = $this->practiceModuleFixture(4);
+		$course->setInterleave(0);
+		$primary = [
+			$this->activeQuestion(101, 10, 'math'),
+			$this->activeQuestion(103, 10, 'math'),
+		];
+		$this->moduleService->method('examPoolIds')->with(7)->willReturn([]);
+		$this->questions->method('findByPool')->with(10)->willReturn($primary);
+		$this->pools->expects($this->never())->method('findByCourse');
+
+		$attempt = $this->s->start('u1', 21, 'req-pool-boundary');
+		$ids = array_map('intval', json_decode((string)$attempt->getQuestionIds(), true));
+
+		$this->assertCount(2, $ids);
+		$this->assertEmpty(array_diff($ids, [101, 103]));
+	}
+
+	public function testSnapshotsResolveRecallFirstPerMixedPoolQuestion(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$snaps = [
+			$this->snapFor(11, 'single', ['options' => []]),
+			$this->snapFor(12, 'single', ['options' => []]),
+		];
+		$this->snaps->method('findByAttempt')->willReturn($snaps);
+		$q11 = $this->activeQuestion(11, 10, 'math');
+		$q12 = $this->activeQuestion(12, 11, 'science');
+		$this->questions->method('findById')->willReturnCallback(static fn (int $id): ?Question => $id === 11 ? $q11 : ($id === 12 ? $q12 : null));
+		$recallPool = new Pool();
+		$recallPool->setId(10);
+		$recallPool->setRecallFirst(1);
+		$plainPool = new Pool();
+		$plainPool->setId(11);
+		$plainPool->setRecallFirst(0);
+		$this->pools->method('findById')->willReturnCallback(static fn (int $id): ?Pool => $id === 10 ? $recallPool : ($id === 11 ? $plainPool : null));
+
+		$out = $this->s->snapshots($attempt);
+
+		$this->assertTrue($out[0]['recall_first']);
+		$this->assertFalse($out[1]['recall_first']);
+	}
+
+	public function testInterleavedPracticeUsesStrictestNonExamSessionCap(): void
+	{
+		[, $pool, $course] = $this->practiceModuleFixture(4);
+		$course->setInterleave(1);
+		$primary = [
+			$this->activeQuestion(101, 10, 'math'),
+			$this->activeQuestion(103, 10, 'math'),
+		];
+		$secondaryPool = new Pool();
+		$secondaryPool->setId(11);
+		$secondaryPool->setCourseId(7);
+		$secondaryPool->setSessionCap(3);
+		$strictPool = new Pool();
+		$strictPool->setId(12);
+		$strictPool->setCourseId(7);
+		$strictPool->setSessionCap(2);
+		$secondary = [
+			$this->activeQuestion(102, 11, 'science'),
+			$this->activeQuestion(104, 11, 'science'),
+		];
+		$strict = [
+			$this->activeQuestion(105, 12, 'history'),
+			$this->activeQuestion(106, 12, 'history'),
+		];
+		$this->moduleService->method('examPoolIds')->with(7)->willReturn([]);
+		$this->pools->method('findByCourse')->with(7)->willReturn([$pool, $secondaryPool, $strictPool]);
+		$this->questions->method('findByPool')->willReturnCallback(static function (int $poolId) use ($primary, $secondary, $strict): array {
+			return match ($poolId) {
+				10 => $primary,
+				11 => $secondary,
+				12 => $strict,
+				default => [],
+			};
+		});
+
+		$attempt = $this->s->start('u1', 21, 'req-interleave-cap');
+
+		$this->assertCount(2, array_map('intval', json_decode((string)$attempt->getQuestionIds(), true)));
+	}
+
+	public function testInterleavedPracticeDefaultsToAllCoursePracticeQuestions(): void
+	{
+		[, $pool, $course] = $this->practiceModuleFixture(null);
+		$course->setInterleave(1);
+		$primary = [
+			$this->activeQuestion(101, 10, 'math'),
+			$this->activeQuestion(103, 10, 'math'),
+		];
+		$secondaryPool = new Pool();
+		$secondaryPool->setId(11);
+		$secondaryPool->setCourseId(7);
+		$secondary = [
+			$this->activeQuestion(102, 11, 'science'),
+			$this->activeQuestion(104, 11, 'science'),
+		];
+		$this->moduleService->method('examPoolIds')->with(7)->willReturn([]);
+		$this->pools->method('findByCourse')->with(7)->willReturn([$pool, $secondaryPool]);
+		$this->questions->method('findByPool')->willReturnCallback(static function (int $poolId) use ($primary, $secondary): array {
+			return match ($poolId) {
+				10 => $primary,
+				11 => $secondary,
+				default => [],
+			};
+		});
+
+		$attempt = $this->s->start('u1', 21, 'req-interleave-default-all');
+
+		$this->assertCount(4, array_map('intval', json_decode((string)$attempt->getQuestionIds(), true)));
+	}
+
 }
