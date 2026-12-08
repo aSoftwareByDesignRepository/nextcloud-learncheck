@@ -866,7 +866,7 @@ OC.L10N.register(
 	"Pools & questions" : "Fragensammlungen & Fragen",
 	"Pools could not be loaded" : "Pools konnten nicht geladen werden",
 	"Practice" : "Übung",
-	"Practice checkpoint" : "Übungskontrolle",
+	"Practice checkpoint" : "Checkpoint üben",
 	"Practice questions" : "Übungsfragen",
 	"Practice sessions" : "Übungssitzungen",
 	"Practice sessions mix active questions across this course’s non-exam pools. Exams always stay inside their own pool." : "Übungssitzungen mischen aktive Fragen aus allen nicht prüfungsgebundenen Fragenpools dieses Kurses. Prüfungen bleiben immer in ihrem eigenen Fragenpool.",
@@ -1504,6 +1504,14 @@ OC.L10N.register(
 	"valid JSON object required" : "Gültiges JSON-Objekt erforderlich",
 	"waiver_reason must be at most 500 characters" : "waiver_reason darf höchstens 500 Zeichen lang sein",
 	"weight must be 1–5" : "Gewicht muss 1–5 sein",
-	"will be skipped" : "wird übersprungen"
+	"will be skipped" : "wird übersprungen",
+	"Simplify practice" : "Übungen vereinfachen",
+	"Removes points, streaks and extra questions so practice stays calm and focused." : "Entfernt Punkte, Serien und Zusatzfragen, damit das Üben ruhig und fokussiert bleibt.",
+	"Learning objective" : "Lernziel",
+	"Checkpoint: answer %s practice question(s) to continue." : "Checkpoint: Beantworte %s Übungsfrage(n), um fortzufahren.",
+	"Checkpoint completed." : "Checkpoint abgeschlossen.",
+	"This checkpoint is temporarily unavailable. You can continue reading." : "Dieser Checkpoint ist vorübergehend nicht verfügbar. Du kannst weiterlesen.",
+	"One checkpoint question was removed by the course author." : "Eine Checkpoint-Frage wurde vom Kursautor entfernt.",
+	"Finish the practice checkpoint above before confirming this lesson." : "Schließe den Übungs-Checkpoint oben ab, bevor du diese Lektion bestätigst."
 	}
 );

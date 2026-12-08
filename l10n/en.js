@@ -1504,6 +1504,14 @@ OC.L10N.register(
 	"valid JSON object required" : "valid JSON object required",
 	"waiver_reason must be at most 500 characters" : "waiver_reason must be at most 500 characters",
 	"weight must be 1–5" : "weight must be 1–5",
-	"will be skipped" : "will be skipped"
+	"will be skipped" : "will be skipped",
+	"Simplify practice" : "Simplify practice",
+	"Removes points, streaks and extra questions so practice stays calm and focused." : "Removes points, streaks and extra questions so practice stays calm and focused.",
+	"Learning objective" : "Learning objective",
+	"Checkpoint: answer %s practice question(s) to continue." : "Checkpoint: answer %s practice question(s) to continue.",
+	"Checkpoint completed." : "Checkpoint completed.",
+	"This checkpoint is temporarily unavailable. You can continue reading." : "This checkpoint is temporarily unavailable. You can continue reading.",
+	"One checkpoint question was removed by the course author." : "One checkpoint question was removed by the course author.",
+	"Finish the practice checkpoint above before confirming this lesson." : "Finish the practice checkpoint above before confirming this lesson."
 	}
 );
