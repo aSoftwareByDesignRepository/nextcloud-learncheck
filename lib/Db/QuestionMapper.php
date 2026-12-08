@@ -41,6 +41,27 @@ class QuestionMapper extends LrcMapper
 		return $this->findEntities($qb);
 	}
 
+	/**
+	 * Lean row projection for read-heavy blueprint scans. Avoids hydrating one
+	 * entity per question at course scale; ordered by question id.
+	 *
+	 * @return list<array{id:int,pool_id:int,active:int,stem:?string}>
+	 */
+	public function findRowsByCourse(int $courseId): array
+	{
+		$rows = $this->db->executeQuery(
+			'SELECT q.id, q.pool_id, q.active, q.stem FROM *PREFIX*' . $this->getTableName() . ' q'
+			. ' JOIN *PREFIX*lrc_pool p ON p.id = q.pool_id WHERE p.course_id = ? ORDER BY q.id ASC',
+			[$courseId]
+		)->fetchAll();
+		return array_map(static fn (array $row): array => [
+			'id' => (int)$row['id'],
+			'pool_id' => (int)$row['pool_id'],
+			'active' => (int)$row['active'],
+			'stem' => $row['stem'] === null ? null : (string)$row['stem'],
+		], $rows);
+	}
+
 	public function findBySourceRef(string $ref): ?Question
 	{
 		$qb = $this->db->getQueryBuilder();

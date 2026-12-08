@@ -12,6 +12,7 @@ use OCA\LearnCheck\Db\ObjectiveMasteryMapper;
 use OCA\LearnCheck\Db\ObjectivePrereqMapper;
 use OCP\IDBConnection;
 use OCP\Lock\ILockingProvider;
+use Psr\Log\LoggerInterface;
 
 /**
  * Learnability FM-03: deterministic objective mastery projection `objmast_v1`.
@@ -33,6 +34,7 @@ class MasteryProjectionService
 		private readonly CourseService $courses,
 		private readonly IDBConnection $db,
 		private readonly ILockingProvider $locking,
+		private readonly LoggerInterface $logger,
 	) {
 	}
 
@@ -65,6 +67,11 @@ class MasteryProjectionService
 		$lockKey = 'learncheck-mastery-' . sha1($courseId . ':' . $uid);
 		$this->locking->acquireLock($lockKey, ILockingProvider::LOCK_EXCLUSIVE, 'objective mastery rebuild');
 		try {
+			$this->logger->info('learncheck mastery rebuild started', [
+				'app' => 'learncheck',
+				'course_id' => $courseId,
+				'user_id' => $uid,
+			]);
 			$projection = $this->project($uid, $courseId, $asOf);
 			$this->db->beginTransaction();
 			try {
@@ -79,6 +86,13 @@ class MasteryProjectionService
 				}
 				throw $e;
 			}
+			$this->logger->info('learncheck mastery rebuild finished', [
+				'app' => 'learncheck',
+				'course_id' => $courseId,
+				'user_id' => $uid,
+				'objectives' => count($projection['output']['objectives']),
+				'persisted' => count($projection['persist_rows']),
+			]);
 			return $projection['output'];
 		} finally {
 			$this->locking->releaseLock($lockKey, ILockingProvider::LOCK_EXCLUSIVE);
@@ -86,20 +100,48 @@ class MasteryProjectionService
 	}
 
 	/**
-	 * Pure projection calculation exposed for deterministic replay tests. This
-	 * method reads input facts but does not write projection rows.
+	 * Structural course facts shared by the projection and the session
+	 * planner so one request scans questions, modules and objective links
+	 * once instead of once per consumer.
 	 *
-	 * @return array{output:array<string,mixed>,persist_rows:list<ObjectiveMastery>}
+	 * @return array{objectives:list<Objective>,objectiveIds:list<int>,activeQuestions:array<int,array{pool_id:int}>,questionWeights:array<int,array<int,int>>,lessonLinks:array<int,int>,mappedQuestionIds:array<int,bool>}
 	 */
-	public function project(string $uid, int $courseId, \DateTimeImmutable $projectionAsOf): array
+	public function courseStructure(int $courseId): array
 	{
-		$asOf = $projectionAsOf->setTimezone(new \DateTimeZone('UTC'));
-		$asOfUnix = $asOf->getTimestamp();
 		$objectives = $this->objectives->findByCourse($courseId, false);
 		$objectiveIds = array_map(static fn (Objective $o): int => (int)$o->getId(), $objectives);
 		$modules = $this->courseModules($courseId);
 		$activeQuestions = $this->activeCourseQuestions($courseId);
-		[$questionWeights, $lessonLinks, $mappedQuestionIds] = $this->expandMappings($courseId, $objectiveIds, $activeQuestions, $modules);
+		[$questionWeights, $lessonLinks, $mappedQuestionIds] = $this->expandMappings($objectiveIds, $activeQuestions, $modules);
+		return [
+			'objectives' => $objectives,
+			'objectiveIds' => $objectiveIds,
+			'activeQuestions' => $activeQuestions,
+			'questionWeights' => $questionWeights,
+			'lessonLinks' => $lessonLinks,
+			'mappedQuestionIds' => $mappedQuestionIds,
+		];
+	}
+
+	/**
+	 * Pure projection calculation exposed for deterministic replay tests. This
+	 * method reads input facts but does not write projection rows.
+	 *
+	 * @param array{objectives:list<Objective>,objectiveIds:list<int>,activeQuestions:array<int,array{pool_id:int}>,questionWeights:array<int,array<int,int>>,lessonLinks:array<int,int>,mappedQuestionIds:array<int,bool>}|null $structure
+	 *        precomputed {@see courseStructure()} result; computed on demand when null
+	 * @return array{output:array<string,mixed>,persist_rows:list<ObjectiveMastery>}
+	 */
+	public function project(string $uid, int $courseId, \DateTimeImmutable $projectionAsOf, ?array $structure = null): array
+	{
+		$asOf = $projectionAsOf->setTimezone(new \DateTimeZone('UTC'));
+		$asOfUnix = $asOf->getTimestamp();
+		$structure = $structure ?? $this->courseStructure($courseId);
+		$objectives = $structure['objectives'];
+		$objectiveIds = $structure['objectiveIds'];
+		$activeQuestions = $structure['activeQuestions'];
+		$questionWeights = $structure['questionWeights'];
+		$lessonLinks = $structure['lessonLinks'];
+		$mappedQuestionIds = $structure['mappedQuestionIds'];
 
 		$aggregates = [];
 		foreach ($objectives as $objective) {
@@ -290,7 +332,7 @@ class MasteryProjectionService
 	 * @param array<int,array{id:int,kind:string,ref_pool_id:?int,position:int}> $modules
 	 * @return array{0:array<int,array<int,int>>,1:array<int,int>,2:array<int,bool>}
 	 */
-	private function expandMappings(int $courseId, array $objectiveIds, array $activeQuestions, array $modules): array
+	private function expandMappings(array $objectiveIds, array $activeQuestions, array $modules): array
 	{
 		$weights = array_fill_keys($objectiveIds, []);
 		$lessonLinks = [];
@@ -298,11 +340,15 @@ class MasteryProjectionService
 		if ($objectiveIds === []) {
 			return [$weights, $lessonLinks, $mappedQuestionIds];
 		}
-		foreach ($this->links->findByObjectives($objectiveIds) as $link) {
-			$objectiveId = (int)$link->getObjectiveId();
-			$targetType = (string)$link->getTargetType();
-			$targetId = (int)$link->getTargetId();
-			$weight = (int)$link->getWeight();
+		$questionsByPool = [];
+		foreach ($activeQuestions as $questionId => $question) {
+			$questionsByPool[$question['pool_id']][] = $questionId;
+		}
+		foreach ($this->links->findRowsByObjectives($objectiveIds) as $link) {
+			$objectiveId = $link['objective_id'];
+			$targetType = $link['target_type'];
+			$targetId = $link['target_id'];
+			$weight = $link['weight'];
 			$questionIds = [];
 			if ($targetType === 'question') {
 				if (isset($activeQuestions[$targetId])) {
@@ -323,11 +369,7 @@ class MasteryProjectionService
 					$poolId = $module['ref_pool_id'];
 				}
 				if ($poolId !== null) {
-					foreach ($activeQuestions as $questionId => $question) {
-						if ($question['pool_id'] === $poolId) {
-							$questionIds[] = $questionId;
-						}
-					}
+					$questionIds = $questionsByPool[$poolId] ?? [];
 				}
 			}
 			foreach ($questionIds as $questionId) {

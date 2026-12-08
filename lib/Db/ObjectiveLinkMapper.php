@@ -42,6 +42,32 @@ class ObjectiveLinkMapper extends LrcMapper
 		return $this->findEntities($qb);
 	}
 
+	/**
+	 * Lean row projection for read-heavy expansion paths (mastery projection,
+	 * session-plan objective map). Avoids hydrating one entity per link at
+	 * course scale; same ordering contract as findByObjectives.
+	 *
+	 * @param list<int> $objectiveIds
+	 * @return list<array{objective_id:int,target_type:string,target_id:int,weight:int}>
+	 */
+	public function findRowsByObjectives(array $objectiveIds): array
+	{
+		if ($objectiveIds === []) {
+			return [];
+		}
+		$rows = $this->db->executeQuery(
+			'SELECT objective_id, target_type, target_id, weight FROM *PREFIX*' . $this->getTableName()
+			. ' WHERE objective_id IN (' . implode(',', array_map('intval', $objectiveIds)) . ')'
+			. ' ORDER BY objective_id ASC, target_type ASC, target_id ASC'
+		)->fetchAll();
+		return array_map(static fn (array $row): array => [
+			'objective_id' => (int)$row['objective_id'],
+			'target_type' => (string)$row['target_type'],
+			'target_id' => (int)$row['target_id'],
+			'weight' => (int)$row['weight'],
+		], $rows);
+	}
+
 	public function deleteByObjective(int $objectiveId): void
 	{
 		$qb = $this->db->getQueryBuilder();

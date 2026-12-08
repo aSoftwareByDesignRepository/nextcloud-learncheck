@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\LearnCheck\Service;
 
-use OCA\LearnCheck\Db\Module;
 use OCA\LearnCheck\Db\Objective;
-use OCA\LearnCheck\Db\ObjectiveLinkMapper;
-use OCA\LearnCheck\Db\ObjectiveMapper;
 use OCA\LearnCheck\Db\ObjectivePrereqMapper;
 use OCA\LearnCheck\Db\PoolMapper;
 use OCA\LearnCheck\Exception\ValidationException;
@@ -30,8 +27,6 @@ class SessionPlanService
 		private readonly CourseService $courses,
 		private readonly ModuleService $moduleService,
 		private readonly PoolMapper $pools,
-		private readonly ObjectiveMapper $objectives,
-		private readonly ObjectiveLinkMapper $links,
 		private readonly ObjectivePrereqMapper $prereqs,
 		private readonly MasteryProjectionService $mastery,
 		private readonly UserClock $clock,
@@ -96,7 +91,8 @@ class SessionPlanService
 			throw new ValidationException(['module_id' => 'exam modules cannot seed practice plans']);
 		}
 
-		$objectiveRows = $this->objectives->findByCourse($courseId, false);
+		$structure = $this->mastery->courseStructure($courseId);
+		$objectiveRows = $structure['objectives'];
 		$objectiveById = [];
 		foreach ($objectiveRows as $objective) {
 			$objectiveById[(int)$objective->getId()] = $objective;
@@ -132,7 +128,16 @@ class SessionPlanService
 			$eligibleRows[] = $row;
 		}
 
-		$objectiveMap = $this->questionObjectiveMap($courseId, $questionRows, $objectiveRows);
+		$objectiveMap = [];
+		foreach ($structure['questionWeights'] as $mappedObjectiveId => $weights) {
+			foreach (array_keys($weights) as $questionId) {
+				$objectiveMap[$questionId][] = $mappedObjectiveId;
+			}
+		}
+		foreach ($objectiveMap as &$linkedObjectiveIds) {
+			sort($linkedObjectiveIds, SORT_NUMERIC);
+		}
+		unset($linkedObjectiveIds);
 		if ($objectiveId !== null) {
 			$wantedObjectives = $this->expandedObjectiveFilter($objectiveId, $includePrereqs, $courseId);
 			$eligibleRows = array_values(array_filter($eligibleRows, static function (array $row) use ($objectiveMap, $wantedObjectives): bool {
@@ -143,7 +148,7 @@ class SessionPlanService
 
 		$responseFacts = $this->responseFacts($uid, $courseId);
 		$cardstates = $this->cardstates($uid, $courseId);
-		$objectiveStates = $this->objectiveStates($uid, $courseId, $objectiveRows, $generatedAt);
+		$objectiveStates = $this->objectiveStates($uid, $courseId, $objectiveRows, $generatedAt, $structure);
 
 		$candidates = [];
 		foreach ($eligibleRows as $row) {
@@ -215,53 +220,6 @@ class SessionPlanService
 		], $rows);
 	}
 
-	/**
-	 * Expand direct question, pool and module objective links to question ids.
-	 * Module links mean the module's referenced pool for practice evidence;
-	 * lesson links remain instructional metadata and do not create practice
-	 * evidence by themselves.
-	 *
-	 * @param list<array{id:int,pool_id:int,active:int,recall_first:int}> $questionRows
-	 * @param list<Objective> $objectives
-	 * @return array<int,list<int>> question id → sorted objective ids
-	 */
-	private function questionObjectiveMap(int $courseId, array $questionRows, array $objectives): array
-	{
-		$objectiveIds = array_map(static fn (Objective $objective): int => (int)$objective->getId(), $objectives);
-		$out = [];
-		if ($objectiveIds === []) {
-			return $out;
-		}
-		$modulePool = [];
-		foreach ($this->moduleService->listForCourseInternal($courseId) as $module) {
-			if ($module instanceof Module && $module->getRefPoolId() !== null) {
-				$modulePool[(int)$module->getId()] = (int)$module->getRefPoolId();
-			}
-		}
-		foreach ($this->links->findByObjectives($objectiveIds) as $link) {
-			$objectiveId = (int)$link->getObjectiveId();
-			$targetType = (string)$link->getTargetType();
-			$targetId = (int)$link->getTargetId();
-			foreach ($questionRows as $row) {
-				$matches = match ($targetType) {
-					'question' => (int)$row['id'] === $targetId,
-					'pool' => (int)$row['pool_id'] === $targetId,
-					'module' => isset($modulePool[$targetId]) && (int)$row['pool_id'] === $modulePool[$targetId],
-					default => false,
-				};
-				if ($matches) {
-					$out[(int)$row['id']][$objectiveId] = true;
-				}
-			}
-		}
-		foreach ($out as $questionId => $set) {
-			$ids = array_map('intval', array_keys($set));
-			sort($ids, SORT_NUMERIC);
-			$out[$questionId] = $ids;
-		}
-		return $out;
-	}
-
 	/** @return list<int> objective plus transitive prerequisites */
 	private function expandedObjectiveFilter(int $objectiveId, bool $includePrereqs, int $courseId): array
 	{
@@ -330,12 +288,13 @@ class SessionPlanService
 	 * non-persisting calculation path; this planner must stay side-effect-free.
 	 *
 	 * @param list<Objective> $objectives
+	 * @param array{objectives:list<Objective>,objectiveIds:list<int>,activeQuestions:array<int,array{pool_id:int}>,questionWeights:array<int,array<int,int>>,lessonLinks:array<int,int>,mappedQuestionIds:array<int,bool>} $structure
 	 * @return array<int,array{state:string,mastery_score:?float,threshold:int,archived:bool}>
 	 */
-	private function objectiveStates(string $uid, int $courseId, array $objectives, \DateTimeImmutable $asOf): array
+	private function objectiveStates(string $uid, int $courseId, array $objectives, \DateTimeImmutable $asOf, array $structure): array
 	{
 		$projectionRows = [];
-		foreach ($this->mastery->project($uid, $courseId, $asOf)['output']['objectives'] as $row) {
+		foreach ($this->mastery->project($uid, $courseId, $asOf, $structure)['output']['objectives'] as $row) {
 			$projectionRows[(int)$row['objective_id']] = $row;
 		}
 		$out = [];

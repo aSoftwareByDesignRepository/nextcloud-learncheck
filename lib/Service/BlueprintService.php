@@ -9,11 +9,8 @@ use OCA\LearnCheck\Db\BlueprintCacheMapper;
 use OCA\LearnCheck\Db\Module;
 use OCA\LearnCheck\Db\ModuleMapper;
 use OCA\LearnCheck\Db\Objective;
-use OCA\LearnCheck\Db\ObjectiveLink;
 use OCA\LearnCheck\Db\ObjectiveLinkMapper;
 use OCA\LearnCheck\Db\ObjectiveMapper;
-use OCA\LearnCheck\Db\PoolMapper;
-use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\QuestionMapper;
 use OCP\Lock\ILockingProvider;
 use Psr\Log\LoggerInterface;
@@ -33,7 +30,6 @@ class BlueprintService
 		private readonly ObjectiveMapper $objectives,
 		private readonly ObjectiveLinkMapper $links,
 		private readonly ModuleMapper $modules,
-		private readonly PoolMapper $pools,
 		private readonly QuestionMapper $questions,
 		private readonly BlueprintCacheMapper $cache,
 		private readonly CourseService $courses,
@@ -94,7 +90,7 @@ class BlueprintService
 		$asOf = $generatedAt->setTimezone(new \DateTimeZone('UTC'));
 		$objectives = $this->objectives->findByCourse($courseId, true);
 		$objectiveIds = array_map(static fn (Objective $o): int => (int)$o->getId(), $objectives);
-		$links = $this->links->findByObjectives($objectiveIds);
+		$links = $this->links->findRowsByObjectives($objectiveIds);
 		$modules = $this->modules->findByCourse($courseId);
 		$moduleById = [];
 		$examPoolIds = [];
@@ -106,11 +102,9 @@ class BlueprintService
 		}
 
 		$activeQuestions = [];
-		foreach ($this->pools->findByCourse($courseId) as $pool) {
-			foreach ($this->questions->findByPool((int)$pool->getId()) as $question) {
-				if ((int)$question->getActive() === 1) {
-					$activeQuestions[(int)$question->getId()] = $question;
-				}
+		foreach ($this->questions->findRowsByCourse($courseId) as $question) {
+			if ($question['active'] === 1) {
+				$activeQuestions[$question['id']] = $question;
 			}
 		}
 
@@ -121,7 +115,7 @@ class BlueprintService
 			$effective = $this->effectiveLinksForQuestion($question, $directQuestionLinks, $poolLinks);
 			$effectiveByQuestion[$questionId] = $effective;
 			foreach ($effective as $link) {
-				$questionObjectives[(int)$link->getObjectiveId()][$questionId] = true;
+				$questionObjectives[$link['objective_id']][$questionId] = true;
 			}
 		}
 
@@ -130,12 +124,12 @@ class BlueprintService
 		$examUnits = [];
 		$unmappedExamWeight = 0.0;
 		foreach ($activeQuestions as $questionId => $question) {
-			$isExam = isset($examPoolIds[(int)$question->getPoolId()]);
+			$isExam = isset($examPoolIds[$question['pool_id']]);
 			foreach ($effectiveByQuestion[$questionId] as $link) {
-				$oid = (int)$link->getObjectiveId();
+				$oid = $link['objective_id'];
 				if ($isExam) {
 					$assessed[$oid] = true;
-					$examUnits[$oid] = ($examUnits[$oid] ?? 0.0) + (float)$link->getWeight();
+					$examUnits[$oid] = ($examUnits[$oid] ?? 0.0) + (float)$link['weight'];
 				} else {
 					$practiced[$oid] = true;
 				}
@@ -230,9 +224,9 @@ class BlueprintService
 	}
 
 	/**
-	 * @param list<ObjectiveLink> $links
+	 * @param list<array{objective_id:int,target_type:string,target_id:int,weight:int}> $links
 	 * @param array<int,Module> $moduleById
-	 * @return array{0:array<int,list<ObjectiveLink>>,1:array<int,list<ObjectiveLink>>,2:array<int,bool>}
+		 * @return array{0:array<int,list<array{objective_id:int,target_type:string,target_id:int,weight:int}>>,1:array<int,list<array{objective_id:int,target_type:string,target_id:int,weight:int}>>,2:array<int,bool>}
 	 */
 	private function indexLinks(array $links, array $moduleById): array
 	{
@@ -240,13 +234,13 @@ class BlueprintService
 		$pools = [];
 		$taught = [];
 		foreach ($links as $link) {
-			$oid = (int)$link->getObjectiveId();
-			if ($link->getTargetType() === 'question') {
-				$direct[(int)$link->getTargetId()][] = $link;
-			} elseif ($link->getTargetType() === 'pool') {
-				$pools[(int)$link->getTargetId()][] = $link;
-			} elseif ($link->getTargetType() === 'module') {
-				$module = $moduleById[(int)$link->getTargetId()] ?? null;
+			$oid = $link['objective_id'];
+			if ($link['target_type'] === 'question') {
+				$direct[$link['target_id']][] = $link;
+			} elseif ($link['target_type'] === 'pool') {
+				$pools[$link['target_id']][] = $link;
+			} elseif ($link['target_type'] === 'module') {
+				$module = $moduleById[$link['target_id']] ?? null;
 				if ($module !== null && $module->getKind() === 'lesson') {
 					$taught[$oid] = true;
 				}
@@ -259,32 +253,33 @@ class BlueprintService
 	 * Direct question links replace pool-inherited links. Without direct links,
 	 * competing pool links resolve to the highest weight, then lowest objective id.
 	 *
-	 * @param array<int,list<ObjectiveLink>> $direct
-	 * @param array<int,list<ObjectiveLink>> $poolLinks
-	 * @return list<ObjectiveLink>
+	 * @param array{id:int,pool_id:int,active:int,stem:?string} $question
+	 * @param array<int,list<array{objective_id:int,target_type:string,target_id:int,weight:int}>> $direct
+	 * @param array<int,list<array{objective_id:int,target_type:string,target_id:int,weight:int}>> $poolLinks
+	 * @return list<array{objective_id:int,target_type:string,target_id:int,weight:int}>
 	 */
-	private function effectiveLinksForQuestion(Question $question, array $direct, array $poolLinks): array
+	private function effectiveLinksForQuestion(array $question, array $direct, array $poolLinks): array
 	{
-		$questionId = (int)$question->getId();
+		$questionId = $question['id'];
 		if (($direct[$questionId] ?? []) !== []) {
 			$rows = $direct[$questionId];
-			usort($rows, static fn (ObjectiveLink $a, ObjectiveLink $b): int => [(int)$a->getObjectiveId(), (int)$a->getTargetId()] <=> [(int)$b->getObjectiveId(), (int)$b->getTargetId()]);
+			usort($rows, static fn (array $a, array $b): int => [$a['objective_id'], $a['target_id']] <=> [$b['objective_id'], $b['target_id']]);
 			return $rows;
 		}
-		$candidates = $poolLinks[(int)$question->getPoolId()] ?? [];
+		$candidates = $poolLinks[$question['pool_id']] ?? [];
 		if ($candidates === []) {
 			return [];
 		}
-		usort($candidates, static fn (ObjectiveLink $a, ObjectiveLink $b): int => [(int)$b->getWeight(), (int)$a->getObjectiveId()] <=> [(int)$a->getWeight(), (int)$b->getObjectiveId()]);
+		usort($candidates, static fn (array $a, array $b): int => [$b['weight'], $a['objective_id']] <=> [$a['weight'], $b['objective_id']]);
 		return [$candidates[0]];
 	}
 
-	/** @param array<int,Question> $activeQuestions */
+	/** @param array<int,array{id:int,pool_id:int,active:int,stem:?string}> $activeQuestions */
 	private function hasDuplicateActiveStem(array $activeQuestions): bool
 	{
 		$seen = [];
 		foreach ($activeQuestions as $question) {
-			$normalized = $this->normalizeStem((string)$question->getStem());
+			$normalized = $this->normalizeStem((string)$question['stem']);
 			if ($normalized === '') {
 				continue;
 			}
@@ -310,7 +305,7 @@ class BlueprintService
 
 	/**
 	 * @param list<Module> $modules
-	 * @param array<int,Question> $activeQuestions
+	 * @param array<int,array{id:int,pool_id:int,active:int,stem:string}> $activeQuestions
 	 * @param list<int> $examPoolIds
 	 * @return list<array<string,mixed>>
 	 */
@@ -335,7 +330,7 @@ class BlueprintService
 					$question = $activeById[$qid] ?? null;
 					if ($question === null) {
 						$reason = 'missing_or_inactive';
-					} elseif (isset($examPools[(int)$question->getPoolId()])) {
+					} elseif (isset($examPools[$question['pool_id']])) {
 						$reason = 'exam_pool_question';
 					} else {
 						continue;

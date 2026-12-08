@@ -12,8 +12,6 @@ use OCA\LearnCheck\Db\Objective;
 use OCA\LearnCheck\Db\ObjectiveLink;
 use OCA\LearnCheck\Db\ObjectiveLinkMapper;
 use OCA\LearnCheck\Db\ObjectiveMapper;
-use OCA\LearnCheck\Db\Pool;
-use OCA\LearnCheck\Db\PoolMapper;
 use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\QuestionMapper;
 use OCA\LearnCheck\Service\BlueprintService;
@@ -28,7 +26,6 @@ final class BlueprintServiceTest extends TestCase
 	private ObjectiveMapper $objectives;
 	private ObjectiveLinkMapper $links;
 	private ModuleMapper $modules;
-	private PoolMapper $pools;
 	private QuestionMapper $questions;
 	private BlueprintCacheMapper $cache;
 
@@ -37,14 +34,12 @@ final class BlueprintServiceTest extends TestCase
 		$this->objectives = $this->createMock(ObjectiveMapper::class);
 		$this->links = $this->createMock(ObjectiveLinkMapper::class);
 		$this->modules = $this->createMock(ModuleMapper::class);
-		$this->pools = $this->createMock(PoolMapper::class);
 		$this->questions = $this->createMock(QuestionMapper::class);
 		$this->cache = $this->createMock(BlueprintCacheMapper::class);
 		$this->service = new BlueprintService(
 			$this->objectives,
 			$this->links,
 			$this->modules,
-			$this->pools,
 			$this->questions,
 			$this->cache,
 			$this->createMock(CourseService::class),
@@ -99,16 +94,25 @@ final class BlueprintServiceTest extends TestCase
 	private function arrange(array $objectives, array $links, array $modules, array $questionsByPool): void
 	{
 		$this->objectives->method('findByCourse')->with(7, true)->willReturn($objectives);
-		$this->links->method('findByObjectives')->willReturn($links);
+		$this->links->method('findRowsByObjectives')->willReturn(array_map(static fn (ObjectiveLink $link): array => [
+			'objective_id' => (int)$link->getObjectiveId(),
+			'target_type' => (string)$link->getTargetType(),
+			'target_id' => (int)$link->getTargetId(),
+			'weight' => (int)$link->getWeight(),
+		], $links));
 		$this->modules->method('findByCourse')->with(7)->willReturn($modules);
-		$poolEntities = [];
-		foreach (array_keys($questionsByPool) as $poolId) {
-			$p = new Pool();
-			$p->setId($poolId);
-			$poolEntities[] = $p;
+		$questionRows = [];
+		foreach ($questionsByPool as $poolId => $questions) {
+			foreach ($questions as $question) {
+				$questionRows[] = [
+					'id' => (int)$question->getId(),
+					'pool_id' => (int)$question->getPoolId(),
+					'active' => (int)$question->getActive(),
+					'stem' => $question->getStem() === null ? null : (string)$question->getStem(),
+				];
+			}
 		}
-		$this->pools->method('findByCourse')->with(7)->willReturn($poolEntities);
-		$this->questions->method('findByPool')->willReturnCallback(static fn (int $poolId): array => $questionsByPool[$poolId] ?? []);
+		$this->questions->method('findRowsByCourse')->willReturn($questionRows);
 	}
 
 	private function compute(): array

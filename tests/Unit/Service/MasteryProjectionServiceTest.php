@@ -15,6 +15,7 @@ use OCA\LearnCheck\Service\MasteryProjectionService;
 use OCP\DB\IResult;
 use OCP\IDBConnection;
 use OCP\Lock\ILockingProvider;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 final class MasteryProjectionServiceTest extends TestCase
@@ -39,6 +40,7 @@ final class MasteryProjectionServiceTest extends TestCase
 			$this->createMock(CourseService::class),
 			$this->db,
 			$this->createMock(ILockingProvider::class),
+			$this->createMock(LoggerInterface::class),
 		);
 		$this->prereqs->method('findByCourse')->willReturn([]);
 	}
@@ -107,6 +109,12 @@ final class MasteryProjectionServiceTest extends TestCase
 		}
 		$this->objectives->method('findByCourse')->with(7, false)->willReturn($objectives);
 		$this->links->method('findByObjectives')->willReturn($links);
+		$this->links->method('findRowsByObjectives')->willReturn(array_map(static fn (ObjectiveLink $link): array => [
+			'objective_id' => (int)$link->getObjectiveId(),
+			'target_type' => (string)$link->getTargetType(),
+			'target_id' => (int)$link->getTargetId(),
+			'weight' => (int)$link->getWeight(),
+		], $links));
 		$this->db->method('executeQuery')->willReturnCallback(function (string $sql) use ($moduleRows, $questionRows, $responses): IResult {
 			if (str_contains($sql, 'FROM *PREFIX*lrc_module')) {
 				return $this->result($moduleRows);
@@ -232,5 +240,55 @@ final class MasteryProjectionServiceTest extends TestCase
 		self::assertNull($row['mastery_score']);
 		self::assertSame(1.0, $row['uncertainty']);
 		self::assertSame([], $projection['persist_rows']);
+	}
+
+	public function testPoolLinkMapsEvidenceToObjective(): void
+	{
+		// target_type='pool' expands through $questionsByPool — a regression in
+		// that indexing silently drops all mapped evidence for the objective.
+		$poolLink = new ObjectiveLink();
+		$poolLink->setCourseId(7);
+		$poolLink->setObjectiveId(10);
+		$poolLink->setTargetType('pool');
+		$poolLink->setTargetId(20);
+		$poolLink->setWeight(2);
+		$this->arrange(
+			[
+				$this->response(['question_id' => 100, 'auto_correct' => 1]),
+				$this->response(['question_id' => 101, 'auto_correct' => 0]),
+			],
+			[$this->objective()],
+			[$poolLink],
+			[['id' => 100, 'pool_id' => 20], ['id' => 101, 'pool_id' => 20]],
+		);
+
+		$projection = $this->service->project('learner', 7, new \DateTimeImmutable('2026-12-01T00:00:00+00:00'));
+		$row = $this->projectedRow($projection['output']);
+		self::assertSame(2, $row['evidence_count']);
+		self::assertSame(50.0, $row['mastery_score']);
+		self::assertTrue($row['remediation']['practice_available']);
+	}
+
+	public function testModuleLinkMapsEvidenceThroughRefPool(): void
+	{
+		// target_type='module' resolves the module's ref_pool_id, then expands
+		// through the same pool index.
+		$moduleLink = new ObjectiveLink();
+		$moduleLink->setCourseId(7);
+		$moduleLink->setObjectiveId(10);
+		$moduleLink->setTargetType('module');
+		$moduleLink->setTargetId(5);
+		$moduleLink->setWeight(1);
+		$this->arrange(
+			[$this->response(['question_id' => 100, 'auto_correct' => 1])],
+			[$this->objective()],
+			[$moduleLink],
+			[['id' => 100, 'pool_id' => 20]],
+			[['id' => 5, 'kind' => 'quiz', 'ref_pool_id' => 20, 'position' => 1]],
+		);
+
+		$row = $this->projectedRow($this->service->project('learner', 7, new \DateTimeImmutable('2026-12-01T00:00:00+00:00'))['output']);
+		self::assertSame(1, $row['evidence_count']);
+		self::assertSame(100.0, $row['mastery_score']);
 	}
 }
