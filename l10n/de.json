@@ -46,6 +46,10 @@
 			"1 Mitglied",
 			"%n Mitglieder"
 		],
+		"_Checkpoint: answer 1 practice question to continue._::_Checkpoint: answer %n practice questions to continue._": [
+			"Checkpoint: Beantworten Sie 1 Übungsfrage, um fortzufahren.",
+			"Checkpoint: Beantworten Sie %n Übungsfragen, um fortzufahren."
+		],
 		"_Team streak: 1 day. Every member met their own daily minimum on each counted day._::_Team streak: %n days. Every member met their own daily minimum on each counted day._": [
 			"Team-Serie: 1 Tag. Jedes Mitglied hat an jedem gezählten Tag sein eigenes Tagesminimum erreicht.",
 			"Team-Serie: %n Tage. Jedes Mitglied hat an jedem gezählten Tag sein eigenes Tagesminimum erreicht."
@@ -160,6 +164,7 @@
 		"archived objectives are not offered for new reteach actions": "Archivierte Lernziele werden nicht für neue Wiederholungsaktionen angeboten",
 		"Areas to review": "Bereiche zum Wiederholen",
 		"Arrange the steps the way a correct answer must sequence them; learners see them shuffled.": "Ordnen Sie die Schritte so an, wie sie für eine richtige Antwort erforderlich sind. Die Lernenden sehen, dass sie gemischt werden.",
+		"array of segments expected": "Abschnitte müssen als Liste übergeben werden.",
 		"article is empty": "Artikel ist leer",
 		"article not found or not published": "Artikel nicht gefunden oder nicht veröffentlicht",
 		"Ask about setup or training": "Einrichtung oder Schulung anfragen",
@@ -253,11 +258,9 @@
 		"Check Partner": "Check Partner",
 		"Check your connection and try again.": "Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
 		"Checkpoint completed.": "Checkpoint abgeschlossen.",
+		"Checkpoint has no active questions": "Dieser Checkpoint enthält keine aktiven Fragen.",
 		"Checkpoint in": "Kontrollpunkt in",
-		"_Checkpoint: answer 1 practice question to continue._::_Checkpoint: answer %n practice questions to continue._": [
-			"Checkpoint: Beantworten Sie 1 Übungsfrage, um fortzufahren.",
-			"Checkpoint: Beantworten Sie %n Übungsfragen, um fortzufahren."
-		],
+		"checkpoint segment needs 1..20 question_ids": "Ein Checkpoint-Abschnitt benötigt 1 bis 20 Fragen-IDs.",
 		"Choose 1–200 XP per day. Ten is a good start.": "Wählen Sie 1–200 XP pro Tag. Zehn ist ein guter Anfang.",
 		"choose a circle you belong to": "wähle einen Circle, dem du angehörst",
 		"Choose a course": "Kurs auswählen",
@@ -759,7 +762,7 @@
 		"Named seats for the official apps — a software licence on invoice.": "Namensgebundene Sitze für die offiziellen Apps — Softwarelizenz mit Rechnung.",
 		"Needs decision": "Entscheidung nötig",
 		"Needs review": "Prüfung erforderlich",
-		"Network error. Please try again.": "Netzwerkfehler. Bitte versuche es erneut.",
+		"Network error. Please try again.": "Netzwerkfehler. Bitte versuchen Sie es erneut.",
 		"Network problem — check your connection and try again.": "Netzwerkproblem — Verbindung prüfen und erneut versuchen.",
 		"New assignment": "Neue Zuweisung",
 		"New course": "Neuer Kurs",
@@ -964,7 +967,7 @@
 		"Pick an answer first": "Wählen Sie zuerst eine Antwort",
 		"Pick at least one answer": "Wählen Sie mindestens eine Antwort",
 		"Pick true or false first": "Wählen Sie zuerst wahr oder falsch",
-		"Please fill in all required fields.": "Bitte fülle alle Pflichtfelder aus.",
+		"Please fill in all required fields.": "Bitte füllen Sie alle Pflichtfelder aus.",
 		"Please fix the highlighted fields.": "Bitte korrigieren Sie die hervorgehobenen Felder.",
 		"Please paste a license key.": "Bitte fügen Sie einen Lizenzschlüssel ein.",
 		"Pool deleted.": "Fragenpool gelöscht.",
@@ -1034,6 +1037,7 @@
 		"Question type": "Fragetyp",
 		"Question unavailable": "Frage nicht verfügbar",
 		"question, module or pool required": "question, module oder pool erforderlich",
+		"question_ids must be positive integers": "Fragen-IDs müssen positive ganze Zahlen sein.",
 		"Questions": "Fragen",
 		"questions": "Fragen",
 		"Questions bound to an exam stay out of practice": "Fragen, die zu einer Prüfung gehören, bleiben außerhalb der Übung",
@@ -1173,8 +1177,8 @@
 		"Search by name…": "Nach Namen suchen…",
 		"Search courses…": "Kurse suchen…",
 		"Search failed": "Suche fehlgeschlagen",
-		"Search failed. Please try again.": "Suche fehlgeschlagen. Bitte versuche es erneut.",
-		"Search for a person above to grant companion app access.": "Suche oben nach einer Person, um Zugriff auf die Begleit-App zu gewähren.",
+		"Search failed. Please try again.": "Suche fehlgeschlagen. Bitte versuchen Sie es erneut.",
+		"Search for a person above to grant companion app access.": "Suchen Sie oben nach einer Person, um Zugriff auf die Begleit-App zu gewähren.",
 		"Search reports": "Berichte suchen",
 		"Search reports…": "Berichte suchen…",
 		"Search your editable courses. Filters apply as you type and can be shared as a link.": "Durchsuchen Sie die Kurse, die Sie bearbeiten können. Filter werden beim Tippen angewendet und können als Link geteilt werden.",
@@ -1186,6 +1190,7 @@
 		"Secrets not transferred": "Geheimnisse nicht übertragen",
 		"Secure": "Gefestigt",
 		"Security-relevant changes": "Sicherheitsrelevante Änderungen",
+		"segment type must be worked_example|guided_example|common_mistake|reflection|checkpoint": "Der Abschnittstyp muss ein gültiger Lernabschnittstyp sein.",
 		"Select at least one person.": "Bitte mindestens eine Person auswählen.",
 		"Select entries from the directory. This prevents typing mistakes and exposes only valid users or groups.": "Wählen Sie Einträge aus dem Verzeichnis aus. Dies verhindert Tippfehler und zeigt nur gültige Benutzer oder Gruppen.",
 		"select_file": "Datei auswählen",
@@ -1220,7 +1225,7 @@
 		"Shows experience points and achievement badges.": "Zeigt Erfahrungspunkte und Abzeichen.",
 		"Signals": "Signale",
 		"Signature invalid": "Unterschrift ungültig",
-		"Signature mismatch": "Signatur passt nicht",
+		"Signature mismatch": "Signatur stimmt nicht überein",
 		"Signature valid": "Unterschrift gültig",
 		"Similarity threshold (optional)": "Ähnlichkeitsschwelle (optional)",
 		"Simple review": "Einfache Wiederholung",
@@ -1524,11 +1529,6 @@
 		"Your role or license does not include this page. Contact your administrator if you believe this is a mistake.": "Ihre Rolle oder Lizenz umfasst diese Seite nicht. Wenden Sie sich an Ihre Administration, wenn Sie glauben, dass dies ein Fehler ist.",
 		"Your routine": "Ihre Routine",
 		"Your wallet": "Ihr Portemonnaie",
-		"YYYY-MM-DD, today through +2 years": "JJJJ-MM-TT, heute bis +2 Jahre",
-		"Checkpoint has no active questions": "Dieser Checkpoint enthält keine aktiven Fragen.",
-		"array of segments expected": "Abschnitte müssen als Liste übergeben werden.",
-		"segment type must be worked_example|guided_example|common_mistake|reflection|checkpoint": "Der Abschnittstyp muss ein gültiger Lernabschnittstyp sein.",
-		"checkpoint segment needs 1..20 question_ids": "Ein Checkpoint-Abschnitt benötigt 1 bis 20 Fragen-IDs.",
-		"question_ids must be positive integers": "Fragen-IDs müssen positive ganze Zahlen sein."
+		"YYYY-MM-DD, today through +2 years": "JJJJ-MM-TT, heute bis +2 Jahre"
 	}
 }

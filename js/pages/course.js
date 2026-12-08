@@ -395,7 +395,7 @@
 						box.appendChild(el('p', { class: 'lrc-hint', text: t('This checkpoint is temporarily unavailable. You can continue reading.') }));
 					} else {
 						var checkpointCount = (seg.question_ids || []).length;
-					box.appendChild(el('p', { text: n('Checkpoint: answer 1 practice question to continue.', 'Checkpoint: answer %n practice questions to continue.', checkpointCount) }));
+						box.appendChild(el('p', { text: n('Checkpoint: answer 1 practice question to continue.', 'Checkpoint: answer %n practice questions to continue.', checkpointCount) }));
 						if ((seg.pending || 0) > 0) {
 							var go = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Practice checkpoint') });
 							go.addEventListener('click', function () {
