@@ -82,8 +82,8 @@ test.describe('preferences user experience', () => {
 
 		await expect(page.locator('.lrc-choice-card')).toHaveCount(5);
 		await expect(page.locator('.lrc-choice-card input:checked')).toHaveCount(2);
-		await expect(page.locator('.lrc-pref-switch')).toHaveCount(5);
-		await expect(page.locator('.lrc-switch-field__hint')).toHaveCount(5);
+		await expect(page.locator('.lrc-pref-switch')).toHaveCount(6);
+		await expect(page.locator('.lrc-switch-field__hint')).toHaveCount(6);
 		await expect(page.locator('.lrc-prefs-status')).toContainText('Changes save automatically');
 
 		const duplicateIds = await page.evaluate(() => {

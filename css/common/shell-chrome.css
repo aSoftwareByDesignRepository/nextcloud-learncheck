@@ -286,7 +286,8 @@
 	font-weight: 600;
 	color: var(--lrc-text, var(--color-main-text));
 	border-bottom: 1px solid var(--lrc-border, var(--color-border));
-	white-space: nowrap;
+	white-space: normal;
+	overflow-wrap: break-word;
 	vertical-align: middle;
 	background-color: var(--color-background-dark, var(--lrc-bg-stripe, color-mix(in srgb, var(--color-main-text) 12%, transparent)));
 }
@@ -865,6 +866,16 @@
 }
 #app-content.lrc-app .lrc-card + .lrc-card {
 	margin-top: var(--lrc-space-5);
+}
+/* Gap-managed grids own their spacing: the stacked-card margin must not leak
+   into grid cells, otherwise every card after the first is pushed down inside
+   its row (floating/staggered tiles — ticketcheck setup cards, 2026-12-07).
+   Scoped to app-prefixed *grid* containers so plain stacked sections keep the
+   rhythm. The unconditional .lrc-card margin-top carries #content.app-learncheck
+   specificity, so the reset must repeat that ID pair to actually win. */
+#content.app-learncheck #app-content [class*="lrc-"][class*="grid"] > .lrc-card,
+#app-content.lrc-app [class*="lrc-"][class*="grid"] > .lrc-card + .lrc-card {
+	margin-top: 0;
 }
 #app-content.lrc-app .compliance-dashboard__status .lrc-callout {
 	margin-bottom: 0;

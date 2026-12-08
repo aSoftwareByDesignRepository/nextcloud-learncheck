@@ -1779,6 +1779,10 @@
 	gap: var(--lrc-space-4, 16px);
 	min-width: 0;
 }
+#content.app-learncheck #app-content .lrc-preferences__form > .lrc-card,
+#app-content.lrc-app .lrc-preferences__form > .lrc-card + .lrc-card {
+	margin-top: 0;
+}
 
 #app-content.lrc-app .lrc-prefs-intro {
 	display: flex;

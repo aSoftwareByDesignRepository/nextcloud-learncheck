@@ -16,6 +16,7 @@ use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\IRequest;
 use OCP\IURLGenerator;
+use OCP\Util;
 use OCP\IUserSession;
 use OCP\IL10N;
 use OCP\IConfig;
@@ -259,6 +260,14 @@ class PageController extends Controller
 			default => $template,
 		};
 		AssetRegistrar::register($assetScript);
+		// author-course loads the files-picker and lesson-editor shared packs;
+		// this wiring stays here because AssetRegistrar is a synced file.
+		if ($assetScript === 'author-course' && is_file(__DIR__ . '/../../js/common/files-picker.js')) {
+			Util::addScript(Application::APP_ID, 'common/files-picker');
+		}
+		if ($assetScript === 'author-course' && is_file(__DIR__ . '/../../js/common/lesson-editor.js')) {
+			Util::addScript(Application::APP_ID, 'common/lesson-editor');
+		}
 		$uid = $this->userSession->getUser()?->getUID() ?? '';
 		$role = $uid !== '' ? $this->access->roleOf($uid) : 'none';
 

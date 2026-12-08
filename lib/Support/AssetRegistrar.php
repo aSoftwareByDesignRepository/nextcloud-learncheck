@@ -90,12 +90,6 @@ final class AssetRegistrar
 		if ($pageScript === 'settings' && is_file(__DIR__ . '/../../js/transfer.js')) {
 			Util::addScript(Application::APP_ID, 'transfer');
 		}
-		if ($pageScript === 'author-course' && is_file(__DIR__ . '/../../js/common/files-picker.js')) {
-			Util::addScript(Application::APP_ID, 'common/files-picker');
-		}
-		if ($pageScript === 'author-course' && is_file(__DIR__ . '/../../js/common/lesson-editor.js')) {
-			Util::addScript(Application::APP_ID, 'common/lesson-editor');
-		}
 		if ($pageScript !== '') {
 			Util::addScript(Application::APP_ID, 'pages/' . $pageScript);
 		}

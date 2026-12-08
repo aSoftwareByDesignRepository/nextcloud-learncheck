@@ -1019,6 +1019,11 @@
 		max-width: 100%;
 	}
 
+	#app-content.lrc-app .table.lrc-table--responsive tbody td:not(.actions-cell):not(.lrc-table-actions-col) a {
+		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
+
 	#app-content.lrc-app .table.lrc-table--responsive tbody td .lrc-badge {
 		flex: 0 1 auto;
 		white-space: normal;
