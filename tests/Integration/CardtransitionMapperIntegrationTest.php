@@ -130,15 +130,35 @@ final class CardtransitionMapperIntegrationTest extends TestCase
 			'created_at' => $qb->createNamedParameter('2026-01-01 10:00:00'),
 		])->executeStatement();
 
+		$qb2 = $this->db->getQueryBuilder();
+		$qb2->insert('lrc_objmast')->values([
+			'user_id' => $qb2->createNamedParameter($this->uid),
+			'course_id' => $qb2->createNamedParameter(990010003),
+			'objective_id' => $qb2->createNamedParameter(990010003),
+			'algorithm_version' => $qb2->createNamedParameter('objmast_v1'),
+			'mastery_score' => $qb2->createNamedParameter(50.0),
+			'evidence_count' => $qb2->createNamedParameter(1),
+			'weighted_correct' => $qb2->createNamedParameter(0.5),
+			'weighted_total' => $qb2->createNamedParameter(1.0),
+			'uncertainty' => $qb2->createNamedParameter(0.5),
+			'state' => $qb2->createNamedParameter('learning'),
+			'last_evidence_at' => $qb2->createNamedParameter('2026-01-01 10:00:00'),
+			'projection_stale' => $qb2->createNamedParameter(0),
+			'created_at' => $qb2->createNamedParameter('2026-01-01 10:00:00'),
+			'updated_at' => $qb2->createNamedParameter('2026-01-01 10:00:00'),
+		])->executeStatement();
+
 		\OCP\Server::get(ErasureService::class)->eraseUser($this->uid);
 
 		self::assertSame([], $this->transitions->findForUserQuestion($this->uid, 990010003));
-		$countQb = $this->db->getQueryBuilder();
-		$count = $countQb
-			->select($countQb->func()->count('*'))
-			->from('lrc_syncevent')
-			->where($countQb->expr()->eq('user_id', $countQb->createNamedParameter($this->uid)))
-			->executeQuery()->fetchOne();
-		self::assertSame(0, (int)$count);
+		foreach (['lrc_syncevent', 'lrc_objmast'] as $table) {
+			$countQb = $this->db->getQueryBuilder();
+			$count = $countQb
+				->select($countQb->func()->count('*'))
+				->from($table)
+				->where($countQb->expr()->eq('user_id', $countQb->createNamedParameter($this->uid)))
+				->executeQuery()->fetchOne();
+			self::assertSame(0, (int)$count, $table . ' rows must be erased');
+		}
 	}
 }

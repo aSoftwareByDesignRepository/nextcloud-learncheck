@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Middleware;
 
 use OCA\LearnCheck\Exception\DomainException;
+use OCA\LearnCheck\Exception\ValidationException;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\JSONResponse;
@@ -41,6 +42,16 @@ class ApiExceptionMiddleware extends Middleware
 		$l = $this->l10nFactory->get('learncheck');
 
 		if ($exception instanceof DomainException) {
+			if ($exception instanceof ValidationException) {
+				// Field names only — validation messages are stable keys, user
+				// input values must not reach logs (spec §7 observability/PII).
+				$this->logger->info('learncheck validation failed', [
+					'app' => 'learncheck',
+					'path' => $this->normalizedPath(),
+					'error_code' => $exception->getErrorCode(),
+					'fields' => array_keys($exception->getFields()),
+				]);
+			}
 			$message = $l->t($exception->getMessage());
 			$fields = [];
 			foreach ($exception->getFields() as $field => $fieldMessage) {

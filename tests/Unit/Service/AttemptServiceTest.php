@@ -325,6 +325,48 @@ final class AttemptServiceTest extends TestCase
 		$this->s->respond('u1', 7, 11, 'x', null, 3);
 	}
 
+	/** @return iterable<string,array{0:mixed}> */
+	public static function outOfRangeConfidences(): iterable
+	{
+		yield 'below min' => [-1];
+		yield 'above max' => [3];
+	}
+
+	/**
+	 * @dataProvider outOfRangeConfidences
+	 */
+	public function testRespondRejectsConfidenceOutsideZeroToTwo(mixed $confidence): void
+	{
+		$this->ownAttempt();
+		$this->expectException(\OCA\LearnCheck\Exception\ValidationException::class);
+		$this->s->respond('u1', 7, 11, 'x', null, $confidence);
+	}
+
+	/** @return iterable<string,array{0:int,1:int}> */
+	public static function elapsedClamps(): iterable
+	{
+		yield 'negative clamps to zero' => [-1, 0];
+		yield 'one hour kept' => [3600000, 3600000];
+		yield 'over one hour clamps' => [3600001, 3600000];
+	}
+
+	/**
+	 * §9.4 elapsed_ms boundary: server clamps into 0..3600000 rather than
+	 * trusting or rejecting client-measured durations.
+	 * @dataProvider elapsedClamps
+	 */
+	public function testRespondClampsElapsedMsIntoBounds(int $elapsed, int $expected): void
+	{
+		$this->ownAttempt();
+		$snap = $this->snapFor(11, 'single', ['options' => [['id' => 'x', 'correct' => true]]]);
+		$this->snaps->method('findByAttempt')->willReturn([$snap]);
+		$this->responses->method('findByAttemptQuestion')->willReturn(null);
+		$this->scoring->method('score')->willReturn(['correct' => true, 'needs_review' => false, 'auto_scored' => true, 'matched_rule' => null]);
+		$this->responses->method('insert')->willReturnArgument(0);
+		$r = $this->s->respond('u1', 7, 11, 'x', null, null, $elapsed);
+		$this->assertSame($expected, $r->getElapsedMs());
+	}
+
 	public function testConfidenceIsImmutableAfterFirstSubmission(): void
 	{
 		$this->ownAttempt();

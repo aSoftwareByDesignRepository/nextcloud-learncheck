@@ -333,6 +333,81 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertNotSame($data['pack_version'], $controller->packVersion(7)->getData()['pack_version']);
 	}
 
+	/**
+	 * PACK-6 / AC-108-5: a pack that exceeds the configured question limit is
+	 * truncated at the limit and honestly labeled via pack_policy.truncated.
+	 */
+	public function testPackHonorsMaxQuestionsAndLabelsTruncation(): void
+	{
+		$request = $this->createMock(IRequest::class);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('learner1');
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+
+		$course = new Course();
+		$course->setId(7);
+		$course->setAdaptivePractice(0);
+		$course->setInterleave(0);
+		$courses = $this->createMock(CourseService::class);
+		$courses->method('requireVisible')->willReturn($course);
+
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setCourseId(7);
+		$make = static function (int $id): Question {
+			$q = new Question();
+			$q->setId($id);
+			$q->setPoolId(10);
+			$q->setType('single');
+			$q->setStem('Q' . $id);
+			$q->setPayload('{"options":[]}');
+			$q->setActive(1);
+			return $q;
+		};
+		$questions = $this->createMock(QuestionService::class);
+		$questions->method('poolsForCourse')->willReturn([$pool]);
+		$questions->method('listQuestions')->willReturn([$make(21), $make(22), $make(23)]);
+
+		$settings = $this->createMock(SettingsService::class);
+		$settings->method('isOfflineSyncAllowed')->willReturn(true);
+		$settings->method('getPackMaxQuestions')->willReturn(2);
+		$cards = $this->createMock(CardStateService::class);
+		$cards->method('dueQueue')->willReturn([]);
+		$modules = $this->createMock(ModuleService::class);
+		$modules->method('listFor')->willReturn([]);
+		$preferences = $this->createMock(PreferenceService::class);
+		$preferences->method('get')->willReturn('1');
+
+		$controller = new CompanionApiController(
+			$request,
+			$session,
+			$this->createMock(AccessControlService::class),
+			$courses,
+			$questions,
+			$cards,
+			$this->createMock(AttemptService::class),
+			$this->createMock(GamificationService::class),
+			$this->createMock(ObligationService::class),
+			$modules,
+			$this->createMock(LicenseService::class),
+			$settings,
+			$this->createMock(SynceventMapper::class),
+			$this->createMock(ResponseMapper::class),
+			$preferences,
+			$this->createMock(IDBConnection::class),
+			$this->createMock(MediaMapper::class),
+			$this->createMock(ObjectiveService::class),
+			$this->createMock(MasteryProjectionService::class),
+			$this->createMock(SessionPlanService::class),
+		);
+
+		$data = $controller->pack(7)->getData();
+		$this->assertCount(2, $data['questions']);
+		$this->assertSame(2, $data['pack_policy']['max_questions']);
+		$this->assertTrue($data['pack_policy']['truncated']);
+	}
+
 
 	public function testStatsExposesTopLevelStreakFreezeStatus(): void
 	{
