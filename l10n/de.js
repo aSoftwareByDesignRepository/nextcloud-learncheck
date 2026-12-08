@@ -1467,7 +1467,7 @@ OC.L10N.register(
 	"removed from the list" : "aus der Liste entfernt",
 	"required for fixed recurrence" : "erforderlich für feste Wiederholung",
 	"select_file" : "Datei auswählen",
-	"self_grade is only valid for flashcard reviews" : "self_grade ist nur bei Wiederholungen mit Karteikarten gültig",
+	"self_grade is only valid for flashcard reviews" : "self_grade ist nur bei Wiederholungen mit Lernkarten gültig",
 	"set it on this instance" : "auf dieser Instanz setzen",
 	"single-choice needs exactly one correct option" : "Single-Choice benötigt genau eine richtige Option",
 	"stem required" : "Vorbau erforderlich",
