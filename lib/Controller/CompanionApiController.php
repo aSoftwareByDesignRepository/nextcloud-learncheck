@@ -16,10 +16,13 @@ use OCA\LearnCheck\Service\CardStateService;
 use OCA\LearnCheck\Service\CourseService;
 use OCA\LearnCheck\Service\GamificationService;
 use OCA\LearnCheck\Service\LicenseService;
+use OCA\LearnCheck\Service\MasteryProjectionService;
 use OCA\LearnCheck\Service\ModuleService;
+use OCA\LearnCheck\Service\ObjectiveService;
 use OCA\LearnCheck\Service\ObligationService;
 use OCA\LearnCheck\Service\PreferenceService;
 use OCA\LearnCheck\Service\QuestionService;
+use OCA\LearnCheck\Service\SessionPlanService;
 use OCA\LearnCheck\Service\SettingsService;
 use OCA\LearnCheck\Exception\CompanionUnauthorizedException;
 use OCA\LearnCheck\Exception\LicenseException;
@@ -58,6 +61,9 @@ class CompanionApiController extends Controller
 		private readonly PreferenceService $preferences,
 		private readonly IDBConnection $db,
 		private readonly MediaMapper $media,
+		private readonly ObjectiveService $objectiveService,
+		private readonly MasteryProjectionService $masteryProjection,
+		private readonly SessionPlanService $sessionPlans,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -140,16 +146,39 @@ class CompanionApiController extends Controller
 				$examPoolIds[(int)$m->getRefPoolId()] = true;
 			}
 		}
+		// §11.11 objective map: per-question objective_ids come from
+		// question-targeted objective links.
+		$outObjectives = [];
+		$outObjectiveLinks = [];
+		$questionObjectiveIds = [];
+		foreach ($this->objectiveService->listForUser($uid, $courseId) as $o) {
+			$outObjectives[] = [
+				'objective_id' => $o['id'],
+				'title' => $o['title'],
+				'learner_statement' => $o['learner_statement'],
+				'position' => $o['position'],
+				'active' => $o['active'],
+				'prereq_objective_ids' => $o['prereq_objective_ids'],
+			];
+			foreach ($o['links'] as $link) {
+				$outObjectiveLinks[] = ['objective_id' => $o['id']] + $link;
+				if ($link['target_type'] === 'question') {
+					$questionObjectiveIds[(int)$link['target_id']][] = (int)$o['id'];
+				}
+			}
+		}
+		$truncated = false;
 		foreach ($this->questions->poolsForCourse($uid, $courseId) as $pool) {
 			if (isset($examPoolIds[(int)$pool->getId()])) {
 				continue;
 			}
 			foreach ($this->questions->listQuestions($uid, (int)$pool->getId()) as $q) {
-				if (count($outQuestions) >= $limit) {
-					break 2;
-				}
 				if ($q->getActive() !== 1) {
 					continue;
+				}
+				if (count($outQuestions) >= $limit) {
+					$truncated = true;
+					break 2;
 				}
 				$payload = json_decode($q->getPayload(), true) ?: [];
 				// Offline scoring needs the answers embedded — the pack is
@@ -166,6 +195,7 @@ class CompanionApiController extends Controller
 					'session_cap' => $pool->getSessionCap(),
 					'recall_first' => (int)$pool->getRecallFirst() === 1 && RecallMetadata::supports((string)$q->getType()),
 					'tags' => json_decode($q->getTags() ?: '[]', true) ?: [],
+					'objective_ids' => array_values($questionObjectiveIds[(int)$q->getId()] ?? []),
 				];
 			}
 		}
@@ -243,7 +273,31 @@ class CompanionApiController extends Controller
 		foreach ($mediaOut as $media) {
 			$versionParts[] = 'm' . $media['file_id'] . ':' . md5((string)json_encode($media));
 		}
+		// Objective backbone is course content: it participates in pack_version.
+		// session_plan/objective_mastery are per-learner volatile snapshots and
+		// deliberately stay out — hashing them would bust the cache on every
+		// fetch without any content change.
+		foreach ($outObjectives as $o) {
+			$versionParts[] = 'o' . $o['objective_id'] . ':' . md5((string)json_encode($o));
+		}
+		foreach ($outObjectiveLinks as $l) {
+			$versionParts[] = 'l' . $l['objective_id'] . ':' . md5((string)json_encode($l));
+		}
 		$packVersion = substr(hash('sha256', implode('|', $versionParts)), 0, 32);
+		// lsp1 snapshot: best-effort. A planner failure must not kill pack
+		// download — the mobile parser degrades on absent fields (AC-108-4).
+		$sessionPlan = null;
+		try {
+			$sessionPlan = $this->sessionPlans->planForUser($uid, $courseId, $limit, 'normal');
+		} catch (\Throwable) {
+			$sessionPlan = null;
+		}
+		$objectiveMastery = null;
+		try {
+			$objectiveMastery = $this->masteryProjection->learnerMastery($uid, $courseId);
+		} catch (\Throwable) {
+			$objectiveMastery = null;
+		}
 		return [
 			'pack_version' => $packVersion,
 			'generated_at' => (new \DateTime())->format('c'),
@@ -259,6 +313,16 @@ class CompanionApiController extends Controller
 			'media' => $mediaOut,
 			'questions' => $outQuestions,
 			'due' => $due,
+			'objectives' => $outObjectives,
+			'objective_links' => $outObjectiveLinks,
+			'objective_mastery' => $objectiveMastery,
+			'session_plan' => $sessionPlan,
+			'pack_policy' => [
+				'exams_offline' => false,
+				'exam_pool_questions_excluded' => true,
+				'max_questions' => $limit,
+				'truncated' => $truncated,
+			],
 			'capabilities' => [
 				'exams_offline' => false,
 				'leaderboards_offline' => false,

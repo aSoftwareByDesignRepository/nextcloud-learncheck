@@ -20,10 +20,13 @@ use OCA\LearnCheck\Service\CardStateService;
 use OCA\LearnCheck\Service\CourseService;
 use OCA\LearnCheck\Service\GamificationService;
 use OCA\LearnCheck\Service\LicenseService;
+use OCA\LearnCheck\Service\MasteryProjectionService;
 use OCA\LearnCheck\Service\ModuleService;
+use OCA\LearnCheck\Service\ObjectiveService;
 use OCA\LearnCheck\Service\ObligationService;
 use OCA\LearnCheck\Service\PreferenceService;
 use OCA\LearnCheck\Service\QuestionService;
+use OCA\LearnCheck\Service\SessionPlanService;
 use OCA\LearnCheck\Service\SettingsService;
 use OCP\IDBConnection;
 use OCP\IRequest;
@@ -110,6 +113,9 @@ final class CompanionApiControllerTest extends TestCase
 			$this->createMock(PreferenceService::class),
 			$db,
 			$this->createMock(MediaMapper::class),
+			$this->createMock(ObjectiveService::class),
+			$this->createMock(MasteryProjectionService::class),
+			$this->createMock(SessionPlanService::class),
 		);
 
 		$data = $controller->sync()->getData();
@@ -183,6 +189,9 @@ final class CompanionApiControllerTest extends TestCase
 			$this->createMock(PreferenceService::class),
 			$db,
 			$this->createMock(MediaMapper::class),
+			$this->createMock(ObjectiveService::class),
+			$this->createMock(MasteryProjectionService::class),
+			$this->createMock(SessionPlanService::class),
 		);
 
 		$data = $controller->sync()->getData();
@@ -288,6 +297,9 @@ final class CompanionApiControllerTest extends TestCase
 			$preferences,
 			$this->createMock(IDBConnection::class),
 			$mediaMapper,
+			$this->createMock(ObjectiveService::class),
+			$this->createMock(MasteryProjectionService::class),
+			$this->createMock(SessionPlanService::class),
 		);
 
 		$data = $controller->pack(7)->getData();
@@ -356,6 +368,9 @@ final class CompanionApiControllerTest extends TestCase
 			$this->createMock(PreferenceService::class),
 			$this->createMock(IDBConnection::class),
 			$this->createMock(MediaMapper::class),
+			$this->createMock(ObjectiveService::class),
+			$this->createMock(MasteryProjectionService::class),
+			$this->createMock(SessionPlanService::class),
 		);
 
 		$data = $controller->stats()->getData();
@@ -409,6 +424,9 @@ final class CompanionApiControllerTest extends TestCase
 			$preferences,
 			$this->createMock(IDBConnection::class),
 			$this->createMock(MediaMapper::class),
+			$this->createMock(ObjectiveService::class),
+			$this->createMock(MasteryProjectionService::class),
+			$this->createMock(SessionPlanService::class),
 		);
 
 		$data = $controller->bootstrap()->getData();
