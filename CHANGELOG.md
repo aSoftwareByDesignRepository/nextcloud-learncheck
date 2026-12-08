@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Added — learning objectives & adaptive practice
+
+- Course-scoped learning objectives with prerequisites, statements and mastery thresholds
+- Mastery projection per objective with recency decay, uncertainty and persisted rebuild
+- Blueprint validation: coverage, skew, duplicate stems, broken checkpoints — with cached fallback
+- Practice session plans (guided/normal/challenge) with module/pool/objective scoping
+- Objective map + session plan embedded in companion packs; mobile practice screens
+
+### Fixed
+
+- Session-plan/blueprint/mastery endpoints NFR breaches at 5k-question scale
+  (shared course-structure scan, lean row reads, removed O(links×questions) mapping)
+- Structured logs for validation failures and mastery rebuild start/finish
+
+### Security / validation
+
+- Objective + session-plan input boundary hardening (title lengths, unicode/RTL,
+  prereq cycles incl. cross-course, revision rules, size/mode/scope validation)
+
 ## 1.0.0 — 2026-12-01
 
 Initial release.
