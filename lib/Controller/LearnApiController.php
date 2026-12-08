@@ -67,6 +67,19 @@ class LearnApiController extends ApiController
 	}
 
 	#[NoAdminRequired]
+	public function revealRecall(int $attemptId): JSONResponse
+	{
+		$questionId = $this->intParam('question_id') ?? 0;
+		$recall = $this->request->getParam('recall');
+		if ($recall !== null && !is_array($recall)) {
+			throw new \OCA\LearnCheck\Exception\ValidationException(['recall' => 'recall must be an object']);
+		}
+		return $this->json([
+			'question' => $this->attempts->revealRecall($this->uid(), $attemptId, $questionId, is_array($recall) ? $recall : null),
+		]);
+	}
+
+	#[NoAdminRequired]
 	public function respond(int $attemptId): JSONResponse
 	{
 		$confidence = $this->intParam('confidence');
@@ -212,6 +225,9 @@ class LearnApiController extends ApiController
 		$q = $this->questions->requireQuestion($this->uid(), $questionId);
 		$recall = RecallMetadata::normalize(is_array($recallRaw) ? $recallRaw : null, (string)$q->getType(), false);
 		$pool = $this->questions->requirePool($this->uid(), (int)$q->getPoolId());
+		if ((int)$pool->getRecallFirst() === 1 && RecallMetadata::supports((string)$q->getType()) && $recall === null) {
+			throw new \OCA\LearnCheck\Exception\ValidationException(['recall' => 'recall-first self-grade is required before reviewing']);
+		}
 		if (in_array((int)$pool->getId(), $this->modules->examPoolIds((int)$pool->getCourseId()), true)) {
 			throw new \OCA\LearnCheck\Exception\DomainException('exam_pool_practice_forbidden', 'Questions bound to an exam stay out of practice', 422);
 		}

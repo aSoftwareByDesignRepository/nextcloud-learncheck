@@ -285,4 +285,24 @@ final class FsrsLiteSchedulerTest extends TestCase
 		$this->assertSame(16.125, $r['stability']);
 		$this->assertSame('2026-01-27', $r['due_at']->format('Y-m-d'));
 	}
+
+	public function testSelfGradeCloseIsDistinctFromRightAndWrong(): void
+	{
+		$scheduler = new FsrsLiteScheduler();
+		$state = new Cardstate();
+		$state->setBox(0);
+		$now = new \DateTime('2026-01-10 15:00');
+		$tz = new \DateTimeZone('UTC');
+		$wrong = $scheduler->scheduleSelfGrade($state, 'wrong', $now, $tz);
+		$close = $scheduler->scheduleSelfGrade($state, 'close', $now, $tz);
+		$right = $scheduler->scheduleSelfGrade($state, 'right', $now, $tz);
+
+		$this->assertSame(1, $wrong['box']);
+		$this->assertSame(0.35, $wrong['stability']);
+		$this->assertSame(2, $close['box']);
+		$this->assertLessThan((float)$right['stability'], (float)$close['stability']);
+		$this->assertGreaterThan((float)$right['difficulty'], (float)$close['difficulty']);
+		$this->assertSame(2, $right['box']);
+		$this->assertSame(1.2, $right['stability']);
+	}
 }

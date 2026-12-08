@@ -112,8 +112,21 @@ final class FlashcardReviewServiceIntegrationTest extends TestCase
 		$this->assertSame($recall, json_decode((string)$fact->getRecall(), true));
 		$this->assertStringContainsString('"self_reported_correct":true', (string)$fact->getPayload());
 
+		$closeRecall = ['mode' => 'self_grade', 'committed' => true, 'options_revealed' => true, 'grade' => 'close'];
+		$closeUuid = 'fcclose' . bin2hex(random_bytes(12));
+		$close = $this->reviews->record($learner, $questionId, false, $courseId, $closeUuid, 1, $closeRecall);
+		$this->assertFalse($close['deduplicated']);
+		$this->assertSame(2, (int)$close['state']->getBox(), 'close maps honestly to the distinct box-2 scheduler outcome');
+		$this->assertSame(1, (int)$close['state']->getLapses(), 'close remains incorrect in strict binary accuracy facts');
+		$closeFact = $this->responses->findByClientUuid($closeUuid);
+		$this->assertNotNull($closeFact);
+		$this->ids['response'][] = (int)$closeFact->getId();
+		$this->assertSame(0, (int)$closeFact->getCorrect());
+		$this->assertSame($closeRecall, json_decode((string)$closeFact->getRecall(), true));
+
 		$this->collectIds('lrc_cardstate', 'question_id', $questionId, 'cardstate');
 		$this->collectIds('lrc_ledger', 'client_uuid', $uuid, 'ledger');
-		$this->assertCount(1, $this->ids['ledger']);
+		$this->collectIds('lrc_ledger', 'client_uuid', $closeUuid, 'ledger');
+		$this->assertCount(2, $this->ids['ledger']);
 	}
 }

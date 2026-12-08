@@ -104,4 +104,74 @@ final class RecallMetadataTest extends TestCase
 			'options_revealed' => true,
 		], 'single', false);
 	}
+
+	public function testSelfGradeAcceptsThreeWayGrade(): void
+	{
+		$out = RecallMetadata::normalize([
+			'mode' => 'self_grade',
+			'committed' => true,
+			'options_revealed' => true,
+			'grade' => 'close',
+		], 'single', false);
+
+		$this->assertSame(['mode' => 'self_grade', 'committed' => true, 'options_revealed' => true, 'grade' => 'close'], $out);
+	}
+
+	public function testGradeOutsideSelfGradeIsRejected(): void
+	{
+		$this->expectException(ValidationException::class);
+		RecallMetadata::normalize([
+			'mode' => 'mental_commit',
+			'committed' => true,
+			'options_revealed' => true,
+			'grade' => 'right',
+		], 'single', false);
+	}
+
+	public function testUnknownGradeIsRejected(): void
+	{
+		$this->expectException(ValidationException::class);
+		RecallMetadata::normalize([
+			'mode' => 'self_grade',
+			'committed' => true,
+			'options_revealed' => true,
+			'grade' => 'almost',
+		], 'single', false);
+	}
+
+	public function testFinalRecallAnswerRequiresReveal(): void
+	{
+		$this->expectException(ValidationException::class);
+		RecallMetadata::normalize([
+			'mode' => 'typed_recall',
+			'committed' => true,
+			'options_revealed' => false,
+		], 'single', false);
+	}
+
+	public function testSelfGradeConsistencyIsStrictBinaryTruth(): void
+	{
+		$close = ['mode' => 'self_grade', 'committed' => true, 'options_revealed' => true, 'grade' => 'close'];
+		RecallMetadata::assertSelfGradeConsistency($close, false);
+		$this->assertSame('close', RecallMetadata::selfGradeOutcome($close));
+
+		$this->expectException(ValidationException::class);
+		RecallMetadata::assertSelfGradeConsistency($close, true);
+	}
+
+	public function testOnlyRightCanBeCorrect(): void
+	{
+		$right = ['mode' => 'self_grade', 'committed' => true, 'options_revealed' => true, 'grade' => 'right'];
+		RecallMetadata::assertSelfGradeConsistency($right, true);
+		$this->assertSame('right', RecallMetadata::selfGradeOutcome($right));
+
+		$this->expectException(ValidationException::class);
+		RecallMetadata::assertSelfGradeConsistency($right, false);
+	}
+
+	public function testLegacySelfGradeWithoutGradeStaysOnBinarySchedulerPath(): void
+	{
+		$legacy = ['mode' => 'self_grade', 'committed' => true, 'options_revealed' => true];
+		$this->assertNull(RecallMetadata::selfGradeOutcome($legacy));
+	}
 }

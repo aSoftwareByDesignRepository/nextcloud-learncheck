@@ -6,7 +6,7 @@
 	if (!root) return;
 	var courseId = root.dataset.courseId;
 	var state = {
-		queue: [], idx: 0, flipped: false, reviewed: 0, known: 0, missed: 0,
+		queue: [], idx: 0, flipped: false, reviewed: 0, known: 0, close: 0, missed: 0,
 		nextDue: null, answering: false, confidence: null, confidenceEnabled: false
 	};
 
@@ -39,8 +39,9 @@
 		var pieces = [];
 		if (state.reviewed > 0) {
 			pieces.push(t('Cards reviewed') + ': ' + state.reviewed);
-			pieces.push(t('Known') + ': ' + state.known);
-			pieces.push(t('Missed') + ': ' + state.missed);
+			pieces.push(t('Right') + ': ' + state.known);
+			pieces.push(t('Close (partial recall)') + ': ' + state.close);
+			pieces.push(t('Wrong') + ': ' + state.missed);
 		} else {
 			pieces.push(t('No cards are due right now.'));
 		}
@@ -141,11 +142,14 @@
 			}
 			if (q.explanation) card.appendChild(el('p', { class: 'lrc-hint', text: q.explanation }));
 			if (q.mnemonic) card.appendChild(el('p', { class: 'lrc-hint', text: q.mnemonic }));
-			var miss = el('button', { class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('I missed it'), disabled: state.answering });
-			var know = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('I knew it'), disabled: state.answering });
-			miss.addEventListener('click', function () { review(false); });
-			know.addEventListener('click', function () { review(true); });
-			actions.appendChild(miss); actions.appendChild(know);
+			card.appendChild(el('p', { class: 'lrc-hint', text: t('Grade your recall honestly. Close means partially remembered and does not count as correct.') }));
+			var wrong = el('button', { class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('Wrong'), disabled: state.answering });
+			var close = el('button', { class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('Close (partial recall)'), disabled: state.answering });
+			var right = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Right'), disabled: state.answering });
+			wrong.addEventListener('click', function () { review('wrong'); });
+			close.addEventListener('click', function () { review('close'); });
+			right.addEventListener('click', function () { review('right'); });
+			actions.appendChild(wrong); actions.appendChild(close); actions.appendChild(right);
 		}
 	}
 
@@ -154,7 +158,8 @@
 		Array.prototype.forEach.call(actions.querySelectorAll('button'), function (b) { b.disabled = disabled; });
 	}
 
-	function review(correct) {
+	function review(grade) {
+		var correct = grade === 'right';
 		var q = state.queue[state.idx];
 		if (!q || state.answering) return;
 		state.answering = true;
@@ -165,14 +170,14 @@
 		var body = {
 			correct: correct,
 			client_uuid: q._uuid,
-			recall: { mode: 'self_grade', committed: true, options_revealed: true }
+			recall: { mode: 'self_grade', committed: true, options_revealed: true, grade: grade }
 		};
 		if (state.confidenceEnabled && state.confidence !== null) body.confidence = state.confidence;
 		LRC.api('/questions/' + q.question_id + '/review', { method: 'POST', json: body })
 			.then(function (r) {
 				state.answering = false;
 				state.reviewed++;
-				if (correct) state.known++; else state.missed++;
+				if (grade === 'right') state.known++; else if (grade === 'close') state.close++; else state.missed++;
 				rememberDue(r && r.due_at);
 				state.idx++;
 				state.flipped = false;
@@ -200,6 +205,7 @@
 			state.reviewed = 0;
 			state.known = 0;
 			state.missed = 0;
+			state.close = 0;
 			state.nextDue = r.next_due || r.next_due_at || null;
 			render();
 		}).catch(function (e) {

@@ -314,6 +314,10 @@ class CompanionApiController extends Controller
 			$recallRaw = array_key_exists('recall', $ev) ? $ev['recall'] : null;
 			try {
 				$recall = RecallMetadata::normalize($recallRaw, (string)$question->getType(), false);
+				RecallMetadata::assertSelfGradeConsistency($recall, $correct);
+				if ((int)$pool->getRecallFirst() === 1 && RecallMetadata::supports((string)$question->getType()) && $recall === null) {
+					throw new \OCA\LearnCheck\Exception\ValidationException(['recall' => 'recall-first metadata is required']);
+				}
 			} catch (\OCA\LearnCheck\Exception\ValidationException) {
 				$skipped++;
 				continue;
@@ -376,7 +380,12 @@ class CompanionApiController extends Controller
 					$deduped++;
 					continue;
 				}
-				$this->cards->applyResult($uid, $qid, $correct, $occurredAt);
+				$selfGradeOutcome = RecallMetadata::selfGradeOutcome($recall);
+				if ($selfGradeOutcome !== null) {
+					$this->cards->applySelfGrade($uid, $qid, $selfGradeOutcome, $occurredAt);
+				} else {
+					$this->cards->applyResult($uid, $qid, $correct, $occurredAt);
+				}
 				$this->db->commit();
 				$applied++;
 			} catch (\Throwable $e) {

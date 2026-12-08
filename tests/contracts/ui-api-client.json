@@ -6,7 +6,7 @@
   {
    "id": "assignment-targets",
    "param": "targets",
-   "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects; empty/misspelled keys are a 422 \u2014 the server never defaults to all-users.",
+   "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects; empty/misspelled keys are a 422 — the server never defaults to all-users.",
    "errorCodes": [
     "validation_failed"
    ],
@@ -75,9 +75,53 @@
    ]
   },
   {
+   "id": "attempt-recall-reveal",
+   "param": "recall",
+   "description": "POST /api/v1/attempts/{attemptId}/recall-reveal requires validated recall metadata, records the explicit reveal as an append-only attempt fact, releases only learner-safe options, and the subsequent response must match that reveal fact; raw recall_text is never persisted.",
+   "errorCodes": [
+    "validation_failed",
+    "recall_not_applicable",
+    "attempt_closed"
+   ],
+   "server": [
+    {
+     "file": "lib/Controller/LearnApiController.php",
+     "needles": [
+      "revealRecall",
+      "question_id",
+      "recall must be an object"
+     ]
+    },
+    {
+     "file": "lib/Service/AttemptService.php",
+     "needles": [
+      "recall_revealed",
+      "recallRevealEvent",
+      "submitted recall metadata does not match the reveal",
+      "recallHiddenPayload",
+      "learnerPayload"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/session.js",
+     "needles": [
+      "revealRecall",
+      "recall-reveal",
+      "mode: typed !== '' ? 'typed_recall' : 'mental_commit'",
+      "reveal_without_commit",
+      "options_revealed: true"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "recall-first is practice-only; the companion practices through local flashcard review/sync events rather than server attempt responses, while server attempts in the companion are exam-oriented"
+  },
+  {
    "id": "public-answer-client-uuid",
    "param": "client_uuid",
-   "description": "POST /s/{token}/answer requires client_uuid (8-64 chars) \u2014 dedupe key for anonymous responses.",
+   "description": "POST /s/{token}/answer requires client_uuid (8-64 chars) — dedupe key for anonymous responses.",
    "errorCodes": [
     "bad_client_uuid"
    ],
@@ -140,7 +184,7 @@
   {
    "id": "card-review-recall",
    "param": "recall",
-   "description": "Flashcard self-reviews persist self_grade recall metadata without raw recall_text; web and companion clients use the same mode/committed/options_revealed shape.",
+   "description": "Flashcard self-reviews persist self_grade recall metadata with optional wrong/close/right grade and without raw recall_text; web and companion clients use the same mode/committed/options_revealed/grade shape. Close is strict-binary incorrect while mapping to its own scheduler outcome.",
    "errorCodes": [
     "validation_failed"
    ],
@@ -156,7 +200,9 @@
      "file": "lib/Service/FlashcardReviewService.php",
      "needles": [
       "setRecall",
-      "recall"
+      "recall",
+      "applySelfGrade",
+      "assertSelfGradeConsistency"
      ]
     }
    ],
@@ -165,7 +211,11 @@
      "file": "js/pages/flashcards.js",
      "needles": [
       "mode: 'self_grade'",
-      "options_revealed"
+      "options_revealed",
+      "grade: grade",
+      "'close'",
+      "'right'",
+      "'wrong'"
      ]
     }
    ],
@@ -174,7 +224,9 @@
      "file": "src/screens/SessionScreen.tsx",
      "needles": [
       "mode: 'self_grade'",
-      "recall:"
+      "recall:",
+      "grade: selfGradeOutcome",
+      "session.gradeClose"
      ]
     },
     {
@@ -238,7 +290,7 @@
   {
    "id": "ai-master-acknowledgement",
    "param": "ai_acknowledge",
-   "description": "POST /api/v1/settings/toggles with ai_master_enabled=1 requires ai_acknowledge=1 while no ack is recorded \u2014 the settings AI section renders the notice checkbox under the same condition (!ai_ack_recorded).",
+   "description": "POST /api/v1/settings/toggles with ai_master_enabled=1 requires ai_acknowledge=1 while no ack is recorded — the settings AI section renders the notice checkbox under the same condition (!ai_ack_recorded).",
    "errorCodes": [
     "validation_failed"
    ],
@@ -267,7 +319,7 @@
   {
    "id": "ai-draft-source",
    "param": "source_kind",
-   "description": "POST /api/v1/ai/draft resolves source via source_kind: text (source_text), file (file_path), tck_kb (kb_article_id). Allowlist-built input \u2014 learner-PII fields are structurally dropped.",
+   "description": "POST /api/v1/ai/draft resolves source via source_kind: text (source_text), file (file_path), tck_kb (kb_article_id). Allowlist-built input — learner-PII fields are structurally dropped.",
    "errorCodes": [
     "validation_failed",
     "ai_role_required",
@@ -301,7 +353,7 @@
   {
    "id": "license-key-apply",
    "param": "license_key",
-   "description": "POST /api/v1/settings/license requires the signed LRC2 wire key; invalid keys are rejected before persisting with a stable error code. The shared license-page JS posts licenseKey/key/license_key \u2014 the server accepts license_key or licenseKey.",
+   "description": "POST /api/v1/settings/license requires the signed LRC2 wire key; invalid keys are rejected before persisting with a stable error code. The shared license-page JS posts licenseKey/key/license_key — the server accepts license_key or licenseKey.",
    "errorCodes": [
     "license_invalid"
    ],
@@ -386,7 +438,7 @@
   {
    "id": "response-recall",
    "param": "recall",
-   "description": "Recall-first practice sends mode/committed/options_revealed with the answer; raw recall_text is never persisted, and exams reject recall metadata.",
+   "description": "Recall-first practice sends mode/committed/options_revealed with the answer; raw recall_text is never persisted, exams reject recall metadata, and self-grade grade is validated only for self_grade mode.",
    "errorCodes": [
     "validation_failed"
    ],
@@ -403,6 +455,14 @@
      "needles": [
       "recall",
       "RecallMetadata"
+     ]
+    },
+    {
+     "file": "lib/Support/RecallMetadata.php",
+     "needles": [
+      "options_revealed",
+      "GRADES",
+      "self_grade"
      ]
     }
    ],
@@ -685,7 +745,7 @@
      "file": "lib/Service/MisconceptionService.php",
      "needles": [
       "code",
-      "code length must be 1\u201364 characters",
+      "code length must be 1–64 characters",
       "misconception_code_duplicate"
      ]
     }
@@ -716,7 +776,7 @@
      "file": "lib/Service/MisconceptionService.php",
      "needles": [
       "title",
-      "title length must be 1\u2013191 characters"
+      "title length must be 1–191 characters"
      ]
     }
    ],

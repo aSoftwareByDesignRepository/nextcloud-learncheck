@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Tests\Unit\Service;
 
 use OCA\LearnCheck\Db\Attempt;
+use OCA\LearnCheck\Db\AttemptEvent;
 use OCA\LearnCheck\Db\AttemptEventMapper;
 use OCA\LearnCheck\Db\AttemptMapper;
 use OCA\LearnCheck\Db\AttemptProjection;
@@ -521,6 +522,270 @@ final class AttemptServiceTest extends TestCase
 
 		$this->assertTrue($out[0]['recall_first']);
 		$this->assertFalse($out[1]['recall_first']);
+	}
+
+	public function testRecallFirstSnapshotsHideRecognitionSurfaceUntilReveal(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$payload = ['options' => [
+			['id' => 'a', 'text' => 'Helmet', 'correct' => true],
+			['id' => 'b', 'text' => 'Cap', 'correct' => false],
+		]];
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', $payload)]);
+		$this->questions->method('findById')->with(11)->willReturn($this->activeQuestion(11, 10, 'safety'));
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setRecallFirst(1);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+
+		$out = $this->s->snapshots($attempt);
+
+		$this->assertTrue($out[0]['recall_first']);
+		$this->assertSame([], $out[0]['payload']['options'], 'option text must not be shipped before the recall commitment');
+	}
+
+	public function testRevealRecallReleasesLearnerSafeOptionsWithoutCorrectness(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$payload = ['options' => [
+			['id' => 'a', 'text' => 'Helmet', 'correct' => true],
+			['id' => 'b', 'text' => 'Cap', 'correct' => false],
+		]];
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', $payload)]);
+		$this->questions->method('findById')->with(11)->willReturn($this->activeQuestion(11, 10, 'safety'));
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setRecallFirst(1);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+
+		$out = $this->s->revealRecall('u1', 7, 11, [
+			'mode' => 'mental_commit',
+			'committed' => true,
+			'options_revealed' => true,
+		]);
+
+		$this->assertSame(11, $out['question_id']);
+		$this->assertCount(2, $out['payload']['options']);
+		$this->assertSame('Helmet', $out['payload']['options'][0]['text']);
+		$this->assertArrayNotHasKey('correct', $out['payload']['options'][0]);
+	}
+
+	public function testRevealRecallRejectsUncommittedMissingMetadata(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', ['options' => []])]);
+		$this->questions->method('findById')->with(11)->willReturn($this->activeQuestion(11, 10, 'safety'));
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setRecallFirst(1);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+
+		$this->expectException(\OCA\LearnCheck\Exception\ValidationException::class);
+		$this->s->revealRecall('u1', 7, 11, null);
+	}
+
+	public function testRespondRequiresRecallMetadataForRecallFirstPool(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', ['options' => [['id' => 'x', 'correct' => true]]])]);
+		$this->responses->method('findByAttemptQuestion')->willReturn(null);
+		$this->scoring->method('score')->willReturn(['correct' => true, 'needs_review' => false, 'auto_scored' => true, 'matched_rule' => null]);
+		$this->questions->method('findById')->with(11)->willReturn($this->activeQuestion(11, 10, 'safety'));
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setRecallFirst(1);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+		$this->responses->expects($this->never())->method('insert');
+
+		$this->expectException(\OCA\LearnCheck\Exception\ValidationException::class);
+		$this->s->respond('u1', 7, 11, 'x');
+	}
+
+	public function testRevealRecallAppendsAuditFactWithoutRawRecallText(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', ['options' => [['id' => 'a', 'text' => 'Helmet', 'correct' => true]]])]);
+		$this->questions->method('findById')->with(11)->willReturn($this->activeQuestion(11, 10, 'safety'));
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setRecallFirst(1);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+		$this->events->method('findByAttempt')->with(7)->willReturn([]);
+		$this->events->expects($this->once())->method('insert')->with($this->callback(static function (AttemptEvent $event): bool {
+			$payload = json_decode((string)$event->getPayloadJson(), true);
+			return $event->getAttemptId() === 7
+				&& $event->getKind() === 'recall_revealed'
+				&& ($payload['question_id'] ?? null) === 11
+				&& ($payload['mode'] ?? null) === 'typed_recall'
+				&& !str_contains((string)$event->getPayloadJson(), 'private scratch');
+		}));
+
+		$this->s->revealRecall('u1', 7, 11, [
+			'mode' => 'typed_recall',
+			'committed' => true,
+			'options_revealed' => true,
+			'recall_text' => 'private scratch',
+		]);
+	}
+
+	public function testRevealRecallReplayDoesNotAppendSecondFact(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', ['options' => []])]);
+		$this->questions->method('findById')->with(11)->willReturn($this->activeQuestion(11, 10, 'safety'));
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setRecallFirst(1);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+		$event = new AttemptEvent();
+		$event->setAttemptId(7);
+		$event->setKind('recall_revealed');
+		$event->setPayloadJson('{"question_id":11,"mode":"mental_commit","committed":true,"options_revealed":true}');
+		$this->events->method('findByAttempt')->with(7)->willReturn([$event]);
+		$this->events->expects($this->never())->method('insert');
+
+		$this->s->revealRecall('u1', 7, 11, ['mode' => 'mental_commit', 'committed' => true, 'options_revealed' => true]);
+	}
+
+	public function testRevealRecallRejectsConflictingReplayMetadata(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', ['options' => []])]);
+		$this->questions->method('findById')->with(11)->willReturn($this->activeQuestion(11, 10, 'safety'));
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setRecallFirst(1);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+		$event = new AttemptEvent();
+		$event->setAttemptId(7);
+		$event->setKind('recall_revealed');
+		$event->setPayloadJson('{"question_id":11,"mode":"mental_commit","committed":true,"options_revealed":true}');
+		$this->events->method('findByAttempt')->with(7)->willReturn([$event]);
+		$this->events->expects($this->never())->method('insert');
+
+		$this->expectException(\OCA\LearnCheck\Exception\ValidationException::class);
+		$this->s->revealRecall('u1', 7, 11, ['mode' => 'typed_recall', 'committed' => true, 'options_revealed' => true]);
+	}
+
+	public function testRespondRejectsForgedRecallMetadataWithoutRevealFact(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', ['options' => [['id' => 'x', 'correct' => true]]])]);
+		$this->responses->method('findByAttemptQuestion')->willReturn(null);
+		$this->scoring->method('score')->willReturn(['correct' => true, 'needs_review' => false, 'auto_scored' => true, 'matched_rule' => null]);
+		$this->questions->method('findById')->with(11)->willReturn($this->activeQuestion(11, 10, 'safety'));
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setRecallFirst(1);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+		$this->events->method('findByAttempt')->with(7)->willReturn([]);
+		$this->responses->expects($this->never())->method('insert');
+
+		$this->expectException(\OCA\LearnCheck\Exception\ValidationException::class);
+		$this->s->respond('u1', 7, 11, 'x', null, null, null, ['mode' => 'mental_commit', 'committed' => true, 'options_revealed' => true]);
+	}
+
+	public function testRespondAcceptsRecallMetadataMatchingRevealFact(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', ['options' => [['id' => 'x', 'correct' => true]]])]);
+		$this->responses->method('findByAttemptQuestion')->willReturn(null);
+		$this->scoring->method('score')->willReturn(['correct' => true, 'needs_review' => false, 'auto_scored' => true, 'matched_rule' => null]);
+		$this->questions->method('findById')->with(11)->willReturn($this->activeQuestion(11, 10, 'safety'));
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setRecallFirst(1);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+		$event = new AttemptEvent();
+		$event->setAttemptId(7);
+		$event->setKind('recall_revealed');
+		$event->setPayloadJson('{"question_id":11,"mode":"mental_commit","committed":true,"options_revealed":true}');
+		$this->events->method('findByAttempt')->with(7)->willReturn([$event]);
+		$this->responses->method('insert')->willReturnArgument(0);
+
+		$response = $this->s->respond('u1', 7, 11, 'x', null, null, null, ['mode' => 'mental_commit', 'committed' => true, 'options_revealed' => true]);
+
+		$this->assertSame('mental_commit', json_decode((string)$response->getRecall(), true)['mode'] ?? null);
+	}
+
+	public function testRespondRejectsRecallModeDivergingFromRevealFact(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', ['options' => [['id' => 'x', 'correct' => true]]])]);
+		$this->responses->method('findByAttemptQuestion')->willReturn(null);
+		$this->scoring->method('score')->willReturn(['correct' => true, 'needs_review' => false, 'auto_scored' => true, 'matched_rule' => null]);
+		$this->questions->method('findById')->with(11)->willReturn($this->activeQuestion(11, 10, 'safety'));
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setRecallFirst(1);
+		$this->pools->method('findById')->with(10)->willReturn($pool);
+		$event = new AttemptEvent();
+		$event->setAttemptId(7);
+		$event->setKind('recall_revealed');
+		$event->setPayloadJson('{"question_id":11,"mode":"reveal_without_commit","committed":false,"options_revealed":true}');
+		$this->events->method('findByAttempt')->with(7)->willReturn([$event]);
+		$this->responses->expects($this->never())->method('insert');
+
+		$this->expectException(\OCA\LearnCheck\Exception\ValidationException::class);
+		$this->s->respond('u1', 7, 11, 'x', null, null, null, ['mode' => 'mental_commit', 'committed' => true, 'options_revealed' => true]);
+	}
+
+	public function testRespondRejectsSelfGradeBecauseAttemptAnswersAreAutoScored(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$this->snaps->method('findByAttempt')->willReturn([$this->snapFor(11, 'single', ['options' => [['id' => 'x', 'correct' => true]]])]);
+		$this->responses->method('findByAttemptQuestion')->willReturn(null);
+		$this->scoring->method('score')->willReturn(['correct' => true, 'needs_review' => false, 'auto_scored' => true, 'matched_rule' => null]);
+		$this->responses->expects($this->never())->method('insert');
+
+		$this->expectException(\OCA\LearnCheck\Exception\ValidationException::class);
+		$this->s->respond('u1', 7, 11, 'x', null, null, null, ['mode' => 'self_grade', 'committed' => true, 'options_revealed' => true, 'grade' => 'right']);
+	}
+
+	public function testSnapshotRecallFirstFlagSurvivesLaterPoolToggle(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$snap = $this->snapFor(11, 'single', ['options' => [['id' => 'a', 'text' => 'Helmet', 'correct' => true]]]);
+		$data = json_decode($snap->getSnapshotJson(), true);
+		$data['recall_first'] = true;
+		$snap->setSnapshotJson(json_encode($data));
+		$this->snaps->method('findByAttempt')->willReturn([$snap]);
+		$this->questions->method('findById')->with(11)->willReturn($this->activeQuestion(11, 10, 'safety'));
+		$poolNowPlain = new Pool();
+		$poolNowPlain->setId(10);
+		$poolNowPlain->setRecallFirst(0);
+		$this->pools->method('findById')->with(10)->willReturn($poolNowPlain);
+
+		$out = $this->s->snapshots($attempt);
+
+		$this->assertTrue($out[0]['recall_first'], 'the attempt snapshot, not the mutated live pool flag, governs the session');
+		$this->assertSame([], $out[0]['payload']['options']);
+	}
+
+	public function testAttemptRecallFirstFlagSurvivesLaterPoolToggle(): void
+	{
+		$attempt = $this->ownAttempt();
+		$attempt->setQuizKind('practice');
+		$attempt->setPoolId(10);
+		$attempt->setConfigJson('{"recall_first":true}');
+		$poolNowPlain = new Pool();
+		$poolNowPlain->setId(10);
+		$poolNowPlain->setRecallFirst(0);
+		$this->pools->method('findById')->with(10)->willReturn($poolNowPlain);
+
+		$this->assertTrue($this->s->recallFirstFor($attempt));
 	}
 
 	public function testInterleavedPracticeUsesStrictestNonExamSessionCap(): void

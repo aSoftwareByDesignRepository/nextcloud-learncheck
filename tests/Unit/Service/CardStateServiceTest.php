@@ -105,6 +105,31 @@ final class CardStateServiceTest extends TestCase
 		$this->assertSame('2026-01-01 15:00:00', $saved->getLastEventAt()->format('Y-m-d H:i:s'));
 	}
 
+	public function testApplySelfGradeCloseUsesDistinctSchedulerOutcomeWithStrictBinaryFact(): void
+	{
+		$this->states->method('findForUserQuestion')->willReturn(null);
+		$saved = null;
+		$this->states->expects($this->once())
+			->method('save')
+			->willReturnCallback(function (Cardstate $state) use (&$saved) {
+				$saved = $state;
+				return $state;
+			});
+
+		$this->service->applySelfGrade('u1', 42, 'close', new \DateTimeImmutable('2026-01-01 15:00:00'));
+
+		$this->assertSame(2, $saved->getBox(), 'close maps to the distinct Leitner box-2 outcome');
+		$this->assertSame(1, $saved->getLapses(), 'close remains incorrect in the strict binary correctness fact');
+		$this->assertSame('2026-01-04 00:00:00', $saved->getDueAt()->format('Y-m-d H:i:s'));
+	}
+
+	public function testApplySelfGradeRejectsUnknownGradeBeforePersistence(): void
+	{
+		$this->states->expects($this->never())->method('save');
+		$this->expectException(\InvalidArgumentException::class);
+		$this->service->applySelfGrade('u1', 42, 'almost', new \DateTimeImmutable('2026-01-01 15:00:00'));
+	}
+
 	public function testExistingCardEventCarriesPreMutationBox(): void
 	{
 		$state = new Cardstate();

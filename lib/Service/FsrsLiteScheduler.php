@@ -47,6 +47,38 @@ final class FsrsLiteScheduler implements CardScheduler
 	}
 
 	/**
+	 * Three-way recall-first self-grade. FSRS remains evidence-honest despite
+	 * its binary regression history: wrong is a failure, right is the normal
+	 * success path, and close is a successful repetition deliberately shortened
+	 * and capped to the Leitner-compatible box-2 projection instead of being
+	 * silently treated as either full success or failure.
+	 *
+	 * @return array{box:int, due_at:\DateTimeImmutable, stability?:float, difficulty?:float, reps?:int}
+	 */
+	public function scheduleSelfGrade(Cardstate $state, string $grade, \DateTimeInterface $now, \DateTimeZone $userTz): array
+	{
+		if ($grade === 'wrong') {
+			return $this->schedule($state, false, $now, $userTz);
+		}
+		$sched = $this->schedule($state, true, $now, $userTz);
+		if ($grade === 'right') {
+			return $sched;
+		}
+		if ($grade !== 'close') {
+			throw new \InvalidArgumentException('unknown recall self-grade');
+		}
+		$stability = max(0.35, min(365.0, (float)($sched['stability'] ?? 1.0) * 0.55));
+		$difficulty = min(10.0, (float)($sched['difficulty'] ?? 5.0) + 0.4);
+		$intervalDays = max(1, (int)floor($stability));
+		$local = \DateTimeImmutable::createFromInterface($now)->setTimezone($userTz)->setTime(0, 0);
+		$sched['stability'] = round($stability, 4);
+		$sched['difficulty'] = round($difficulty, 4);
+		$sched['due_at'] = $local->modify('+' . $intervalDays . ' days');
+		$sched['box'] = 2;
+		return $sched;
+	}
+
+	/**
 	 * Diagnostic/test seam for the four fitted parameters. Null means the
 	 * deterministic no-history baseline is active because the evidence is too
 	 * small, one-sided, malformed, or does not produce a decaying interval term.

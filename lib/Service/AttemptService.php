@@ -93,13 +93,14 @@ class AttemptService
 		$requestedCount = isset($payload['question_count']) ? max(1, (int)$payload['question_count']) : null;
 		$seed = random_int(1, PHP_INT_MAX);
 		$course = $this->courses->get((int)$module->getCourseId());
+		$recallByPool = [(int)$poolId => (int)$pool->getRecallFirst() === 1];
 		if ($module->getKind() === 'exam') {
 			$count = min($requestedCount ?? count($all), count($all));
 			$sampled = $this->sample($all, $count, $seed);
 		} else {
 			$interleave = $course !== null && $course->getInterleave() === 1;
 			$practiceQuestions = $interleave
-				? $this->coursePracticeQuestions((int)$module->getCourseId())
+				? $this->coursePracticeQuestions((int)$module->getCourseId(), $recallByPool)
 				: $all;
 			if ($practiceQuestions === []) {
 				$practiceQuestions = $all;
@@ -131,7 +132,11 @@ class AttemptService
 		$attempt->setModuleId($moduleId);
 		$attempt->setRequestId($requestId !== '' ? $requestId : null);
 		$attempt->setSeed((string)$seed);
-		$attempt->setConfigJson((string)$module->getPayloadJson());
+		$attemptConfig = $payload;
+		if ($module->getKind() !== 'exam') {
+			$attemptConfig['recall_first'] = (int)$pool->getRecallFirst() === 1;
+		}
+		$attempt->setConfigJson((string)json_encode($attemptConfig, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 		$attempt->setQuestionIds(json_encode($questionIds));
 		$attempt->setStartedAt(new \DateTime());
 		if ($module->getKind() === 'exam') {
@@ -151,6 +156,7 @@ class AttemptService
 					'type' => $q->getType(),
 					'stem' => $q->getStem(),
 					'payload' => json_decode($q->getPayload(), true),
+					'recall_first' => $module->getKind() !== 'exam' && ($recallByPool[(int)$q->getPoolId()] ?? ((int)$pool->getRecallFirst() === 1)),
 				], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 				$snap->setCreatedAt(new \DateTime());
 				$this->snaps->insert($snap);
@@ -213,6 +219,27 @@ class AttemptService
 		$snapshot = json_decode($snap->getSnapshotJson(), true) ?: [];
 		$result = $this->scoring->score((string)$snapshot['type'], (array)$snapshot['payload'], $answer);
 		$recallMeta = RecallMetadata::normalize($recall, (string)($snapshot['type'] ?? ''), $attempt->getQuizKind() === 'exam');
+		if ($recallMeta !== null && ($recallMeta['mode'] ?? null) === 'self_grade') {
+			// Objective attempt answers are auto-scored; subjective three-way
+			// grading only exists on the flashcard review endpoint.
+			throw new ValidationException(['recall.mode' => 'self_grade is only valid for flashcard reviews']);
+		}
+		$poolRecallCache = [];
+		$requiresRecall = $attempt->getQuizKind() === 'practice'
+			&& $this->snapshotRecallFirst($snap, $poolRecallCache)
+			&& RecallMetadata::supports((string)($snapshot['type'] ?? ''));
+		if ($requiresRecall) {
+			if ($recallMeta === null) {
+				throw new ValidationException(['recall' => 'recall-first commitment is required before answering']);
+			}
+			$reveal = $this->recallRevealEvent($attemptId, $questionId);
+			if ($reveal === null) {
+				throw new ValidationException(['recall' => 'recall-first reveal is required before answering']);
+			}
+			if (($reveal['mode'] ?? null) !== $recallMeta['mode'] || (bool)($reveal['committed'] ?? false) !== $recallMeta['committed']) {
+				throw new ValidationException(['recall' => 'submitted recall metadata does not match the reveal']);
+			}
+		}
 
 		$response = new Response();
 		$response->setAttemptId($attemptId);
@@ -404,6 +431,67 @@ class AttemptService
 		return $this->requireOwn($uid, $attemptId);
 	}
 
+	/**
+	 * Release the learner-safe answer surface for one recall-first snapshot.
+	 * The first POST appends an immutable recall_revealed attempt fact; replay
+	 * returns the same surface without a second fact. respond() requires that
+	 * fact, so recall-first cannot be satisfied by forging metadata in the final
+	 * answer request.
+	 *
+	 * @param array<string,mixed>|null $recall
+	 * @return array{question_id:int,type:string,payload:array<string,mixed>}
+	 */
+	public function revealRecall(string $uid, int $attemptId, int $questionId, ?array $recall): array
+	{
+		$attempt = $this->requireOwn($uid, $attemptId);
+		if ($attempt->getSubmittedAt() !== null) {
+			throw new DomainException('attempt_closed', 'Attempt already submitted', 409);
+		}
+		if ($attempt->getQuizKind() === 'exam') {
+			throw new ValidationException(['recall' => 'recall-first is practice-only']);
+		}
+		$snap = $this->snapFor($attemptId, $questionId);
+		$snapshot = json_decode($snap->getSnapshotJson(), true) ?: [];
+		$type = (string)($snapshot['type'] ?? '');
+		$poolRecallCache = [];
+		if (!$this->snapshotRecallFirst($snap, $poolRecallCache) || !RecallMetadata::supports($type)) {
+			throw new DomainException('recall_not_applicable', 'Recall-first does not apply to this question', 422);
+		}
+		$meta = RecallMetadata::normalize($recall, $type, false);
+		if ($meta === null) {
+			throw new ValidationException(['recall' => 'recall commitment or explicit reveal is required']);
+		}
+		if (($meta['mode'] ?? null) === 'self_grade') {
+			throw new ValidationException(['recall.mode' => 'self_grade is only valid for flashcard reviews']);
+		}
+		// The reveal is an audit fact, not mutable session state. respond() must
+		// be able to prove that this explicit action happened; repeating the POST
+		// is a replay and does not append a second fact.
+		$existingReveal = $this->recallRevealEvent($attemptId, $questionId);
+		if ($existingReveal !== null) {
+			if (($existingReveal['mode'] ?? null) !== $meta['mode'] || (bool)($existingReveal['committed'] ?? false) !== $meta['committed']) {
+				throw new ValidationException(['recall' => 'recall reveal already recorded with different metadata']);
+			}
+		} else {
+			$this->insertAttemptEvent($attemptId, 'recall_revealed', [
+				'question_id' => $questionId,
+				'mode' => $meta['mode'],
+				'committed' => $meta['committed'],
+				'options_revealed' => true,
+			], new \DateTime());
+		}
+		$payload = $this->scoring->learnerPayload(
+			$type,
+			(array)($snapshot['payload'] ?? []),
+			(string)$attempt->getSeed() . ':' . (string)$questionId
+		);
+		return [
+			'question_id' => $questionId,
+			'type' => $type,
+			'payload' => $payload,
+		];
+	}
+
 	/** Ordered snapshot list with learner-safe payloads (no answers). */
 	public function snapshots(Attempt $attempt): array
 	{
@@ -418,13 +506,17 @@ class AttemptService
 				(array)($data['payload'] ?? []),
 				(string)$attempt->getSeed() . ':' . (string)$snap->getQuestionId()
 			);
+			$recallFirst = $isPractice && $this->snapshotRecallFirst($snap, $poolRecallCache) && RecallMetadata::supports($type);
+			if ($recallFirst) {
+				$payload = $this->scoring->recallHiddenPayload($type, $payload);
+			}
 			$out[] = [
 				'question_id' => $snap->getQuestionId(),
 				'position' => $snap->getPosition(),
 				'type' => $data['type'] ?? null,
 				'stem' => $data['stem'] ?? null,
 				'payload' => $payload,
-				'recall_first' => $isPractice && $this->snapshotRecallFirst($snap, $poolRecallCache) && RecallMetadata::supports($type),
+				'recall_first' => $recallFirst,
 			];
 		}
 		return $out;
@@ -432,6 +524,10 @@ class AttemptService
 
 	private function snapshotRecallFirst(Attsnap $snap, array &$poolRecallCache): bool
 	{
+		$snapshotData = json_decode($snap->getSnapshotJson(), true) ?: [];
+		if (array_key_exists('recall_first', $snapshotData)) {
+			return $snapshotData['recall_first'] === true;
+		}
 		$question = $this->questions->findById((int)$snap->getQuestionId());
 		if ($question === null) {
 			return false;
@@ -449,6 +545,10 @@ class AttemptService
 	{
 		if ($attempt->getQuizKind() !== 'practice' || $attempt->getPoolId() === null) {
 			return false;
+		}
+		$config = json_decode((string)$attempt->getConfigJson(), true) ?: [];
+		if (array_key_exists('recall_first', $config)) {
+			return $config['recall_first'] === true;
 		}
 		$pool = $this->pools->findById((int)$attempt->getPoolId());
 		return $pool !== null && (int)$pool->getRecallFirst() === 1;
@@ -560,6 +660,21 @@ class AttemptService
 		], new \DateTime());
 	}
 
+	/** First recorded recall reveal fact for one snapshot question, if any. */
+	private function recallRevealEvent(int $attemptId, int $questionId): ?array
+	{
+		foreach ($this->events->findByAttempt($attemptId) as $event) {
+			if ($event->getKind() !== 'recall_revealed') {
+				continue;
+			}
+			$payload = json_decode((string)$event->getPayloadJson(), true);
+			if (is_array($payload) && (int)($payload['question_id'] ?? 0) === $questionId) {
+				return $payload;
+			}
+		}
+		return null;
+	}
+
 	private function insertAttemptEvent(int $attemptId, string $kind, array $payload, \DateTime $createdAt): void
 	{
 		$event = new AttemptEvent();
@@ -633,7 +748,7 @@ class AttemptService
 		return $cap;
 	}
 
-	private function coursePracticeQuestions(int $courseId): array
+	private function coursePracticeQuestions(int $courseId, ?array &$recallByPool = null): array
 	{
 		$examPoolIds = array_flip($this->moduleService->examPoolIds($courseId));
 		$out = [];
@@ -641,6 +756,9 @@ class AttemptService
 		foreach ($this->pools->findByCourse($courseId) as $pool) {
 			if (isset($examPoolIds[(int)$pool->getId()])) {
 				continue;
+			}
+			if ($recallByPool !== null) {
+				$recallByPool[(int)$pool->getId()] = (int)$pool->getRecallFirst() === 1;
 			}
 			foreach ($this->questions->findByPool((int)$pool->getId()) as $question) {
 				$qid = (int)$question->getId();

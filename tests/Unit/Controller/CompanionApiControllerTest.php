@@ -40,6 +40,7 @@ final class CompanionApiControllerTest extends TestCase
 			'client_uuid' => 'cu-companion-1',
 			'answer' => 'a',
 			'occurred_at' => $occurred->format('c'),
+			'recall' => ['mode' => 'self_grade', 'committed' => true, 'options_revealed' => true, 'grade' => 'right'],
 		]];
 		$request = $this->createMock(IRequest::class);
 		$request->method('getParam')->willReturnMap([
@@ -56,6 +57,7 @@ final class CompanionApiControllerTest extends TestCase
 		$pool = new Pool();
 		$pool->setId(10);
 		$pool->setCourseId(7);
+		$pool->setRecallFirst(1);
 		$questions = $this->createMock(QuestionService::class);
 		$questions->method('requireQuestion')->with('learner1', 5)->willReturn($question);
 		$questions->method('requirePool')->with('learner1', 10)->willReturn($pool);
@@ -79,7 +81,7 @@ final class CompanionApiControllerTest extends TestCase
 		$cardArgs = null;
 		$cards = $this->createMock(CardStateService::class);
 		$cards->expects($this->once())
-			->method('applyResult')
+			->method('applySelfGrade')
 			->willReturnCallback(function (...$args) use (&$cardArgs) {
 				$cardArgs = $args;
 				return new Cardstate();
@@ -117,6 +119,7 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertSame($occurred->format('c'), $gamificationArgs[5]['occurred_at']);
 		$this->assertInstanceOf(\DateTimeInterface::class, $gamificationArgs[6]);
 		$this->assertSame($occurred->format('c'), $gamificationArgs[6]->format('c'));
+		$this->assertSame('right', $cardArgs[2]);
 		$this->assertInstanceOf(\DateTimeInterface::class, $cardArgs[3]);
 		$this->assertSame($occurred->format('c'), $cardArgs[3]->format('c'));
 	}

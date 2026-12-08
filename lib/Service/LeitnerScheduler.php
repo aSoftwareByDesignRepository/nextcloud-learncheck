@@ -29,6 +29,26 @@ final class LeitnerScheduler implements CardScheduler
 		return ['box' => $box, 'due_at' => $due];
 	}
 
+	/**
+	 * Three-way recall-first self-grade (§10.9g L2): wrong/close/right map to
+	 * Leitner box 1/2/3+. `3+` means a fully recalled card never drops below
+	 * box 3, while an already stronger card still follows the normal increment.
+	 *
+	 * @return array{box:int, due_at:\DateTimeImmutable}
+	 */
+	public function scheduleSelfGrade(Cardstate $state, string $grade, \DateTimeInterface $now, \DateTimeZone $userTz): array
+	{
+		$box = match ($grade) {
+			'wrong' => 1,
+			'close' => 2,
+			'right' => max(3, min(self::MAX_BOX, max(1, (int)$state->getBox()) + 1)),
+			default => throw new \InvalidArgumentException('unknown recall self-grade'),
+		};
+		$local = \DateTimeImmutable::createFromInterface($now)->setTimezone($userTz)->setTime(0, 0);
+		$due = $grade === 'wrong' ? $local : $local->modify('+' . self::INTERVAL_DAYS[$box] . ' days');
+		return ['box' => $box, 'due_at' => $due];
+	}
+
 	/** First exposure: new cards enter box 1 due immediately. */
 	public function initialDue(\DateTimeInterface $now, \DateTimeZone $userTz): \DateTimeImmutable
 	{

@@ -48,7 +48,7 @@ test.describe('flashcard confidence capture', () => {
 		await expect.poll(() => capture.body || null).not.toBeNull();
 		expect(capture.body.correct).toBe(true);
 		expect(capture.body.confidence).toBe(2);
-		expect(capture.body.recall).toEqual({ mode: 'self_grade', committed: true, options_revealed: true });
+		expect(capture.body.recall).toEqual({ mode: 'self_grade', committed: true, options_revealed: true, grade: 'right' });
 		expect(capture.body.client_uuid).toMatch(/^fc-[A-Za-z0-9_-]+/);
 	});
 

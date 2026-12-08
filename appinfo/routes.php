@@ -94,6 +94,7 @@ return [
 		// ── Learn API ─────────────────────────────────────────────────
 		['name' => 'learnApi#startAttempt', 'url' => '/api/v1/modules/{moduleId}/attempts', 'verb' => 'POST', 'requirements' => ['moduleId' => '\d+']],
 		['name' => 'learnApi#getAttempt', 'url' => '/api/v1/attempts/{attemptId}', 'verb' => 'GET', 'requirements' => ['attemptId' => '\d+']],
+		['name' => 'learnApi#revealRecall', 'url' => '/api/v1/attempts/{attemptId}/recall-reveal', 'verb' => 'POST', 'requirements' => ['attemptId' => '\d+']],
 		['name' => 'learnApi#respond', 'url' => '/api/v1/attempts/{attemptId}/responses', 'verb' => 'POST', 'requirements' => ['attemptId' => '\d+']],
 		['name' => 'learnApi#submit', 'url' => '/api/v1/attempts/{attemptId}/submit', 'verb' => 'POST', 'requirements' => ['attemptId' => '\d+']],
 		['name' => 'learnApi#learningHelp', 'url' => '/api/v1/responses/{responseId}/learning-help', 'verb' => 'POST', 'requirements' => ['responseId' => '\d+']],

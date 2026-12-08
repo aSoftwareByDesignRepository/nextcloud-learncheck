@@ -43,6 +43,24 @@ class CardStateService
 	/** Apply a correctness signal; creates state on first exposure. */
 	public function applyResult(string $uid, int $questionId, bool $correct, ?\DateTimeInterface $occurredAt = null): Cardstate
 	{
+		return $this->applyOutcome($uid, $questionId, $correct, $occurredAt, null);
+	}
+
+	/**
+	 * Apply a three-way recall-first self-grade (wrong/close/right). The binary
+	 * correctness fact remains strict (only right is correct); the grade selects
+	 * the scheduler spacing outcome.
+	 */
+	public function applySelfGrade(string $uid, int $questionId, string $grade, ?\DateTimeInterface $occurredAt = null): Cardstate
+	{
+		if (!in_array($grade, ['wrong', 'close', 'right'], true)) {
+			throw new \InvalidArgumentException('unknown recall self-grade');
+		}
+		return $this->applyOutcome($uid, $questionId, $grade === 'right', $occurredAt, $grade);
+	}
+
+	private function applyOutcome(string $uid, int $questionId, bool $correct, ?\DateTimeInterface $occurredAt, ?string $selfGrade): Cardstate
+	{
 		// lrc_cs_uq (user_id, question_id) backstops the create race: two
 		// concurrent first-exposure writes → the loser re-reads the winner's
 		// row and applies its own event on top. Bounded retries; a real
@@ -70,7 +88,9 @@ class CardStateService
 			$previousBox = (int)$state->getBox();
 			$tz = $this->clock->timezoneFor($uid);
 			$scheduler = $engine === FsrsLiteScheduler::ENGINE_NAME && $this->fsrs !== null ? $this->fsrs : $this->scheduler;
-			$sched = $scheduler->schedule($state, $correct, $now, $tz);
+			$sched = $selfGrade !== null
+				? $scheduler->scheduleSelfGrade($state, $selfGrade, $now, $tz)
+				: $scheduler->schedule($state, $correct, $now, $tz);
 			$state->setEngine($engine === FsrsLiteScheduler::ENGINE_NAME && $this->fsrs !== null ? FsrsLiteScheduler::ENGINE_NAME : CardScheduler::ENGINE);
 			$state->setBox($sched['box']);
 			$state->setDueAt(\DateTime::createFromImmutable($sched['due_at']));

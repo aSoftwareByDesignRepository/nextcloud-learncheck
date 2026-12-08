@@ -300,11 +300,30 @@
 		return fs;
 	}
 
+	function revealRecall(meta, buttons) {
+		var q = state.questions[state.idx];
+		if (!q) return;
+		Array.prototype.forEach.call(buttons || [], function (b) { b.disabled = true; });
+		LRC.api('/attempts/' + attemptId + '/recall-reveal', {
+			method: 'POST',
+			json: { question_id: q.question_id, recall: meta }
+		}).then(function (r) {
+			if (r && r.question && r.question.payload) q.payload = r.question.payload;
+			state.recall = meta;
+			state.recallRevealed = true;
+			render();
+			focusFirstAnswerControl();
+		}).catch(function (e) {
+			Array.prototype.forEach.call(buttons || [], function (b) { b.disabled = false; });
+			LRC.handleError(e);
+		});
+	}
+
 	function recallPanel() {
 		var sid = 'lrc-recall-' + state.idx;
 		var section = el('section', { class: 'lrc-recall', 'aria-labelledby': sid });
-		section.appendChild(el('h3', { class: 'lrc-recall__title', id: sid, text: t('Commit to an answer before seeing the options') }));
-		section.appendChild(el('p', { class: 'lrc-hint', text: t('Say or type your answer first. The options stay hidden until you are ready.') }));
+		section.appendChild(el('h3', { class: 'lrc-recall__title', id: sid, text: t('Answer from memory before seeing the options') }));
+		section.appendChild(el('p', { class: 'lrc-hint', text: t('Say or type your answer from memory first. The options stay hidden until you are ready.') }));
 		var inputId = sid + '-text';
 		section.appendChild(el('label', { class: 'lrc-label', 'for': inputId, text: t('Optional: type your recall attempt') }));
 		var input = el('input', {
@@ -316,21 +335,15 @@
 		var commit = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('I have an answer') });
 		commit.addEventListener('click', function () {
 			var typed = text(input.value).trim();
-			state.recall = {
+			revealRecall({
 				mode: typed !== '' ? 'typed_recall' : 'mental_commit',
 				committed: true,
 				options_revealed: true
-			};
-			state.recallRevealed = true;
-			render();
-			focusFirstAnswerControl();
+			}, [commit, reveal]);
 		});
 		var reveal = el('button', { class: 'lrc-btn lrc-btn--ghost', type: 'button', text: t('Show options without committing') });
 		reveal.addEventListener('click', function () {
-			state.recall = { mode: 'reveal_without_commit', committed: false, options_revealed: true };
-			state.recallRevealed = true;
-			render();
-			focusFirstAnswerControl();
+			revealRecall({ mode: 'reveal_without_commit', committed: false, options_revealed: true }, [commit, reveal]);
 		});
 		actions.appendChild(commit);
 		actions.appendChild(reveal);

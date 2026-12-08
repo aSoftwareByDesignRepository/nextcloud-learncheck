@@ -206,6 +206,24 @@ final class ScoringService
 	}
 
 	/**
+	 * Recall-first pre-commit payload: same learner-safe shape, but with the
+	 * recognition surface removed. The stem/type stay visible; option text is
+	 * released only by the explicit recall-reveal endpoint. This is a learning
+	 * boundary for practice UX, not an exam secrecy boundary.
+	 *
+	 * @param array<string,mixed> $payload already learner-sanitized payload
+	 * @return array<string,mixed>
+	 */
+	public function recallHiddenPayload(string $type, array $payload): array
+	{
+		$out = $payload;
+		if ($type === 'single' || $type === 'multi') {
+			$out['options'] = [];
+		}
+		return $out;
+	}
+
+	/**
 	 * Canonical correct-answer representation for post-submit review and
 	 * author tooling. Never expose this before the attempt policy allows it.
 	 * @param array<string,mixed> $payload

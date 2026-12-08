@@ -9,6 +9,7 @@ use OCA\LearnCheck\Service\CardStateService;
 use OCA\LearnCheck\Service\CourseService;
 use OCA\LearnCheck\Service\LearningService;
 use OCA\LearnCheck\Service\QuestionService;
+use OCA\LearnCheck\Service\UserClock;
 use OCP\IDBConnection;
 use Test\TestCase;
 
@@ -100,7 +101,7 @@ final class StudyPlannerIntegrationTest extends TestCase
 			$this->ids['question'][] = (int)$q->getId();
 		}
 
-		$targetDate = (new \DateTimeImmutable('today', new \DateTimeZone('UTC')))->modify('+10 days')->format('Y-m-d');
+		$targetDate = (new \DateTimeImmutable('today', \OCP\Server::get(UserClock::class)->timezoneFor(self::OWNER)))->modify('+10 days')->format('Y-m-d');
 		$this->learning->saveStudyPlan(self::OWNER, $cid, $targetDate);
 		$plan = $this->plans->findForUserCourse(self::OWNER, $cid);
 		self::assertNotNull($plan);

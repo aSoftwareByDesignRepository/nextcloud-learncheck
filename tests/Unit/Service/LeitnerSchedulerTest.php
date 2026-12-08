@@ -59,4 +59,26 @@ final class LeitnerSchedulerTest extends TestCase
 			new \DateTimeZone('Europe/Berlin'));
 		$this->assertSame('00:00', $r['due_at']->format('H:i'));
 	}
+
+	public function testSelfGradeWrongCloseRightMapToHonestBoxes(): void
+	{
+		$now = new \DateTime('2026-01-10 15:00');
+		$tz = new \DateTimeZone('UTC');
+		$wrong = $this->s->scheduleSelfGrade($this->state(4), 'wrong', $now, $tz);
+		$close = $this->s->scheduleSelfGrade($this->state(4), 'close', $now, $tz);
+		$right = $this->s->scheduleSelfGrade($this->state(1), 'right', $now, $tz);
+
+		$this->assertSame(1, $wrong['box']);
+		$this->assertSame('2026-01-10', $wrong['due_at']->format('Y-m-d'));
+		$this->assertSame(2, $close['box']);
+		$this->assertSame('2026-01-13', $close['due_at']->format('Y-m-d'));
+		$this->assertSame(3, $right['box']);
+		$this->assertSame('2026-01-17', $right['due_at']->format('Y-m-d'));
+	}
+
+	public function testSelfGradeRightNeverDemotesStrongCard(): void
+	{
+		$r = $this->s->scheduleSelfGrade($this->state(4), 'right', new \DateTime('2026-01-10'), new \DateTimeZone('UTC'));
+		$this->assertSame(5, $r['box']);
+	}
 }

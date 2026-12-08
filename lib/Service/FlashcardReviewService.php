@@ -7,6 +7,7 @@ namespace OCA\LearnCheck\Service;
 use OCA\LearnCheck\Db\Cardstate;
 use OCA\LearnCheck\Db\Response;
 use OCA\LearnCheck\Db\ResponseMapper;
+use OCA\LearnCheck\Support\RecallMetadata;
 use OCP\IDBConnection;
 
 /**
@@ -28,11 +29,13 @@ class FlashcardReviewService
 	}
 
 	/**
-	 * @param array{mode:string,committed:bool,options_revealed:bool}|null $recall
+	 * @param array{mode:string,committed:bool,options_revealed:bool,grade?:string}|null $recall
 	 * @return array{state:?Cardstate,deduplicated:bool}
 	 */
 	public function record(string $uid, int $questionId, bool $correct, int $courseId, ?string $clientUuid, ?int $confidence, ?array $recall): array
 	{
+		RecallMetadata::assertSelfGradeConsistency($recall, $correct);
+		$selfGradeOutcome = RecallMetadata::selfGradeOutcome($recall);
 		$now = new \DateTime();
 		$responseUuid = $clientUuid ?? ('srv:fc:' . bin2hex(random_bytes(16)));
 		$payload = array_filter([
@@ -71,7 +74,9 @@ class FlashcardReviewService
 			$response->setCreatedAt($now);
 			$this->responses->insert($response);
 
-			$state = $this->cards->applyResult($uid, $questionId, $correct, $now);
+			$state = $selfGradeOutcome !== null
+				? $this->cards->applySelfGrade($uid, $questionId, $selfGradeOutcome, $now)
+				: $this->cards->applyResult($uid, $questionId, $correct, $now);
 			$this->db->commit();
 			return ['state' => $state, 'deduplicated' => false];
 		} catch (\Throwable $e) {
