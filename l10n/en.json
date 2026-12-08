@@ -254,7 +254,10 @@
 		"Check your connection and try again.": "Check your connection and try again.",
 		"Checkpoint completed.": "Checkpoint completed.",
 		"Checkpoint in": "Checkpoint in",
-		"Checkpoint: answer %s practice question(s) to continue.": "Checkpoint: answer %s practice question(s) to continue.",
+		"_Checkpoint: answer 1 practice question to continue._::_Checkpoint: answer %n practice questions to continue._": [
+			"Checkpoint: answer 1 practice question to continue.",
+			"Checkpoint: answer %n practice questions to continue."
+		],
 		"Choose 1–200 XP per day. Ten is a good start.": "Choose 1–200 XP per day. Ten is a good start.",
 		"choose a circle you belong to": "choose a circle you belong to",
 		"Choose a course": "Choose a course",
@@ -1521,6 +1524,11 @@
 		"Your role or license does not include this page. Contact your administrator if you believe this is a mistake.": "Your role or license does not include this page. Contact your administrator if you believe this is a mistake.",
 		"Your routine": "Your routine",
 		"Your wallet": "Your wallet",
-		"YYYY-MM-DD, today through +2 years": "YYYY-MM-DD, today through +2 years"
+		"YYYY-MM-DD, today through +2 years": "YYYY-MM-DD, today through +2 years",
+		"Checkpoint has no active questions": "Checkpoint has no active questions",
+		"array of segments expected": "array of segments expected",
+		"segment type must be worked_example|guided_example|common_mistake|reflection|checkpoint": "segment type must be worked_example|guided_example|common_mistake|reflection|checkpoint",
+		"checkpoint segment needs 1..20 question_ids": "checkpoint segment needs 1..20 question_ids",
+		"question_ids must be positive integers": "question_ids must be positive integers"
 	}
 }

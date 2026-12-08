@@ -394,7 +394,8 @@
 					if ((seg.broken_ids || []).length > 0 && (seg.question_ids || []).length === 0) {
 						box.appendChild(el('p', { class: 'lrc-hint', text: t('This checkpoint is temporarily unavailable. You can continue reading.') }));
 					} else {
-						box.appendChild(el('p', { text: t('Checkpoint: answer %s practice question(s) to continue.', [String((seg.question_ids || []).length)]) }));
+						var checkpointCount = (seg.question_ids || []).length;
+					box.appendChild(el('p', { text: n('Checkpoint: answer 1 practice question to continue.', 'Checkpoint: answer %n practice questions to continue.', checkpointCount) }));
 						if ((seg.pending || 0) > 0) {
 							var go = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Practice checkpoint') });
 							go.addEventListener('click', function () {

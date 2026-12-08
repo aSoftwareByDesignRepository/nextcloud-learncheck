@@ -2083,6 +2083,30 @@ html.lrc-reduced-motion #content.app-learncheck *::after {
 	overflow-wrap: anywhere;
 }
 
+.lrc-lesson__objective {
+	margin: 0 0 var(--lrc-space-3, 12px);
+}
+
+.lrc-lesson__objective-label {
+	margin: 0 0 var(--lrc-space-1, 4px);
+	font-size: var(--lrc-fs-sm, 0.875rem);
+	font-weight: 700;
+	color: var(--lrc-muted-on-tint, var(--color-text-maxcontrast));
+}
+
+.lrc-lesson__segment {
+	margin: var(--lrc-space-4, 16px) 0;
+	padding-inline-start: var(--lrc-space-3, 12px);
+	border-inline-start: 3px solid var(--lrc-border-strong, var(--color-border-maxcontrast));
+}
+
+.lrc-lesson__segment > :first-child { margin-top: 0; }
+.lrc-lesson__segment > :last-child { margin-bottom: 0; }
+
+.lrc-checkpoint {
+	margin: var(--lrc-space-4, 16px) 0;
+}
+
 .lrc-lesson__content :first-child { margin-top: 0; }
 .lrc-lesson__content :last-child { margin-bottom: 0; }
 .lrc-lesson__actions { margin-top: var(--lrc-space-3, 12px); }

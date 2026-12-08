@@ -254,7 +254,10 @@
 		"Check your connection and try again.": "Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
 		"Checkpoint completed.": "Checkpoint abgeschlossen.",
 		"Checkpoint in": "Kontrollpunkt in",
-		"Checkpoint: answer %s practice question(s) to continue.": "Checkpoint: Beantworte %s Übungsfrage(n), um fortzufahren.",
+		"_Checkpoint: answer 1 practice question to continue._::_Checkpoint: answer %n practice questions to continue._": [
+			"Checkpoint: Beantworten Sie 1 Übungsfrage, um fortzufahren.",
+			"Checkpoint: Beantworten Sie %n Übungsfragen, um fortzufahren."
+		],
 		"Choose 1–200 XP per day. Ten is a good start.": "Wählen Sie 1–200 XP pro Tag. Zehn ist ein guter Anfang.",
 		"choose a circle you belong to": "wähle einen Circle, dem du angehörst",
 		"Choose a course": "Kurs auswählen",
@@ -1521,6 +1524,11 @@
 		"Your role or license does not include this page. Contact your administrator if you believe this is a mistake.": "Ihre Rolle oder Lizenz umfasst diese Seite nicht. Wenden Sie sich an Ihre Administration, wenn Sie glauben, dass dies ein Fehler ist.",
 		"Your routine": "Ihre Routine",
 		"Your wallet": "Ihr Portemonnaie",
-		"YYYY-MM-DD, today through +2 years": "JJJJ-MM-TT, heute bis +2 Jahre"
+		"YYYY-MM-DD, today through +2 years": "JJJJ-MM-TT, heute bis +2 Jahre",
+		"Checkpoint has no active questions": "Dieser Checkpoint enthält keine aktiven Fragen.",
+		"array of segments expected": "Abschnitte müssen als Liste übergeben werden.",
+		"segment type must be worked_example|guided_example|common_mistake|reflection|checkpoint": "Der Abschnittstyp muss ein gültiger Lernabschnittstyp sein.",
+		"checkpoint segment needs 1..20 question_ids": "Ein Checkpoint-Abschnitt benötigt 1 bis 20 Fragen-IDs.",
+		"question_ids must be positive integers": "Fragen-IDs müssen positive ganze Zahlen sein."
 	}
 }
