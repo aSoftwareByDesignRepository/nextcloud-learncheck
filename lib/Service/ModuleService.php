@@ -9,6 +9,7 @@ use OCA\LearnCheck\Db\ModuleMapper;
 use OCA\LearnCheck\Db\Modprog;
 use OCA\LearnCheck\Db\ModprogMapper;
 use OCA\LearnCheck\Db\PoolMapper;
+use OCA\LearnCheck\Db\QuestionMapper;
 use OCA\LearnCheck\Db\MediaMapper;
 use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Exception\NotFoundException;
@@ -28,6 +29,7 @@ class ModuleService
 		private readonly ModprogMapper $progress,
 		private readonly CourseService $courses,
 		private readonly PoolMapper $pools,
+		private readonly QuestionMapper $questionMapper,
 		private readonly SettingsService $settings,
 		private readonly MediaMapper $media,
 	) {
@@ -64,7 +66,7 @@ class ModuleService
 		$module->setPretest($pretest ? 1 : 0);
 		$module->setMinDwellSeconds(isset($data['min_dwell_seconds']) ? max(0, (int)$data['min_dwell_seconds']) : 0);
 		$payload = (array)($data['payload'] ?? []);
-		$this->validatePayload($kind, $payload, $uid);
+		$this->validatePayload($kind, $payload, $uid, $courseId);
 		$module->setPayloadJson(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 		$this->bindPool($module, $courseId, $payload);
 		$module->setSourceRef(isset($data['source_ref']) ? (string)$data['source_ref'] : null);
@@ -110,7 +112,7 @@ class ModuleService
 		}
 		if (array_key_exists('payload', $data)) {
 			$payload = (array)$data['payload'];
-			$this->validatePayload($module->getKind(), $payload, $uid);
+			$this->validatePayload($module->getKind(), $payload, $uid, (int)$module->getCourseId());
 			$module->setPayloadJson(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 			$this->bindPool($module, (int)$module->getCourseId(), $payload);
 		}
@@ -431,13 +433,60 @@ class ModuleService
 		}
 	}
 
-	private function validatePayload(string $kind, array $payload, string $uid): void
+	/**
+	 * FM-11 lesson segments (§5.0 FM-11 / US-111): typed optional array;
+	 * checkpoint segments reference 1..20 non-exam questions. Exam-pool
+	 * questions are a hard security rejection — the spec error code is
+	 * checkpoint_exam_pool_forbidden (AC-111-5).
+	 */
+	private const LESSON_SEGMENT_TYPES = ['worked_example', 'guided_example', 'common_mistake', 'reflection', 'checkpoint'];
+
+	private function validateLessonSegments(array $payload, int $courseId): void
+	{
+		$segments = $payload['segments'] ?? null;
+		if ($segments === null) {
+			return;
+		}
+		if (!is_array($segments)) {
+			throw new ValidationException(['payload.segments' => 'array of segments expected']);
+		}
+		$checkpointIds = [];
+		foreach ($segments as $segment) {
+			if (!is_array($segment) || !in_array($segment['type'] ?? null, self::LESSON_SEGMENT_TYPES, true)) {
+				throw new ValidationException(['payload.segments' => 'segment type must be worked_example|guided_example|common_mistake|reflection|checkpoint']);
+			}
+			if (($segment['type'] ?? null) === 'checkpoint') {
+				$qids = $segment['question_ids'] ?? null;
+				if (!is_array($qids) || $qids === [] || count($qids) > 20) {
+					throw new ValidationException(['payload.segments' => 'checkpoint segment needs 1..20 question_ids']);
+				}
+				foreach ($qids as $qid) {
+					if (!is_numeric($qid) || (int)$qid < 1 || (int)$qid != $qid) {
+						throw new ValidationException(['payload.segments' => 'question_ids must be positive integers']);
+					}
+					$checkpointIds[(int)$qid] = true;
+				}
+			}
+		}
+		if ($checkpointIds === []) {
+			return;
+		}
+		$examPools = array_fill_keys($this->examPoolIds($courseId), true);
+		foreach ($this->questionMapper->findByIds(array_map('intval', array_keys($checkpointIds))) as $q) {
+			if (isset($examPools[(int)$q->getPoolId()])) {
+				throw new ValidationException(['payload.segments' => 'checkpoint_exam_pool_forbidden']);
+			}
+		}
+	}
+
+	private function validatePayload(string $kind, array $payload, string $uid, int $courseId): void
 	{
 		switch ($kind) {
 			case 'lesson':
 				// Canonical storage is markdown. Raw markup is escape-rendered,
 				// while size/media-policy violations are rejected before storage.
 				$this->validateLessonMarkdown((string)($payload['body_markdown'] ?? ''), $uid);
+				$this->validateLessonSegments($payload, $courseId);
 				break;
 			case 'quiz':
 				// pool binding via ref_pool_id column; payload.pool_id is

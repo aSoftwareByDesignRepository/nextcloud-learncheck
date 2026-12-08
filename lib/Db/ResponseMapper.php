@@ -146,6 +146,26 @@ class ResponseMapper extends LrcMapper
 	}
 
 	/** @return list<Response> newest first */
+	/**
+	 * Question ids (subset of $questionIds) this user has any recorded
+	 * response for — FM-11 checkpoint gating evidence.
+	 * @param list<int> $questionIds @return list<int>
+	 */
+	public function answeredQuestionIdsForUser(string $uid, array $questionIds): array
+	{
+		$ids = array_values(array_unique(array_map('intval', $questionIds)));
+		if ($ids === []) {
+			return [];
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('question_id')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($uid)))
+			->andWhere($qb->expr()->in('question_id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)))
+			->groupBy('question_id');
+		return array_map('intval', array_column($qb->executeQuery()->fetchAll(), 'question_id'));
+	}
+
 	public function findForUser(string $uid, int $limit = 1000): array
 	{
 		$qb = $this->effectiveQuery();

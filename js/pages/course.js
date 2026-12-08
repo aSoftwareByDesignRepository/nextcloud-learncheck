@@ -375,10 +375,58 @@
 		LRC.api('/modules/' + moduleId + '/body').then(function (r) {
 			var bodyId = 'lrc-lesson-' + moduleId;
 			var body = el('div', { class: 'lrc-lesson', role: 'region', 'aria-label': t('Lesson content'), id: bodyId });
+			// FM-11 AC-111-1: objective statements appear before the content.
+			(r.objective_statements || []).forEach(function (o) {
+				body.appendChild(el('div', { class: 'lrc-callout lrc-callout--info lrc-lesson__objective' }, [
+					el('p', { class: 'lrc-lesson__objective-label', text: t('Learning objective') }),
+					el('p', { text: o.learner_statement || o.title })
+				]));
+			});
 			// Server-side MarkdownRenderer emits sanitized HTML; never use raw author markdown here.
 			body.appendChild(el('div', { class: 'lrc-lesson__content', html: r.html }));
+			var checkpointPending = 0;
+			// FM-11 AC-111-4/6: author-ordered segments; broken checkpoints get
+			// honest fallback copy instead of a dead interaction.
+			(r.segments || []).forEach(function (seg) {
+				if (seg.type === 'checkpoint') {
+					checkpointPending += seg.pending || 0;
+					var box = el('div', { class: 'lrc-callout lrc-callout--info lrc-checkpoint' });
+					if ((seg.broken_ids || []).length > 0 && (seg.question_ids || []).length === 0) {
+						box.appendChild(el('p', { class: 'lrc-hint', text: t('This checkpoint is temporarily unavailable. You can continue reading.') }));
+					} else {
+						box.appendChild(el('p', { text: t('Checkpoint: answer %s practice question(s) to continue.', [String((seg.question_ids || []).length)]) }));
+						if ((seg.pending || 0) > 0) {
+							var go = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Practice checkpoint') });
+							go.addEventListener('click', function () {
+								go.disabled = true;
+								LRC.api('/modules/' + moduleId + '/attempts', { method: 'POST', json: { request_id: 'checkpoint-' + Date.now() + '-' + moduleId } })
+									.then(function (r2) { location.href = LRC.appBase() + '/session/' + r2.attempt.id; })
+									.catch(function (e) { go.disabled = false; LRC.handleError(e); });
+							});
+							box.appendChild(go);
+						} else {
+							box.appendChild(el('p', { class: 'lrc-hint', text: t('Checkpoint completed.') }));
+						}
+						if ((seg.broken_ids || []).length > 0) {
+							box.appendChild(el('p', { class: 'lrc-hint', text: t('One checkpoint question was removed by the course author.') }));
+						}
+					}
+					body.appendChild(box);
+				} else {
+					var section = el('div', { class: 'lrc-lesson__segment lrc-lesson__segment--' + seg.type });
+					if (seg.title) section.appendChild(el('h3', { text: seg.title }));
+					section.appendChild(el('div', { html: seg.html }));
+					body.appendChild(section);
+				}
+			});
 			var confirm = el('button', { class: 'lrc-btn lrc-btn--primary lrc-lesson__confirm', type: 'button', text: t('I have read this lesson') });
 			confirm.hidden = (r.min_dwell_seconds || 0) > 0;
+			// AC-111-2: checkpoint responses are required before the lesson can
+			// be confirmed — dwell evidence stays a separate fact (AC-111-3).
+			if (checkpointPending > 0) {
+				confirm.hidden = true;
+				body.appendChild(el('p', { class: 'lrc-hint', text: t('Finish the practice checkpoint above before confirming this lesson.') }));
+			}
 			confirm.addEventListener('click', function () {
 				confirm.disabled = true;
 				LRC.api('/modules/' + moduleId + '/ack', { method: 'POST', json: {} })

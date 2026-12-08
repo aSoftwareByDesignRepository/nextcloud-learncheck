@@ -39,6 +39,9 @@ final class CourseApiControllerLessonPreviewTest extends TestCase
 			$this->createMock(PoolMaintenanceService::class),
 			$this->createMock(IDBConnection::class),
 			$this->createMock(MediaMapper::class),
+			$this->createMock(\OCA\LearnCheck\Service\ObjectiveService::class),
+			$this->createMock(\OCA\LearnCheck\Db\ResponseMapper::class),
+			$this->createMock(\OCA\LearnCheck\Db\QuestionMapper::class),
 		);
 	}
 

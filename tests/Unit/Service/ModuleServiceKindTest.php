@@ -39,6 +39,7 @@ final class ModuleServiceKindTest extends TestCase
 			$this->createMock(ModprogMapper::class),
 			$courses,
 			$this->pools,
+			$this->createMock(\OCA\LearnCheck\Db\QuestionMapper::class),
 			$this->settings,
 			$this->media,
 		);

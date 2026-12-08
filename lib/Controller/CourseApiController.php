@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Controller;
 
 use OCA\LearnCheck\Db\MediaMapper;
+use OCA\LearnCheck\Db\QuestionMapper;
+use OCA\LearnCheck\Db\ResponseMapper;
 use OCA\LearnCheck\Service\CourseService;
+use OCA\LearnCheck\Service\ObjectiveService;
 use OCA\LearnCheck\Service\QuestionService;
 use OCA\LearnCheck\Service\QuestionImportService;
 use OCA\LearnCheck\Service\ModuleService;
@@ -36,6 +39,9 @@ class CourseApiController extends ApiController
 		private readonly \OCA\LearnCheck\Service\PoolMaintenanceService $poolMaintenance,
 		private readonly IDBConnection $db,
 		private readonly MediaMapper $media,
+		private readonly ObjectiveService $objectiveService,
+		private readonly ResponseMapper $responseMapper,
+		private readonly QuestionMapper $questionMapper,
 	) {
 		parent::__construct($request, $userSession, $access);
 	}
@@ -269,7 +275,81 @@ class CourseApiController extends ApiController
 			'html' => $this->markdown->render($md, $allowMedia),
 			'min_dwell_seconds' => $m->getMinDwellSeconds(),
 			'media' => $this->mediaManifest($md),
+			'objective_statements' => $this->moduleObjectiveStatements($m),
+			'segments' => $this->lessonSegmentsOut($m, $payload, $allowMedia),
 		]);
+	}
+
+	/** FM-11 AC-111-1: objective statements linked to this lesson module. */
+	private function moduleObjectiveStatements(\OCA\LearnCheck\Db\Module $m): array
+	{
+		$out = [];
+		foreach ($this->objectiveService->listForUser($this->uid(), (int)$m->getCourseId()) as $o) {
+			foreach ($o['links'] as $link) {
+				if ($link['target_type'] === 'module' && $link['target_id'] === (int)$m->getId()) {
+					$out[] = [
+						'objective_id' => $o['id'],
+						'title' => $o['title'],
+						'learner_statement' => $o['learner_statement'],
+					];
+					break;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * FM-11 AC-111-4/6: author-ordered segments for the learner view. Text
+	 * segments carry rendered HTML; checkpoint segments carry resolvable
+	 * question ids plus per-user answered evidence — orphaned or exam-drifted
+	 * references surface as `broken` so the learner gets fallback content
+	 * while the blueprint reports checkpoint_broken to the author.
+	 */
+	private function lessonSegmentsOut(\OCA\LearnCheck\Db\Module $m, array $payload, bool $allowMedia): array
+	{
+		$segments = $payload['segments'] ?? null;
+		if (!is_array($segments)) {
+			return [];
+		}
+		$examPools = array_fill_keys($this->modules->examPoolIds((int)$m->getCourseId()), true);
+		$out = [];
+		foreach ($segments as $segment) {
+			if (!is_array($segment)) {
+				continue;
+			}
+			$type = (string)($segment['type'] ?? '');
+			if ($type === 'checkpoint') {
+				$qids = array_values(array_filter(array_map('intval', (array)($segment['question_ids'] ?? [])), fn (int $id): bool => $id > 0));
+				$live = [];
+				$broken = [];
+				foreach ($this->questionMapper->findByIds($qids) as $q) {
+					if ($q->getActive() === 1 && !isset($examPools[(int)$q->getPoolId()])) {
+						$live[] = (int)$q->getId();
+					}
+				}
+				foreach ($qids as $qid) {
+					if (!in_array($qid, $live, true)) {
+						$broken[] = $qid;
+					}
+				}
+				$answered = $this->responseMapper->answeredQuestionIdsForUser($this->uid(), $live);
+				$out[] = [
+					'type' => 'checkpoint',
+					'question_ids' => $live,
+					'broken_ids' => $broken,
+					'answered_ids' => $answered,
+					'pending' => count(array_diff($live, $answered)),
+				];
+			} else {
+				$out[] = [
+					'type' => $type,
+					'title' => (string)($segment['title'] ?? ''),
+					'html' => $this->markdown->render((string)($segment['markdown'] ?? ''), $allowMedia),
+				];
+			}
+		}
+		return $out;
 	}
 
 	/** Accessibility metadata for every registered Nextcloud media embed in lesson markdown. */

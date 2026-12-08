@@ -54,10 +54,34 @@ class AttemptService
 	}
 
 	/** Start (or resume/idempotent-replay) an attempt on a quiz/exam module. */
+	/**
+	 * Ordered question ids referenced by lesson checkpoint segments (FM-11).
+	 * @param array<string,mixed> $payload @return list<int>
+	 */
+	public static function checkpointQuestionIds(array $payload): array
+	{
+		$out = [];
+		foreach (($payload['segments'] ?? []) as $segment) {
+			if (is_array($segment) && ($segment['type'] ?? null) === 'checkpoint') {
+				foreach ((array)($segment['question_ids'] ?? []) as $qid) {
+					if (is_numeric($qid) && (int)$qid > 0) {
+						$out[(int)$qid] = true;
+					}
+				}
+			}
+		}
+		return array_map('intval', array_keys($out));
+	}
+
 	public function start(string $uid, int $moduleId, string $requestId): Attempt
 	{
 		$module = $this->moduleService->requireModule($uid, $moduleId);
-		if (!in_array($module->getKind(), ['quiz', 'exam'], true)) {
+		$payload = json_decode((string)$module->getPayloadJson(), true) ?: [];
+		// FM-11: a lesson module with checkpoint segments is assessable — its
+		// attempt is the checkpoint question set in author order, reusing the
+		// whole respond/score/snapshot machinery (AS-09).
+		$checkpointIds = $module->getKind() === 'lesson' ? self::checkpointQuestionIds($payload) : [];
+		if (!in_array($module->getKind(), ['quiz', 'exam'], true) && $checkpointIds === []) {
 			throw new DomainException('bad_module_kind', 'Module is not assessable', 422);
 		}
 		if (!$this->moduleService->isUnlocked($uid, $module)) {
@@ -74,29 +98,61 @@ class AttemptService
 			return $open; // concurrent tabs must not double-spawn (edge 31)
 		}
 
-		$poolId = $module->getRefPoolId();
-		$pool = $poolId !== null ? $this->pools->findById($poolId) : null;
-		if ($pool === null || (int)$pool->getCourseId() !== (int)$module->getCourseId()) {
-			throw new ValidationException(['pool_id' => 'module pool invalid']);
-		}
-		if ($module->getKind() !== 'exam' && in_array($poolId, $this->moduleService->examPoolIds((int)$module->getCourseId()), true)) {
-			throw new DomainException('exam_pool_practice_forbidden', 'Questions bound to an exam stay out of practice', 422);
-		}
-		$payload = json_decode((string)$module->getPayloadJson(), true) ?: [];
-		$all = array_values(array_filter(
-			$this->questions->findByPool($poolId),
-			fn ($q) => $q->getActive() === 1
-		));
-		if ($all === []) {
-			throw new DomainException('empty_pool', 'Pool has no active questions', 422);
+		if ($checkpointIds !== []) {
+			$poolId = null;
+			$pool = null;
+			$examPools = array_fill_keys($this->moduleService->examPoolIds((int)$module->getCourseId()), true);
+			$byId = [];
+			foreach ($this->questions->findByIds($checkpointIds) as $q) {
+				$byId[(int)$q->getId()] = $q;
+			}
+			$all = [];
+			foreach ($checkpointIds as $qid) {
+				$q = $byId[$qid] ?? null;
+				// Drift guard: a question deleted/inactivated or moved into an
+				// exam pool after authoring never reaches a checkpoint attempt.
+				if ($q !== null && $q->getActive() === 1 && !isset($examPools[(int)$q->getPoolId()])) {
+					$all[] = $q;
+				}
+			}
+			if ($all === []) {
+				throw new DomainException('empty_pool', 'Checkpoint has no active questions', 422);
+			}
+		} else {
+			$poolId = $module->getRefPoolId();
+			$pool = $poolId !== null ? $this->pools->findById($poolId) : null;
+			if ($pool === null || (int)$pool->getCourseId() !== (int)$module->getCourseId()) {
+				throw new ValidationException(['pool_id' => 'module pool invalid']);
+			}
+			if ($module->getKind() !== 'exam' && in_array($poolId, $this->moduleService->examPoolIds((int)$module->getCourseId()), true)) {
+				throw new DomainException('exam_pool_practice_forbidden', 'Questions bound to an exam stay out of practice', 422);
+			}
+			$all = array_values(array_filter(
+				$this->questions->findByPool($poolId),
+				fn ($q) => $q->getActive() === 1
+			));
+			if ($all === []) {
+				throw new DomainException('empty_pool', 'Pool has no active questions', 422);
+			}
 		}
 		$requestedCount = isset($payload['question_count']) ? max(1, (int)$payload['question_count']) : null;
 		$seed = random_int(1, PHP_INT_MAX);
 		$sessionCap = null;
 		$sessionCapped = false;
 		$course = $this->courses->get((int)$module->getCourseId());
-		$recallByPool = [(int)$poolId => (int)$pool->getRecallFirst() === 1];
-		if ($module->getKind() === 'exam') {
+		$recallByPool = $pool !== null ? [(int)$poolId => (int)$pool->getRecallFirst() === 1] : [];
+		if ($checkpointIds !== []) {
+			// Checkpoint attempts replay the referenced questions verbatim in
+			// author order — no sampling, interleaving, caps or adaptive draw.
+			$sampled = $all;
+			foreach ($all as $q) {
+				$qPoolId = (int)$q->getPoolId();
+				if (!array_key_exists($qPoolId, $recallByPool)) {
+					$qPool = $this->pools->findById($qPoolId);
+					$recallByPool[$qPoolId] = $qPool !== null && (int)$qPool->getRecallFirst() === 1;
+				}
+			}
+		} elseif ($module->getKind() === 'exam') {
 			$count = min($requestedCount ?? count($all), count($all));
 			$sampled = $this->sample($all, $count, $seed);
 		} else {
@@ -137,7 +193,10 @@ class AttemptService
 		$attempt->setRequestId($requestId !== '' ? $requestId : null);
 		$attempt->setSeed((string)$seed);
 		$attemptConfig = $payload;
-		if ($module->getKind() !== 'exam') {
+		if ($checkpointIds !== []) {
+			$attemptConfig['checkpoint'] = true;
+		}
+		if ($module->getKind() !== 'exam' && $pool !== null) {
 			$attemptConfig['recall_first'] = (int)$pool->getRecallFirst() === 1;
 			if ($sessionCap !== null) {
 				$attemptConfig['session_cap'] = (int)$sessionCap;
@@ -164,7 +223,7 @@ class AttemptService
 					'type' => $q->getType(),
 					'stem' => $q->getStem(),
 					'payload' => json_decode($q->getPayload(), true),
-					'recall_first' => $module->getKind() !== 'exam' && ($recallByPool[(int)$q->getPoolId()] ?? ((int)$pool->getRecallFirst() === 1)),
+					'recall_first' => $module->getKind() !== 'exam' && ($recallByPool[(int)$q->getPoolId()] ?? false),
 				], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 				$snap->setCreatedAt(new \DateTime());
 				$this->snaps->insert($snap);
