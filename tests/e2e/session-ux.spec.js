@@ -291,9 +291,9 @@ test.describe('session UX', () => {
 
 			await page.goto(`/apps/learncheck/session/${attemptId}`);
 			await expect(page.locator('#lrc-session-result')).toBeVisible();
-			await expect(page.locator('.lrc-session-break')).toBeVisible();
-			await expect(page.locator('.lrc-session-break')).toContainText('Time for a spaced break');
-			await expect(page.locator('.lrc-session-break')).toContainText('Come back in about 4 hours');
+			await expect(page.locator('[data-session-break]')).toBeVisible();
+			await expect(page.locator('[data-session-break]')).toContainText('Time for a spaced break');
+			await expect(page.locator('[data-session-break]')).toContainText('Come back in about 4 hours');
 
 			const reread = await api(page, 'GET', `/attempts/${attemptId}`);
 			expect(reread.attempt.session_cap).toBe(5);

@@ -662,8 +662,8 @@
 		]);
 		res.appendChild(summary);
 		if (a.session_capped === true) {
-			res.appendChild(el('section', { class: 'lrc-card lrc-session-break', role: 'status', 'aria-live': 'polite' }, [
-				el('h3', { class: 'lrc-session-break__title', text: t('Time for a spaced break') }),
+			res.appendChild(el('section', { class: 'lrc-result-card', 'data-session-break': 'true', role: 'status', 'aria-live': 'polite' }, [
+				el('h3', { class: 'lrc-result-card__title', text: t('Time for a spaced break') }),
 				el('p', { text: t('Session cap reached. Come back in about 4 hours instead of grinding through the whole course at once.') })
 			]));
 		}
