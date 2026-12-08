@@ -256,6 +256,53 @@ test.describe('session UX', () => {
 		}
 	});
 
+	test('session cap reaches web result as an honest spaced-break prompt', async ({ page }) => {
+		const mark = 'cap' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
+		let courseId = null;
+		await page.goto('/apps/learncheck/author');
+		try {
+			const created = await api(page, 'POST', '/courses', {
+				title: `${mark} course`,
+				description: 'session cap fixture',
+				published: 1,
+			});
+			courseId = created.course.id;
+			const pool = await api(page, 'POST', `/courses/${courseId}/pools`, { title: `${mark} pool`, session_cap: 5 });
+			const poolId = pool.pool.id;
+			for (let i = 0; i < 6; i++) {
+				await api(page, 'POST', `/pools/${poolId}/questions`, createSingleQuestion(`${mark}${i}`));
+			}
+			const module = await api(page, 'POST', `/courses/${courseId}/modules`, {
+				title: `${mark} practice`,
+				kind: 'quiz',
+				payload: { pool_id: poolId, pass_percent: 0, question_count: 6 },
+			});
+			const started = await api(page, 'POST', `/modules/${module.module.id}/attempts`, {});
+			const attemptId = started.attempt.id;
+			const detail = await api(page, 'GET', `/attempts/${attemptId}`);
+			expect(detail.attempt.questions).toHaveLength(5);
+			for (const q of detail.attempt.questions) {
+				await api(page, 'POST', `/attempts/${attemptId}/responses`, {
+					question_id: q.question_id,
+					answer: 'a',
+				});
+			}
+			await api(page, 'POST', `/attempts/${attemptId}/submit`, {});
+
+			await page.goto(`/apps/learncheck/session/${attemptId}`);
+			await expect(page.locator('#lrc-session-result')).toBeVisible();
+			await expect(page.locator('.lrc-session-break')).toBeVisible();
+			await expect(page.locator('.lrc-session-break')).toContainText('Time for a spaced break');
+			await expect(page.locator('.lrc-session-break')).toContainText('Come back in about 4 hours');
+
+			const reread = await api(page, 'GET', `/attempts/${attemptId}`);
+			expect(reread.attempt.session_cap).toBe(5);
+			expect(reread.attempt.session_capped).toBe(true);
+		} finally {
+			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
+		}
+	});
+
 	test('touch targets meet WCAG 2.1 AA minimum 44x44px', async ({ page }) => {
 		const mark = 'tt' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
 		let courseId = null;

@@ -335,6 +335,11 @@ class LearnApiController extends ApiController
 			'confidence_enabled' => $a->getQuizKind() === 'practice'
 				&& $this->preferences->get($this->uid(), 'confidence_capture') === '1',
 		];
+		$config = json_decode((string)$a->getConfigJson(), true) ?: [];
+		if ($a->getQuizKind() === 'practice' && array_key_exists('session_cap', $config)) {
+			$out['session_cap'] = (int)$config['session_cap'];
+			$out['session_capped'] = (bool)($config['session_capped'] ?? false);
+		}
 		if ($withQuestions) {
 			$out['questions'] = $a->getSubmittedAt() === null
 				? $this->attempts->snapshots($a)

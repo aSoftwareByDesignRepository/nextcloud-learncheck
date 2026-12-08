@@ -564,6 +564,49 @@ final class GamificationServiceTest extends TestCase
 		], $inserted);
 	}
 
+	public function testReadTimeStreakReconcilesAutoConsumedFreezeBeforeRendering(): void
+	{
+		// The last qualifying activity day is two user-local days ago and one
+		// freeze is held. Merely reading the streak must consume that freeze for
+		// yesterday. Otherwise the learner returns after one missed day and sees
+		// a broken streak even though the spec says the freeze is auto-consumed.
+		$tz = new \DateTimeZone('UTC');
+		$today = new \DateTimeImmutable('today', $tz);
+		$todayDay = $today->format('Y-m-d');
+		$lastDay = $today->modify('-2 days')->format('Y-m-d');
+		$missedDay = $today->modify('-1 day')->format('Y-m-d');
+		$clock = $this->createMock(UserClock::class);
+		$clock->method('timezoneFor')->willReturn($tz);
+		$clock->method('dayFor')->willReturnCallback(static fn (string $uid, ?\DateTimeInterface $at = null): string =>
+			$at === null ? $todayDay : \DateTimeImmutable::createFromInterface($at)->setTimezone($tz)->format('Y-m-d')
+		);
+		$service = new GamificationService($this->ledger, $this->optins, $this->settings, $clock);
+		$days = [$lastDay => true];
+		$counts = ['freeze_earned' => 1, 'freeze_used' => 0];
+		$this->ledger->method('streakQualifyingDaysForUser')->willReturnCallback(
+			static function () use (&$days): array { return array_keys($days); }
+		);
+		$this->ledger->method('countKindForUser')->willReturnCallback(
+			static function (string $uid, string $kind) use (&$counts): int { return (int)($counts[$kind] ?? 0); }
+		);
+		$this->ledger->method('findByClientUuid')->willReturn(null);
+		$inserted = [];
+		$this->ledger->method('insert')->willReturnCallback(function (Ledger $e) use (&$inserted, &$days, &$counts) {
+			$inserted[] = [$e->getKind(), $e->getDay()];
+			if ($e->getKind() === 'freeze_used') {
+				$days[(string)$e->getDay()] = true;
+				$counts['freeze_used'] = (int)($counts['freeze_used'] ?? 0) + 1;
+			}
+			return $e;
+		});
+
+		$this->assertSame(2, $service->streak('u1'));
+		$this->assertSame([['freeze_used', $missedDay]], $inserted);
+		$status = $service->freezeStatus('u1');
+		$this->assertSame(1, $status['used']);
+		$this->assertSame(0, $status['available']);
+	}
+
 	public function testContiguousDailyChallengeConsumesNoFreeze(): void
 	{
 		$this->ledger->method('findByClientUuid')->willReturn(null);

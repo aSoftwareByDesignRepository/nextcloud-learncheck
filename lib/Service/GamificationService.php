@@ -136,6 +136,20 @@ class GamificationService
 		return $this->ledger->findByClientUuid($uid, $clientUuid) !== null;
 	}
 
+	/**
+	 * Reconcile time-based freeze consumption through the current user-local
+	 * day. Reads must perform this lazy state transition too: a learner who
+	 * opens the app after a missed day has to see the shield consumed and the
+	 * streak preserved before any new review activity is written.
+	 */
+	public function reconcileFreezeConsumption(string $uid): void
+	{
+		if ($this->streaksOptedOut($uid)) {
+			return;
+		}
+		$this->consumeFreezesForGap($uid, $this->clock->dayFor($uid));
+	}
+
 	/** A card review keeps the streak alive (kind 'review', 1–2 pts). */
 	public function recordReview(string $uid, int $questionId, bool $correct, ?int $courseId = null, ?string $clientUuid = null, ?\DateTimeInterface $occurredAt = null): void
 	{
@@ -203,6 +217,13 @@ class GamificationService
 		if ($this->streaksOptedOut($uid)) {
 			return 0;
 		}
+		$this->reconcileFreezeConsumption($uid);
+		return $this->streakCurrent($uid);
+	}
+
+	/** Streak projection at the current ledger state, without lazy time transitions. */
+	private function streakCurrent(string $uid): int
+	{
 		$days = array_flip($this->ledger->streakQualifyingDaysForUser($uid, max(1, (int)$this->pref($uid, 'daily_goal'))));
 		if ($days === []) {
 			return 0;
@@ -343,6 +364,13 @@ class GamificationService
 	/** Earned minus consumed streak freezes, capped at two held. */
 	public function freezeStatus(string $uid): array
 	{
+		$this->reconcileFreezeConsumption($uid);
+		return $this->freezeCounts($uid);
+	}
+
+	/** Raw freeze counts without triggering the time-based reconciliation. */
+	private function freezeCounts(string $uid): array
+	{
 		$earned = $this->ledger->countKindForUser($uid, 'freeze_earned');
 		$used = $this->ledger->countKindForUser($uid, 'freeze_used');
 		return ['earned' => $earned, 'used' => $used, 'available' => max(0, min(2, $earned - $used))];
@@ -350,9 +378,9 @@ class GamificationService
 
 	private function postReviewProgress(string $uid, ?int $courseId, string $activityDay): void
 	{
-		$streak = $this->streak($uid);
+		$streak = $this->streakCurrent($uid);
 		if ($streak > 0 && $streak % 7 === 0) {
-			$status = $this->freezeStatus($uid);
+			$status = $this->freezeCounts($uid);
 			if ($status['available'] < 2) {
 				$this->award($uid, 'freeze_earned', 0, $courseId, 'srv:freeze-earned:' . substr(hash('sha256', $uid . '|' . $streak), 0, 32), json_encode(['streak' => $streak]), $activityDay);
 			}
@@ -382,7 +410,7 @@ class GamificationService
 				$latest = $day;
 			}
 		}
-		$available = $this->freezeStatus($uid)['available'];
+		$available = $this->freezeCounts($uid)['available'];
 		if ($latest === null || $available < 1) {
 			return;
 		}

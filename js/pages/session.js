@@ -661,6 +661,12 @@
 			el('p', { class: 'lrc-hint', text: t('Time') + ': ' + LRC.fmtDateTime(a.submitted_at || a.finished_at || a.completed_at) })
 		]);
 		res.appendChild(summary);
+		if (a.session_capped === true) {
+			res.appendChild(el('section', { class: 'lrc-card lrc-session-break', role: 'status', 'aria-live': 'polite' }, [
+				el('h3', { class: 'lrc-session-break__title', text: t('Time for a spaced break') }),
+				el('p', { text: t('Session cap reached. Come back in about 4 hours instead of grinding through the whole course at once.') })
+			]));
+		}
 		if (reviewError) {
 			res.appendChild(el('p', { class: 'lrc-callout lrc-callout--warning', role: 'alert', text: reviewError }));
 		}

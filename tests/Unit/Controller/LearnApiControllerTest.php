@@ -215,6 +215,37 @@ final class LearnApiControllerTest extends TestCase
 		$this->assertSame(21, $data['attempt']['questions'][0]['question_id']);
 	}
 
+	public function testSubmitAttemptExposesSessionCapBreakState(): void
+	{
+		$attempt = new Attempt();
+		$attempt->setId(100);
+		$attempt->setQuizKind('practice');
+		$attempt->setState('submitted');
+		$attempt->setScore(100.0);
+		$attempt->setPassed(1);
+		$attempt->setSubmittedAt(new \DateTime('2026-03-04T12:30:00+00:00'));
+		$attempt->setConfigJson(json_encode(['session_cap' => 5, 'session_capped' => true]));
+
+		$attempts = $this->createMock(AttemptService::class);
+		$attempts->method('submit')->with('learner1', 100)->willReturn($attempt);
+		$attempts->method('reviewSnapshots')->with($attempt)->willReturn([]);
+		$attempts->method('recallFirstFor')->with($attempt)->willReturn(false);
+
+		$data = $this->controller(
+			$this->createMock(ObligationService::class),
+			$this->createMock(AssignmentMapper::class),
+			$this->createMock(CourseService::class),
+			null,
+			null,
+			null,
+			null,
+			$attempts,
+		)->submit(100)->getData();
+
+		$this->assertSame(5, $data['attempt']['session_cap']);
+		$this->assertTrue($data['attempt']['session_capped']);
+	}
+
 	public function testReviewCardPassesConfidenceAndSelfGradeRecallIntoDurableReviewService(): void
 	{
 		$uuid = 'fcvalid123456789';

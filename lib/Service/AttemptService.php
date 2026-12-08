@@ -92,6 +92,8 @@ class AttemptService
 		}
 		$requestedCount = isset($payload['question_count']) ? max(1, (int)$payload['question_count']) : null;
 		$seed = random_int(1, PHP_INT_MAX);
+		$sessionCap = null;
+		$sessionCapped = false;
 		$course = $this->courses->get((int)$module->getCourseId());
 		$recallByPool = [(int)$poolId => (int)$pool->getRecallFirst() === 1];
 		if ($module->getKind() === 'exam') {
@@ -106,6 +108,7 @@ class AttemptService
 				$practiceQuestions = $all;
 			}
 			$count = min($requestedCount ?? count($practiceQuestions), count($practiceQuestions));
+			$uncappedCount = $count;
 			$sessionCap = $pool->getSessionCap();
 			if ($interleave) {
 				$courseCap = $this->coursePracticeSessionCap((int)$module->getCourseId());
@@ -115,6 +118,7 @@ class AttemptService
 			}
 			if ($sessionCap !== null) {
 				$count = min($count, (int)$sessionCap);
+				$sessionCapped = $uncappedCount > $count;
 			}
 			$sampled = ($course !== null && $course->getAdaptivePractice() === 1)
 				? $this->adaptiveSample($uid, $practiceQuestions, $count, $seed)
@@ -135,6 +139,10 @@ class AttemptService
 		$attemptConfig = $payload;
 		if ($module->getKind() !== 'exam') {
 			$attemptConfig['recall_first'] = (int)$pool->getRecallFirst() === 1;
+			if ($sessionCap !== null) {
+				$attemptConfig['session_cap'] = (int)$sessionCap;
+				$attemptConfig['session_capped'] = $sessionCapped;
+			}
 		}
 		$attempt->setConfigJson((string)json_encode($attemptConfig, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 		$attempt->setQuestionIds(json_encode($questionIds));
