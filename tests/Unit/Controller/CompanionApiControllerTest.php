@@ -8,6 +8,8 @@ use OCA\LearnCheck\Controller\CompanionApiController;
 use OCA\LearnCheck\Db\Cardstate;
 use OCA\LearnCheck\Db\Course;
 use OCA\LearnCheck\Db\Module;
+use OCA\LearnCheck\Db\Media;
+use OCA\LearnCheck\Db\MediaMapper;
 use OCA\LearnCheck\Db\Pool;
 use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\ResponseMapper;
@@ -107,6 +109,7 @@ final class CompanionApiControllerTest extends TestCase
 			$responses,
 			$this->createMock(PreferenceService::class),
 			$db,
+			$this->createMock(MediaMapper::class),
 		);
 
 		$data = $controller->sync()->getData();
@@ -179,6 +182,7 @@ final class CompanionApiControllerTest extends TestCase
 			$responses,
 			$this->createMock(PreferenceService::class),
 			$db,
+			$this->createMock(MediaMapper::class),
 		);
 
 		$data = $controller->sync()->getData();
@@ -233,8 +237,34 @@ final class CompanionApiControllerTest extends TestCase
 		$module->setPretest(1);
 		$module->setMinDwellSeconds(0);
 		$module->setPayloadJson('{"pool_id":10}');
+		$lesson = new Module();
+		$lesson->setId(32);
+		$lesson->setKind('lesson');
+		$lesson->setTitle('Safety lesson');
+		$lesson->setPosition(1);
+		$lesson->setRequired(1);
+		$lesson->setPretest(0);
+		$lesson->setMinDwellSeconds(3);
+		$lesson->setPayloadJson(json_encode([
+			'body_markdown' => "Read this.\n\n![Helmet diagram](nc:file/101)\n\n[video: Correct fit](nc:file/102)",
+		], JSON_THROW_ON_ERROR));
 		$modules = $this->createMock(ModuleService::class);
-		$modules->method('listFor')->willReturn([$module]);
+		$modules->method('listFor')->willReturn([$module, $lesson]);
+		$image = new Media();
+		$image->setFileId(101);
+		$image->setAltText('Helmet diagram');
+		$image->setMime('image/png');
+		$video = new Media();
+		$video->setFileId(102);
+		$video->setAltText('Correct fit');
+		$video->setTranscript('A narrator demonstrates correct helmet fit.');
+		$video->setMime('video/mp4');
+		$mediaMapper = $this->createMock(MediaMapper::class);
+		$mediaMapper->method('findByFileId')->willReturnCallback(static fn (int $fileId) => match ($fileId) {
+			101 => $image,
+			102 => $video,
+			default => null,
+		});
 		$cards = $this->createMock(CardStateService::class);
 		$cards->method('dueQueue')->willReturn([]);
 		$preferences = $this->createMock(PreferenceService::class);
@@ -257,6 +287,7 @@ final class CompanionApiControllerTest extends TestCase
 			$this->createMock(ResponseMapper::class),
 			$preferences,
 			$this->createMock(IDBConnection::class),
+			$mediaMapper,
 		);
 
 		$data = $controller->pack(7)->getData();
@@ -266,6 +297,11 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertSame('Head injuries are severe.', $data['questions'][0]['explanation']);
 		$this->assertTrue($data['modules'][0]['pretest']);
 		$this->assertFalse($data['modules'][0]['required']);
+		$this->assertSame(101, $data['media'][0]['file_id']);
+		$this->assertSame('Helmet diagram', $data['media'][0]['alt_text']);
+		$this->assertSame(102, $data['media'][1]['file_id']);
+		$this->assertSame('A narrator demonstrates correct helmet fit.', $data['media'][1]['transcript']);
+		$this->assertSame('video/mp4', $data['media'][1]['mime']);
 
 		$version = $controller->packVersion(7)->getData();
 		$this->assertSame($data['pack_version'], $version['pack_version']);
@@ -319,6 +355,7 @@ final class CompanionApiControllerTest extends TestCase
 			$this->createMock(ResponseMapper::class),
 			$this->createMock(PreferenceService::class),
 			$this->createMock(IDBConnection::class),
+			$this->createMock(MediaMapper::class),
 		);
 
 		$data = $controller->stats()->getData();
@@ -371,6 +408,7 @@ final class CompanionApiControllerTest extends TestCase
 			$this->createMock(ResponseMapper::class),
 			$preferences,
 			$this->createMock(IDBConnection::class),
+			$this->createMock(MediaMapper::class),
 		);
 
 		$data = $controller->bootstrap()->getData();

@@ -144,6 +144,7 @@ class QuestionService
 		$q->setStem($stem);
 		$q->setPayload(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 		$q->setExplanation(isset($data['explanation']) ? (string)$data['explanation'] : null);
+		$q->setMnemonic(isset($data['mnemonic']) ? (string)$data['mnemonic'] : null);
 		$q->setTags(isset($data['tags']) ? json_encode(array_values(array_map('strval', (array)$data['tags']))) : null);
 		$q->setSourceRef(isset($data['source_ref']) ? (string)$data['source_ref'] : null);
 		$q->setAiSourced(isset($data['ai_sourced']) ? (int)(bool)$data['ai_sourced'] : 0);
@@ -171,6 +172,9 @@ class QuestionService
 		}
 		if (array_key_exists('explanation', $data)) {
 			$q->setExplanation($data['explanation'] === null ? null : (string)$data['explanation']);
+		}
+		if (array_key_exists('mnemonic', $data)) {
+			$q->setMnemonic($data['mnemonic'] === null ? null : (string)$data['mnemonic']);
 		}
 		if (array_key_exists('tags', $data)) {
 			$q->setTags(json_encode(array_values(array_map('strval', (array)$data['tags']))));

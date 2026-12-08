@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Tests\Unit\Controller;
 
 use OCA\LearnCheck\Controller\CourseApiController;
+use OCA\LearnCheck\Db\MediaMapper;
 use OCA\LearnCheck\Db\ImportMapper;
 use OCA\LearnCheck\Exception\ValidationException;
 use OCA\LearnCheck\Service\AccessControlService;
@@ -37,6 +38,7 @@ final class CourseApiControllerLessonPreviewTest extends TestCase
 			$settings,
 			$this->createMock(PoolMaintenanceService::class),
 			$this->createMock(IDBConnection::class),
+			$this->createMock(MediaMapper::class),
 		);
 	}
 

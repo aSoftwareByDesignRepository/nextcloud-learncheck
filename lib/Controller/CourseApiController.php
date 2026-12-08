@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\LearnCheck\Controller;
 
+use OCA\LearnCheck\Db\MediaMapper;
 use OCA\LearnCheck\Service\CourseService;
 use OCA\LearnCheck\Service\QuestionService;
 use OCA\LearnCheck\Service\QuestionImportService;
@@ -34,6 +35,7 @@ class CourseApiController extends ApiController
 		private readonly \OCA\LearnCheck\Service\SettingsService $settings,
 		private readonly \OCA\LearnCheck\Service\PoolMaintenanceService $poolMaintenance,
 		private readonly IDBConnection $db,
+		private readonly MediaMapper $media,
 	) {
 		parent::__construct($request, $userSession, $access);
 	}
@@ -266,7 +268,36 @@ class CourseApiController extends ApiController
 		return $this->json([
 			'html' => $this->markdown->render($md, $allowMedia),
 			'min_dwell_seconds' => $m->getMinDwellSeconds(),
+			'media' => $this->mediaManifest($md),
 		]);
+	}
+
+	/** Accessibility metadata for every registered Nextcloud media embed in lesson markdown. */
+	private function mediaManifest(string $markdown): array
+	{
+		if ($markdown === '') {
+			return [];
+		}
+		preg_match_all('/!\[[^\]]*\]\(nc:file\/(\d+)\)/i', $markdown, $imageMatches);
+		preg_match_all('/\[(?:video|audio)(?::\s*[^\]]*)?\]\(nc:file\/(\d+)\)/i', $markdown, $avMatches);
+		$out = [];
+		foreach (array_merge($imageMatches[1], $avMatches[1]) as $fileIdRaw) {
+			$fileId = (int)$fileIdRaw;
+			if ($fileId <= 0 || isset($out[$fileId])) {
+				continue;
+			}
+			$media = $this->media->findByFileId($fileId);
+			if ($media === null) {
+				continue;
+			}
+			$out[$fileId] = [
+				'file_id' => $fileId,
+				'alt_text' => $media->getAltText(),
+				'transcript' => $media->getTranscript(),
+				'mime' => $media->getMime(),
+			];
+		}
+		return array_values($out);
 	}
 
 	#[NoAdminRequired]
@@ -361,13 +392,15 @@ class CourseApiController extends ApiController
 
 	private function questionOut($q): array
 	{
+		$payload = json_decode($q->getPayload(), true) ?: [];
 		return [
 			'id' => $q->getId(),
 			'pool_id' => $q->getPoolId(),
 			'type' => $q->getType(),
 			'stem' => $q->getStem(),
-			'payload' => json_decode($q->getPayload(), true),
+			'payload' => $payload,
 			'explanation' => $q->getExplanation(),
+			'mnemonic' => $q->getMnemonic() ?? ($payload['mnemonic'] ?? null),
 			'tags' => json_decode($q->getTags() ?: '[]', true) ?: [],
 			'active' => $q->getActive() === 1,
 		];

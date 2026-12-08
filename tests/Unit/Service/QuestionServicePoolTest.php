@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Tests\Unit\Service;
 
 use OCA\LearnCheck\Db\Pool;
+use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\PoolMapper;
 use OCA\LearnCheck\Db\QuestionMapper;
 use OCA\LearnCheck\Exception\ValidationException;
@@ -16,16 +17,18 @@ use Test\TestCase;
 final class QuestionServicePoolTest extends TestCase
 {
 	private PoolMapper $pools;
+	private QuestionMapper $questionMapper;
 	private CourseService $courses;
 	private QuestionService $service;
 
 	protected function setUp(): void
 	{
 		$this->pools = $this->createMock(PoolMapper::class);
+		$this->questionMapper = $this->createMock(QuestionMapper::class);
 		$this->courses = $this->createMock(CourseService::class);
 		$this->service = new QuestionService(
 			$this->pools,
-			$this->createMock(QuestionMapper::class),
+			$this->questionMapper,
 			new ScoringService(),
 			$this->courses,
 		);
@@ -106,5 +109,37 @@ final class QuestionServicePoolTest extends TestCase
 			'feedback' => 'instant',
 			'session_cap' => 0,
 		]);
+	}
+
+	public function testCreateAndUpdateQuestionPersistTopLevelMnemonicColumn(): void
+	{
+		$pool = $this->pool();
+		$this->pools->method('findById')->with(11)->willReturn($pool);
+		$payload = ['options' => [
+			['id' => 'a', 'text' => 'Helmet', 'correct' => true],
+			['id' => 'b', 'text' => 'Scarf', 'correct' => false],
+		]];
+		$this->questionMapper->expects($this->once())->method('insert')->willReturnCallback(static function (Question $created): Question {
+			self::assertSame('Helmet first', $created->getMnemonic());
+			$created->setId(99);
+			return $created;
+		});
+		$created = $this->service->createQuestion('author1', 11, [
+			'type' => 'single',
+			'stem' => 'What protects your head?',
+			'payload' => $payload,
+			'mnemonic' => 'Helmet first',
+		]);
+		$this->assertSame('Helmet first', $created->getMnemonic());
+
+		$this->questionMapper = $this->createMock(QuestionMapper::class);
+		$this->service = new QuestionService($this->pools, $this->questionMapper, new ScoringService(), $this->courses);
+		$this->questionMapper->method('findById')->with(99)->willReturn($created);
+		$this->questionMapper->expects($this->once())->method('update')->willReturnCallback(static function (Question $updated): Question {
+			self::assertSame('Pack, practice, sync', $updated->getMnemonic());
+			return $updated;
+		});
+		$out = $this->service->updateQuestion('author1', 99, ['mnemonic' => 'Pack, practice, sync']);
+		$this->assertSame('Pack, practice, sync', $out->getMnemonic());
 	}
 }

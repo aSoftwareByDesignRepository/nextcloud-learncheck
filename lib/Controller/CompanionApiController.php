@@ -7,6 +7,7 @@ namespace OCA\LearnCheck\Controller;
 use OCA\LearnCheck\AppInfo\Application;
 use OCA\LearnCheck\Db\Response;
 use OCA\LearnCheck\Db\ResponseMapper;
+use OCA\LearnCheck\Db\MediaMapper;
 use OCA\LearnCheck\Db\Syncevent;
 use OCA\LearnCheck\Db\SynceventMapper;
 use OCA\LearnCheck\Service\AccessControlService;
@@ -56,6 +57,7 @@ class CompanionApiController extends Controller
 		private readonly ResponseMapper $responses,
 		private readonly PreferenceService $preferences,
 		private readonly IDBConnection $db,
+		private readonly MediaMapper $media,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -158,7 +160,7 @@ class CompanionApiController extends Controller
 					'stem' => $q->getStem(),
 					'payload' => $payload,
 					'explanation' => $q->getExplanation(),
-					'mnemonic' => $payload['mnemonic'] ?? $q->getMnemonic(),
+					'mnemonic' => $q->getMnemonic() ?? ($payload['mnemonic'] ?? null),
 					'feedback' => (string)($pool->getFeedback() ?: 'immediate'),
 					'session_cap' => $pool->getSessionCap(),
 					'recall_first' => (int)$pool->getRecallFirst() === 1 && RecallMetadata::supports((string)$q->getType()),
@@ -207,6 +209,39 @@ class CompanionApiController extends Controller
 			// much as the scoring payload; all of them must invalidate stale packs.
 			$versionParts[] = 'q' . $q['id'] . ':' . md5((string)json_encode($q));
 		}
+
+		// Lesson media manifest: companions need alt text/transcripts and the
+		// exact file ids while offline. Files themselves are fetched through the
+		// authenticated media endpoint and cached on-device at pack-download time.
+		$mediaOut = [];
+		foreach ($outModules as $module) {
+			$markdown = (string)($module['content_markdown'] ?? '');
+			if ($markdown === '') {
+				continue;
+			}
+			preg_match_all('/!\[[^\]]*\]\(nc:file\/(\d+)\)/i', $markdown, $imageMatches);
+			preg_match_all('/\[(?:video|audio)(?::\s*[^\]]*)?\]\(nc:file\/(\d+)\)/i', $markdown, $avMatches);
+			foreach (array_merge($imageMatches[1], $avMatches[1]) as $fileIdRaw) {
+				$fileId = (int)$fileIdRaw;
+				if ($fileId <= 0 || isset($mediaOut[$fileId])) {
+					continue;
+				}
+				$media = $this->media->findByFileId($fileId);
+				if ($media === null) {
+					continue;
+				}
+				$mediaOut[$fileId] = [
+					'file_id' => $fileId,
+					'alt_text' => $media->getAltText(),
+					'transcript' => $media->getTranscript(),
+					'mime' => $media->getMime(),
+				];
+			}
+		}
+		$mediaOut = array_values($mediaOut);
+		foreach ($mediaOut as $media) {
+			$versionParts[] = 'm' . $media['file_id'] . ':' . md5((string)json_encode($media));
+		}
 		$packVersion = substr(hash('sha256', implode('|', $versionParts)), 0, 32);
 		return [
 			'pack_version' => $packVersion,
@@ -220,6 +255,7 @@ class CompanionApiController extends Controller
 				'interleave' => $course->getInterleave() === 1,
 			],
 			'modules' => $outModules,
+			'media' => $mediaOut,
 			'questions' => $outQuestions,
 			'due' => $due,
 			'capabilities' => [

@@ -118,7 +118,7 @@ class LearnApiController extends ApiController
 			$out['explanation'] = $question->getExplanation();
 			$snapshot = $this->misconceptionFeedback->snapshotPayload($attemptId, $questionId);
 			$payload = is_array($snapshot['payload'] ?? null) ? $snapshot['payload'] : (json_decode($question->getPayload(), true) ?: []);
-			$out['mnemonic'] = $payload['mnemonic'] ?? null;
+			$out['mnemonic'] = $question->getMnemonic() ?? ($payload['mnemonic'] ?? null);
 			$feedback = $this->misconceptionFeedback->feedbackForResponse($attempt, $r, (string)($snapshot['type'] ?? $question->getType()), $payload);
 			$out['option_feedback'] = $feedback['option_feedback'];
 			$out['remediation'] = $feedback['remediation'];
@@ -175,7 +175,7 @@ class LearnApiController extends ApiController
 				'stem' => $q->getStem(),
 				'payload' => $this->scoring->learnerPayload($q->getType(), $rawPayload, 'card:' . $this->uid() . ':' . $q->getId()),
 				'explanation' => $q->getExplanation(),
-				'mnemonic' => $rawPayload['mnemonic'] ?? $q->getMnemonic(),
+				'mnemonic' => $q->getMnemonic() ?? ($rawPayload['mnemonic'] ?? null),
 				'feedback' => (string)($pool->getFeedback() ?: 'immediate'),
 				'session_cap' => $pool->getSessionCap(),
 				'box' => $cs->getBox(),
