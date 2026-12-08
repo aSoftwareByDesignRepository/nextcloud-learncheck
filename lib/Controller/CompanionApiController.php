@@ -79,7 +79,8 @@ class CompanionApiController extends Controller
 			'capabilities' => [
 				'exams_offline' => false,
 				'leaderboards_offline' => false,
-				'confidence' => $this->preferences->get($uid, 'confidence_capture') === '1',
+				'confidence' => $this->preferences->confidenceCaptureEnabled($uid),
+				'low_load' => $this->preferences->lowLoadEnabled($uid),
 				'fsrs' => true,
 				'srs_engine' => $this->preferences->get($uid, 'srs_engine') === 'fsrs' ? 'fsrs' : 'leitner',
 				'daily_challenge' => true,
@@ -261,7 +262,7 @@ class CompanionApiController extends Controller
 			'capabilities' => [
 				'exams_offline' => false,
 				'leaderboards_offline' => false,
-				'confidence' => $this->preferences->get($uid, 'confidence_capture') === '1',
+				'confidence' => $this->preferences->confidenceCaptureEnabled($uid),
 				'fsrs' => true,
 				'daily_challenge' => true,
 				'study_plans' => true,

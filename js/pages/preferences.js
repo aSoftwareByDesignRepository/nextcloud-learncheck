@@ -94,7 +94,8 @@
 			xp_opt_out: inverse(showXp ? '1' : '0'),
 			streaks_opt_out: inverse(showStreaks ? '1' : '0'),
 			accessibility_large_text: root.querySelector('[name="accessibility_large_text"]').checked ? '1' : '0',
-			accessibility_reduced_motion: root.querySelector('[name="accessibility_reduced_motion"]').checked ? '1' : '0'
+			accessibility_reduced_motion: root.querySelector('[name="accessibility_reduced_motion"]').checked ? '1' : '0',
+			low_load: root.querySelector('[name="low_load"]').checked ? '1' : '0'
 		};
 	}
 
@@ -216,7 +217,8 @@
 		form.appendChild(section('lrc-pref-access-title', t('Accessibility'), t('These choices apply across LearnCheck for your account.'), [
 			el('div', { class: 'lrc-pref-switch-list' }, [
 				switchRow('accessibility_large_text', t('Use larger text'), t('Increases text size inside LearnCheck pages.'), state.accessibility_large_text === '1'),
-				switchRow('accessibility_reduced_motion', t('Reduce motion'), t('Turns off non-essential animation and movement.'), state.accessibility_reduced_motion === '1')
+				switchRow('accessibility_reduced_motion', t('Reduce motion'), t('Turns off non-essential animation and movement.'), state.accessibility_reduced_motion === '1'),
+				switchRow('low_load', t('Simplify practice'), t('Removes points, streaks and extra questions so practice stays calm and focused.'), state.low_load === '1')
 			])
 		]));
 

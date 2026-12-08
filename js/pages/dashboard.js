@@ -28,7 +28,7 @@
 	}
 
 	function visibility(prefs) {
-		var gamOff = bootToggle('gamification_enabled') === false || prefs.gamification_off === '1';
+		var gamOff = bootToggle('gamification_enabled') === false || prefs.gamification_off === '1' || prefs.low_load === '1';
 		return {
 			xp: !gamOff && bootToggle('xp_badges_enabled') !== false && prefs.xp_opt_out !== '1',
 			streaks: !gamOff && bootToggle('streaks_enabled') !== false && prefs.streaks_opt_out !== '1'

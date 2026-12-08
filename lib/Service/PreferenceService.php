@@ -27,6 +27,7 @@ class PreferenceService
 		'accessibility_large_text' => '0',
 		'accessibility_reduced_motion' => '0',
 		'confidence_capture' => '1',
+		'low_load' => '0',
 	];
 
 	public function __construct(private readonly PrefMapper $prefs)
@@ -73,6 +74,16 @@ class PreferenceService
 		return $this->all($uid)[$key];
 	}
 
+	public function lowLoadEnabled(string $uid): bool
+	{
+		return $this->get($uid, 'low_load') === '1';
+	}
+
+	public function confidenceCaptureEnabled(string $uid): bool
+	{
+		return !$this->lowLoadEnabled($uid) && $this->get($uid, 'confidence_capture') === '1';
+	}
+
 	private function validate(string $key, mixed $value): string
 	{
 		$value = trim((string)$value);
@@ -80,7 +91,7 @@ class PreferenceService
 			'editor_mode' => in_array($value, ['auto', 'rich', 'markdown'], true) ? $value : throw new ValidationException(['editor_mode' => 'auto|rich|markdown']),
 			'srs_engine' => in_array($value, ['leitner', 'fsrs'], true) ? $value : throw new ValidationException(['srs_engine' => 'leitner|fsrs']),
 			'daily_goal' => (string)max(1, min(200, (int)$value)),
-			'gamification_off', 'streaks_opt_out', 'xp_opt_out', 'leaderboard_opt_out', 'accessibility_large_text', 'accessibility_reduced_motion', 'confidence_capture' => in_array($value, ['1', 'true', 'yes', 'on'], true) ? '1' : '0',
+			'gamification_off', 'streaks_opt_out', 'xp_opt_out', 'leaderboard_opt_out', 'accessibility_large_text', 'accessibility_reduced_motion', 'confidence_capture', 'low_load' => in_array($value, ['1', 'true', 'yes', 'on'], true) ? '1' : '0',
 			'reminder_time' => $value === '' || preg_match('/^([01]\\d|2[0-3]):[0-5]\\d$/', $value) ? $value : throw new ValidationException(['reminder_time' => 'HH:MM or empty']),
 			default => throw new ValidationException(['preferences' => 'unknown preference']),
 		};

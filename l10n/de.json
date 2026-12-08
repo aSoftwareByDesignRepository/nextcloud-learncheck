@@ -1509,6 +1509,8 @@
 		"valid JSON object required": "Gültiges JSON-Objekt erforderlich",
 		"waiver_reason must be at most 500 characters": "waiver_reason darf höchstens 500 Zeichen lang sein",
 		"weight must be 1–5": "Gewicht muss 1–5 sein",
-		"will be skipped": "wird übersprungen"
+		"will be skipped": "wird übersprungen",
+		"Simplify practice": "Übungen vereinfachen",
+		"Removes points, streaks and extra questions so practice stays calm and focused.": "Entfernt Punkte, Serien und Zusatzfragen, damit das Üben ruhig und fokussiert bleibt."
 	}
 }

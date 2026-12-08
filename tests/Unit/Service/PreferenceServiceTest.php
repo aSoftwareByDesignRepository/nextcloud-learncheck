@@ -62,6 +62,19 @@ final class PreferenceServiceTest extends TestCase
 		$this->assertSame('0', $result['confidence_capture']);
 	}
 
+	public function testLowLoadDefaultsOffAndSuppressesConfidenceCapture(): void
+	{
+		$this->assertSame('0', PreferenceService::DEFAULTS['low_load']);
+
+		$this->prefs->method('valuesForUser')->willReturnCallback(
+			static fn (string $uid): array => $uid === 'low' ? ['low_load' => '1'] : []
+		);
+		$this->assertFalse($this->s->lowLoadEnabled('normal'));
+		$this->assertTrue($this->s->lowLoadEnabled('low'));
+		$this->assertTrue($this->s->confidenceCaptureEnabled('normal'));
+		$this->assertFalse($this->s->confidenceCaptureEnabled('low'));
+	}
+
 	// ── update() persistence shape ────────────────────────────────
 
 	public function testUpdateInsertsNewRowForFirstWrite(): void

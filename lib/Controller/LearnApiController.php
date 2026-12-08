@@ -199,7 +199,7 @@ class LearnApiController extends ApiController
 			'queue' => $queue,
 			'count' => count($queue),
 			'interleave' => $course->getInterleave() === 1,
-			'confidence_enabled' => $this->preferences->get($this->uid(), 'confidence_capture') === '1',
+			'confidence_enabled' => $this->preferences->confidenceCaptureEnabled($this->uid()),
 		]);
 	}
 
@@ -333,7 +333,7 @@ class LearnApiController extends ApiController
 			'deadline_at' => $a->getExpiresAt()?->format('c'),
 			'recall_first' => $a->getQuizKind() === 'practice' && $this->attempts->recallFirstFor($a),
 			'confidence_enabled' => $a->getQuizKind() === 'practice'
-				&& $this->preferences->get($this->uid(), 'confidence_capture') === '1',
+				&& $this->preferences->confidenceCaptureEnabled($this->uid()),
 		];
 		$config = json_decode((string)$a->getConfigJson(), true) ?: [];
 		if ($a->getQuizKind() === 'practice' && array_key_exists('session_cap', $config)) {
