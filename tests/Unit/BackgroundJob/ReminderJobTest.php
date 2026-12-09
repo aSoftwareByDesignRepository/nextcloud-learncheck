@@ -40,7 +40,6 @@ final class ReminderJobTest extends TestCase
 	private function runJob(ReminderJob $job): void
 	{
 		$method = new \ReflectionMethod(ReminderJob::class, 'run');
-		$method->setAccessible(true);
 		$method->invoke($job, null);
 	}
 
