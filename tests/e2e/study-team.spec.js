@@ -5,6 +5,7 @@
  * author-course select. Assertions use structural ids/roles (locale-safe).
  */
 const { test, expect } = require('@playwright/test');
+const { createFixtureUser, deleteFixtureUser, loginAs } = require('./fixture-user');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
@@ -41,29 +42,6 @@ function occ(args, env = {}) {
 	});
 }
 
-function createFixtureUser(mark, role, groups = []) {
-	const uid = `${mark}_${role}`.toLowerCase().replace(/[^a-z0-9_.@-]/g, '').slice(0, 60);
-	const password = `LrcStudy!${Math.random().toString(36).slice(2, 10)}9`;
-	occ(['-e', `OC_PASS=${password}`, '-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:add', '--password-from-env', '--display-name', `Atlas ${uid}`, uid]);
-	for (const group of groups) {
-		try {
-			occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'group:add', group]);
-		} catch (_) {
-			// Existing role group is normal on the shared dev instance.
-		}
-		occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'group:adduser', group, uid]);
-	}
-	return { uid, password };
-}
-
-function deleteFixtureUser(uid) {
-	try {
-		occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:delete', uid]);
-	} catch (_) {
-		// Best-effort cleanup must never mask product assertions.
-	}
-}
-
 function createCircle(ownerUid, name) {
 	const raw = occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'circles:manage:create', '--type', 'user', '--output=json', ownerUid, name]);
 	const parsed = JSON.parse(raw);
@@ -73,30 +51,7 @@ function createCircle(ownerUid, name) {
 
 function destroyCircle(circleId) {
 	if (!circleId) return;
-	try {
-		occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'circles:manage:destroy', circleId]);
-	} catch (_) {
-		// Best-effort cleanup only.
-	}
-}
-
-async function loginAs(browser, credentials) {
-	const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-	const page = await context.newPage();
-	await page.goto('/index.php/login', { waitUntil: 'domcontentloaded' });
-	await page.locator('input#user, input[name="user"]').first().fill(credentials.uid);
-	await page.locator('input#password, input[name="password"]').first().fill(credentials.password);
-	const submit = page.locator('button[type="submit"], input[type="submit"]').first();
-	await submit.waitFor({ state: 'visible', timeout: 15_000 });
-	await page.waitForFunction((el) => el && !el.disabled, await submit.elementHandle(), { timeout: 15_000 });
-	await submit.click();
-	await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 30_000 });
-	await page.evaluate(async () => {
-		const token = (typeof window.OC !== 'undefined' && window.OC.requestToken)
-			|| document.querySelector('head[data-requesttoken]')?.getAttribute('data-requesttoken') || '';
-		await fetch('/apps/firstrunwizard/wizard', { method: 'DELETE', credentials: 'same-origin', headers: { requesttoken: token } }).catch((error) => console.warn('firstrunwizard cleanup refused', error));
-	});
-	return { context, page };
+	occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'circles:manage:destroy', circleId]);
 }
 
 test.describe('study team card', () => {
@@ -188,18 +143,43 @@ test.describe('study team card', () => {
 			expect(persisted.team_circle_id).toBeNull();
 			expect(persisted.team_configured).toBe(false);
 		} finally {
+			const cleanupErrors = [];
 			if (authorSession) {
 				if (courseId) {
-					await api(authorSession.page, 'DELETE', `/courses/${courseId}`).catch((error) => console.warn('study-team course cleanup refused', error));
+					try {
+						await api(authorSession.page, 'DELETE', `/courses/${courseId}`);
+					} catch (error) {
+						cleanupErrors.push(`delete study-team course: ${error && error.message ? error.message : error}`);
+					}
 				}
-				await authorSession.context.close().catch(() => {});
+				try {
+					await authorSession.context.close();
+				} catch (error) {
+					cleanupErrors.push(`close author session: ${error && error.message ? error.message : error}`);
+				}
 			}
 			if (outsiderSession) {
-				await outsiderSession.context.close().catch(() => {});
+				try {
+					await outsiderSession.context.close();
+				} catch (error) {
+					cleanupErrors.push(`close outsider session: ${error && error.message ? error.message : error}`);
+				}
 			}
-			destroyCircle(circleId);
-			deleteFixtureUser(author.uid);
-			deleteFixtureUser(outsider.uid);
+			try {
+				destroyCircle(circleId);
+			} catch (error) {
+				cleanupErrors.push(`destroy study-team circle: ${error && error.message ? error.message : error}`);
+			}
+			for (const user of [author, outsider]) {
+				try {
+					deleteFixtureUser(user.uid);
+				} catch (error) {
+					cleanupErrors.push(`delete ${user.uid}: ${error && error.message ? error.message : error}`);
+				}
+			}
+			if (cleanupErrors.length > 0) {
+				throw new Error(`study-team fixture teardown failed: ${cleanupErrors.join('; ')}`);
+			}
 		}
 	});
 });

@@ -5,12 +5,9 @@
  * through the real browser controls. Selectors are structural/locale-safe.
  */
 const { test, expect } = require('@playwright/test');
+const { createFixtureUser, deleteFixtureUser, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
 // shared-state-safe: transfer preview writes are dry-run/pending-id scoped; fixture users use unique random UIDs, and assertions never depend on instance-global counts.
 const fs = require('fs');
-const path = require('path');
-const { execFileSync } = require('child_process');
-
-const COMPOSE_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 function marker(prefix) {
 	return `${prefix}${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -27,61 +24,6 @@ async function cleanupCourse(page, courseId) {
 	if (courseId) {
 		await api(page, 'DELETE', `/courses/${courseId}`);
 	}
-}
-
-function occ(args, env = {}) {
-	return execFileSync('docker', ['compose', 'exec', '-T', ...args], {
-		cwd: COMPOSE_ROOT,
-		env: { ...process.env, ...env },
-		encoding: 'utf8',
-		stdio: ['ignore', 'pipe', 'pipe'],
-		timeout: 60_000,
-	});
-}
-
-function createFixtureUser(mark, role, groups = []) {
-	const uid = `${mark}_${role}`.toLowerCase().replace(/[^a-z0-9_.@-]/g, '').slice(0, 60);
-	const password = `LrcJourney!${Math.random().toString(36).slice(2, 10)}9`;
-	occ(['-e', `OC_PASS=${password}`, '-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:add', '--password-from-env', '--display-name', `Atlas ${uid}`, uid]);
-	for (const group of groups) {
-		try {
-			occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'group:add', group]);
-		} catch (_) {
-			// Existing role group is the normal case on the shared dev instance.
-		}
-		occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'group:adduser', group, uid]);
-	}
-	return { uid, password };
-}
-
-function deleteFixtureUser(uid) {
-	try {
-		occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:delete', uid]);
-	} catch (_) {
-		// Cleanup is best-effort; test assertions must not be masked by teardown.
-	}
-}
-
-async function loginAs(browser, credentials) {
-	const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-	const page = await context.newPage();
-	await page.goto('/index.php/login', { waitUntil: 'domcontentloaded' });
-	await page.locator('input#user, input[name="user"]').first().fill(credentials.uid);
-	await page.locator('input#password, input[name="password"]').first().fill(credentials.password);
-	const submit = page.locator('button[type="submit"], input[type="submit"]').first();
-	await submit.waitFor({ state: 'visible', timeout: 15_000 });
-	await page.waitForFunction((el) => el && !el.disabled, await submit.elementHandle(), { timeout: 15_000 });
-	await submit.click();
-	await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 30_000 });
-	await page.evaluate(async () => {
-		const token = (typeof window.OC !== 'undefined' && window.OC.requestToken)
-			|| document.querySelector('head[data-requesttoken]')?.getAttribute('data-requesttoken')
-			|| '';
-		await fetch('/apps/firstrunwizard/wizard', {
-			method: 'DELETE', credentials: 'same-origin', headers: { requesttoken: token },
-		}).catch((error) => { console.warn('firstrunwizard dismiss failed', error); });
-	});
-	return { context, page };
 }
 
 async function seedQuizCourse(page, mark, overrides = {}) {
@@ -107,8 +49,14 @@ async function seedQuizCourse(page, mark, overrides = {}) {
 	const module = await api(page, 'POST', `/courses/${courseId}/modules`, {
 		title: `${mark} quiz`,
 		kind: 'quiz',
-		required: 1,
+		required: 0,
 		payload: { pool_id: poolId, pass_percent: 50, question_count: 1 },
+	});
+	await api(page, 'POST', `/courses/${courseId}/modules`, {
+		title: `${mark} incomplete required lesson`,
+		kind: 'lesson',
+		required: 1,
+		payload: { body_markdown: 'Fixture lesson intentionally left incomplete.' },
 	});
 	return { courseId, poolId, moduleId: module.module.id };
 }
@@ -174,11 +122,18 @@ test.describe('ATLAS happy-path journeys', () => {
 		}
 	});
 
-	test('learner starts, answers, submits, and reviews a quiz session', async ({ page }) => {
+	test('learner starts, answers, submits, and reviews a quiz session', async ({ page, browser }) => {
 		const mark = marker('lrjl');
 		let fixture = null;
-		await page.goto('/apps/learncheck/author');
+		const adminPage = page;
+		let actor = null;
+		let actorSession = null;
+		await adminPage.goto('/apps/learncheck/author');
 		try {
+			actor = createFixtureUser(mark, 'actor', ['lrc_authors']);
+			actorSession = await loginAs(browser, actor);
+			page = actorSession.page;
+			await page.goto('/apps/learncheck/author');
 			fixture = await seedQuizCourse(page, mark);
 			await page.goto(`/apps/learncheck/course/${fixture.courseId}`);
 			await expect(page.locator('.lrc-course')).toBeVisible();
@@ -197,7 +152,10 @@ test.describe('ATLAS happy-path journeys', () => {
 			expect(['submitted', 'expired']).toContain(reread.attempt.state);
 			expect(reread.attempt.questions[0].response).toBeTruthy();
 		} finally {
-			await cleanupCourse(page, fixture && fixture.courseId);
+			await teardownFixtureActorCourse({
+				api, adminPage, actorPage: actorSession ? actorSession.page : null,
+				actorSession, actor, courseId: fixture && fixture.courseId,
+			});
 		}
 	});
 
@@ -269,10 +227,29 @@ test.describe('ATLAS happy-path journeys', () => {
 			expect(archived).toBeTruthy();
 			expect(archived.active).toBe(false);
 		} finally {
-			if (managerSession) await managerSession.context.close().catch(() => {});
-			deleteFixtureUser(manager.uid);
-			deleteFixtureUser(learner.uid);
-			await cleanupCourse(page, fixture && fixture.courseId);
+			const cleanupErrors = [];
+			if (managerSession) {
+				try {
+					await managerSession.context.close();
+				} catch (error) {
+					cleanupErrors.push(`close manager session: ${error && error.message ? error.message : error}`);
+				}
+			}
+			for (const user of [manager, learner]) {
+				try {
+					deleteFixtureUser(user.uid);
+				} catch (error) {
+					cleanupErrors.push(`delete ${user.uid}: ${error && error.message ? error.message : error}`);
+				}
+			}
+			try {
+				await cleanupCourse(page, fixture && fixture.courseId);
+			} catch (error) {
+				cleanupErrors.push(`delete assignment course: ${error && error.message ? error.message : error}`);
+			}
+			if (cleanupErrors.length > 0) {
+				throw new Error(`assignment fixture teardown failed: ${cleanupErrors.join('; ')}`);
+			}
 		}
 	});
 
@@ -320,8 +297,22 @@ test.describe('ATLAS happy-path journeys', () => {
 			await adminPage.locator('#lrc-transfer-cancel').click();
 			await expect(adminPage.locator('#lrc-transfer-report')).toBeHidden();
 		} finally {
-			if (adminSession) await adminSession.context.close().catch(() => {});
-			deleteFixtureUser(admin.uid);
+			const cleanupErrors = [];
+			if (adminSession) {
+				try {
+					await adminSession.context.close();
+				} catch (error) {
+					cleanupErrors.push(`close admin session: ${error && error.message ? error.message : error}`);
+				}
+			}
+			try {
+				deleteFixtureUser(admin.uid);
+			} catch (error) {
+				cleanupErrors.push(`delete admin fixture user: ${error && error.message ? error.message : error}`);
+			}
+			if (cleanupErrors.length > 0) {
+				throw new Error(`transfer fixture teardown failed: ${cleanupErrors.join('; ')}`);
+			}
 		}
 	});
 

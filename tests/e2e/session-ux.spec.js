@@ -1,5 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { createFixtureUser, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
 
 async function api(page, method, path, body) {
 	return page.evaluate(async ({ method, path, body }) => {
@@ -36,6 +37,15 @@ function createMultiQuestion(mark) {
 	};
 }
 
+async function addIncompleteRequiredLesson(page, courseId, mark) {
+	await api(page, 'POST', `/courses/${courseId}/modules`, {
+		title: `${mark} incomplete required lesson`,
+		kind: 'lesson',
+		required: 1,
+		payload: { body_markdown: 'Fixture lesson intentionally left incomplete.' },
+	});
+}
+
 async function createCourseWithQuestions(page, mark, questions, poolOptions = {}) {
 	const created = await api(page, 'POST', '/courses', {
 		title: `${mark} course`,
@@ -51,8 +61,10 @@ async function createCourseWithQuestions(page, mark, questions, poolOptions = {}
 	await api(page, 'POST', `/courses/${courseId}/modules`, {
 		title: `${mark} quiz`,
 		kind: 'quiz',
+		required: 0,
 		payload: { pool_id: poolId, pass_percent: 0, question_count: questions.length },
 	});
+	await addIncompleteRequiredLesson(page, courseId, mark);
 	return { courseId, poolId };
 }
 
@@ -63,10 +75,6 @@ async function startSession(page, courseId) {
 	await page.waitForURL(/\/apps\/learncheck\/session\/\d+$/);
 }
 
-async function confidencePreference(page) {
-	const current = await api(page, 'GET', '/me/preferences');
-	return (current.preferences || {}).confidence_capture || '1';
-}
 
 async function setConfidencePreference(page, enabled) {
 	await api(page, 'PUT', '/me/preferences', {
@@ -75,13 +83,18 @@ async function setConfidencePreference(page, enabled) {
 }
 
 test.describe('session UX', () => {
-	test('single-choice: tapping an answer submits instantly, feedback shows, selection stays visible', async ({ page }) => {
+	test('single-choice: tapping an answer submits instantly, feedback shows, selection stays visible', async ({ page, browser }) => {
 		const mark = 's1' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
 		let courseId = null;
-		let originalConfidence = null;
-		await page.goto('/apps/learncheck/author');
+		const adminPage = page;
+		let actor = null;
+		let actorSession = null;
+		await adminPage.goto('/apps/learncheck/author');
 		try {
-			originalConfidence = await confidencePreference(page);
+			actor = createFixtureUser(mark, 'actor', ['lrc_authors']);
+			actorSession = await loginAs(browser, actor);
+			page = actorSession.page;
+			await page.goto('/apps/learncheck/author');
 			await setConfidencePreference(page, true);
 			const created = await api(page, 'POST', '/courses', {
 				title: `${mark} course`,
@@ -95,8 +108,10 @@ test.describe('session UX', () => {
 			await api(page, 'POST', `/courses/${courseId}/modules`, {
 				title: `${mark} quiz`,
 				kind: 'quiz',
+				required: 0,
 				payload: { pool_id: poolId, pass_percent: 0 },
 			});
+			await addIncompleteRequiredLesson(page, courseId, mark);
 
 			await startSession(page, courseId);
 
@@ -121,16 +136,25 @@ test.describe('session UX', () => {
 			// Result page visible
 			await expect(page.locator('#lrc-session-result')).toBeVisible();
 		} finally {
-			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
-			if (originalConfidence !== null) await setConfidencePreference(page, originalConfidence === '1').catch(() => {});
+			await teardownFixtureActorCourse({
+				api, adminPage, actorPage: actorSession ? actorSession.page : null,
+				actorSession, actor, courseId,
+			});
 		}
 	});
 
-	test('multi-choice: check answer button visible, feedback after submit', async ({ page }) => {
+	test('multi-choice: check answer button visible, feedback after submit', async ({ page, browser }) => {
 		const mark = 'm1' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
 		let courseId = null;
-		await page.goto('/apps/learncheck/author');
+		const adminPage = page;
+		let actor = null;
+		let actorSession = null;
+		await adminPage.goto('/apps/learncheck/author');
 		try {
+			actor = createFixtureUser(mark, 'actor', ['lrc_authors']);
+			actorSession = await loginAs(browser, actor);
+			page = actorSession.page;
+			await page.goto('/apps/learncheck/author');
 			const { courseId: cid } = await createCourseWithQuestions(page, mark, [createMultiQuestion(mark)]);
 			courseId = cid;
 			await startSession(page, courseId);
@@ -155,17 +179,25 @@ test.describe('session UX', () => {
 			await page.locator('#lrc-session-nav .lrc-btn--primary').click();
 			await expect(page.locator('#lrc-session-result')).toBeVisible();
 		} finally {
-			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
+			await teardownFixtureActorCourse({
+				api, adminPage, actorPage: actorSession ? actorSession.page : null,
+				actorSession, actor, courseId,
+			});
 		}
 	});
 
-	test('confidence chips stay hidden when the learner preference is off', async ({ page }) => {
+	test('confidence chips stay hidden when the learner preference is off', async ({ page, browser }) => {
 		const mark = 'nc' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
 		let courseId = null;
-		let originalConfidence = null;
-		await page.goto('/apps/learncheck/author');
+		const adminPage = page;
+		let actor = null;
+		let actorSession = null;
+		await adminPage.goto('/apps/learncheck/author');
 		try {
-			originalConfidence = await confidencePreference(page);
+			actor = createFixtureUser(mark, 'actor', ['lrc_authors']);
+			actorSession = await loginAs(browser, actor);
+			page = actorSession.page;
+			await page.goto('/apps/learncheck/author');
 			await setConfidencePreference(page, false);
 			const { courseId: cid } = await createCourseWithQuestions(page, mark, [createSingleQuestion(mark)]);
 			courseId = cid;
@@ -173,39 +205,56 @@ test.describe('session UX', () => {
 			await expect(page.locator('#lrc-session-form')).toBeVisible();
 			await expect(page.locator('.lrc-confidence')).toHaveCount(0);
 		} finally {
-			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
-			if (originalConfidence !== null) await setConfidencePreference(page, originalConfidence === '1').catch(() => {});
+			await teardownFixtureActorCourse({
+				api, adminPage, actorPage: actorSession ? actorSession.page : null,
+				actorSession, actor, courseId,
+			});
 		}
 	});
 
-	test('recall-first panel stays hidden when the pool does not opt in', async ({ page }) => {
+	test('recall-first panel stays hidden when the pool does not opt in', async ({ page, browser }) => {
 		const mark = 'nr' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
 		let courseId = null;
-		await page.goto('/apps/learncheck/author');
+		const adminPage = page;
+		let actor = null;
+		let actorSession = null;
+		await adminPage.goto('/apps/learncheck/author');
 		try {
+			actor = createFixtureUser(mark, 'actor', ['lrc_authors']);
+			actorSession = await loginAs(browser, actor);
+			page = actorSession.page;
+			await page.goto('/apps/learncheck/author');
 			const { courseId: cid } = await createCourseWithQuestions(page, mark, [createSingleQuestion(mark)]);
 			courseId = cid;
 			await startSession(page, courseId);
 			await expect(page.locator('#lrc-session-form')).toBeVisible();
 			await expect(page.locator('.lrc-recall')).toHaveCount(0);
 		} finally {
-			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
+			await teardownFixtureActorCourse({
+				api, adminPage, actorPage: actorSession ? actorSession.page : null,
+				actorSession, actor, courseId,
+			});
 		}
 	});
 
-	test('recall-first practice sends confidence and recall metadata without raw recall text', async ({ page }) => {
+	test('recall-first practice sends confidence and recall metadata without raw recall text', async ({ page, browser }) => {
 		const mark = 'rf' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
 		let courseId = null;
-		let originalConfidence = null;
+		const adminPage = page;
+		let actor = null;
+		let actorSession = null;
 		const responsePayloads = [];
-		await page.route(/\/(?:index\.php\/)?apps\/learncheck\/api\/v1\/attempts\/\d+\/responses/, async (route) => {
-			const body = route.request().postData();
-			responsePayloads.push(body ? JSON.parse(body) : null);
-			await route.continue();
-		});
-		await page.goto('/apps/learncheck/author');
+		await adminPage.goto('/apps/learncheck/author');
 		try {
-			originalConfidence = await confidencePreference(page);
+			actor = createFixtureUser(mark, 'actor', ['lrc_authors']);
+			actorSession = await loginAs(browser, actor);
+			page = actorSession.page;
+			await page.route(/\/(?:index\.php\/)?apps\/learncheck\/api\/v1\/attempts\/\d+\/responses/, async (route) => {
+				const body = route.request().postData();
+				responsePayloads.push(body ? JSON.parse(body) : null);
+				await route.continue();
+			});
+			await page.goto('/apps/learncheck/author');
 			await setConfidencePreference(page, true);
 			const { courseId: cid } = await createCourseWithQuestions(page, mark, [createSingleQuestion(mark)], { recall_first: true });
 			courseId = cid;
@@ -250,17 +299,25 @@ test.describe('session UX', () => {
 			});
 			expect(persisted.recall).not.toHaveProperty('recall_text');
 		} finally {
-			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
-			if (originalConfidence !== null) await setConfidencePreference(page, originalConfidence === '1').catch(() => {});
-			await page.unroute(/\/(?:index\.php\/)?apps\/learncheck\/api\/v1\/attempts\/\d+\/responses/).catch(() => {});
+			await teardownFixtureActorCourse({
+				api, adminPage, actorPage: actorSession ? actorSession.page : null,
+				actorSession, actor, courseId,
+			});
 		}
 	});
 
-	test('session cap reaches web result as an honest spaced-break prompt', async ({ page }) => {
+	test('session cap reaches web result as an honest spaced-break prompt', async ({ page, browser }) => {
 		const mark = 'cap' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
 		let courseId = null;
-		await page.goto('/apps/learncheck/author');
+		const adminPage = page;
+		let actor = null;
+		let actorSession = null;
+		await adminPage.goto('/apps/learncheck/author');
 		try {
+			actor = createFixtureUser(mark, 'actor', ['lrc_authors']);
+			actorSession = await loginAs(browser, actor);
+			page = actorSession.page;
+			await page.goto('/apps/learncheck/author');
 			const created = await api(page, 'POST', '/courses', {
 				title: `${mark} course`,
 				description: 'session cap fixture',
@@ -275,8 +332,10 @@ test.describe('session UX', () => {
 			const module = await api(page, 'POST', `/courses/${courseId}/modules`, {
 				title: `${mark} practice`,
 				kind: 'quiz',
+				required: 0,
 				payload: { pool_id: poolId, pass_percent: 0, question_count: 6 },
 			});
+			await addIncompleteRequiredLesson(page, courseId, mark);
 			const started = await api(page, 'POST', `/modules/${module.module.id}/attempts`, {});
 			const attemptId = started.attempt.id;
 			const detail = await api(page, 'GET', `/attempts/${attemptId}`);
@@ -299,15 +358,25 @@ test.describe('session UX', () => {
 			expect(reread.attempt.session_cap).toBe(5);
 			expect(reread.attempt.session_capped).toBe(true);
 		} finally {
-			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
+			await teardownFixtureActorCourse({
+				api, adminPage, actorPage: actorSession ? actorSession.page : null,
+				actorSession, actor, courseId,
+			});
 		}
 	});
 
-	test('touch targets meet WCAG 2.1 AA minimum 44x44px', async ({ page }) => {
+	test('touch targets meet WCAG 2.1 AA minimum 44x44px', async ({ page, browser }) => {
 		const mark = 'tt' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
 		let courseId = null;
-		await page.goto('/apps/learncheck/author');
+		const adminPage = page;
+		let actor = null;
+		let actorSession = null;
+		await adminPage.goto('/apps/learncheck/author');
 		try {
+			actor = createFixtureUser(mark, 'actor', ['lrc_authors']);
+			actorSession = await loginAs(browser, actor);
+			page = actorSession.page;
+			await page.goto('/apps/learncheck/author');
 			const { courseId: cid } = await createCourseWithQuestions(page, mark, [createSingleQuestion(mark)]);
 			courseId = cid;
 			await startSession(page, courseId);
@@ -328,15 +397,25 @@ test.describe('session UX', () => {
 				expect(btnBox.height).toBeGreaterThanOrEqual(44);
 			}
 		} finally {
-			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
+			await teardownFixtureActorCourse({
+				api, adminPage, actorPage: actorSession ? actorSession.page : null,
+				actorSession, actor, courseId,
+			});
 		}
 	});
 
-	test('keyboard navigation: radios focusable, live region announces result', async ({ page }) => {
+	test('keyboard navigation: radios focusable, live region announces result', async ({ page, browser }) => {
 		const mark = 'kb' + Date.now().toString(36).slice(2) + Math.random().toString(36).slice(2, 7);
 		let courseId = null;
-		await page.goto('/apps/learncheck/author');
+		const adminPage = page;
+		let actor = null;
+		let actorSession = null;
+		await adminPage.goto('/apps/learncheck/author');
 		try {
+			actor = createFixtureUser(mark, 'actor', ['lrc_authors']);
+			actorSession = await loginAs(browser, actor);
+			page = actorSession.page;
+			await page.goto('/apps/learncheck/author');
 			const { courseId: cid } = await createCourseWithQuestions(page, mark, [createSingleQuestion(mark)]);
 			courseId = cid;
 			await startSession(page, courseId);
@@ -354,7 +433,10 @@ test.describe('session UX', () => {
 			// Multiple live regions may exist (e.g., session-status, live-region) - at least one should exist
 			await expect(liveRegion.first()).toBeAttached();
 		} finally {
-			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`);
+			await teardownFixtureActorCourse({
+				api, adminPage, actorPage: actorSession ? actorSession.page : null,
+				actorSession, actor, courseId,
+			});
 		}
 	});
 });

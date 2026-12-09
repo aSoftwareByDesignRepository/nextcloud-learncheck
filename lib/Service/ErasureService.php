@@ -47,9 +47,19 @@ class ErasureService
 			$qb->select('id')->from('lrc_attempt')
 				->where($qb->expr()->eq('user_id', $qb->createNamedParameter($uid)));
 			$attemptIds = array_map('intval', array_column($qb->executeQuery()->fetchAll(), 'id'));
+			$responseIds = [];
+			foreach ($attemptIds as $id) {
+				$responseIds = array_merge($responseIds, $this->idsWhere('lrc_response', 'attempt_id', $id));
+			}
+			$responseIds = array_merge($responseIds, $this->idsWhere('lrc_response', 'user_id', $uid));
+			foreach (array_unique($responseIds) as $responseId) {
+				$this->deleteWhere('lrc_review', 'response_id', $responseId);
+			}
 			foreach ($attemptIds as $id) {
 				$this->deleteWhere('lrc_response', 'attempt_id', $id);
 				$this->deleteWhere('lrc_attsnap', 'attempt_id', $id);
+				$this->deleteWhere('lrc_attempt_event', 'attempt_id', $id);
+				$this->deleteWhere('lrc_attempt_proj', 'attempt_id', $id);
 			}
 			$this->deleteWhere('lrc_response', 'user_id', $uid);
 			$this->deleteWhere('lrc_attempt', 'user_id', $uid);
@@ -97,6 +107,15 @@ class ErasureService
 			->set($col, $qb->createNamedParameter(''))
 			->where($qb->expr()->eq($col, $qb->createNamedParameter($uid)));
 		$qb->executeStatement();
+	}
+
+	/** @return list<int> */
+	private function idsWhere(string $table, string $col, mixed $val): array
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')->from($table)
+			->where($qb->expr()->eq($col, $qb->createNamedParameter($val)));
+		return array_map('intval', array_column($qb->executeQuery()->fetchAll(), 'id'));
 	}
 
 	private function deleteWhere(string $table, string $col, mixed $val): void
