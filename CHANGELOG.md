@@ -9,12 +9,24 @@
 - Blueprint validation: coverage, skew, duplicate stems, broken checkpoints — with cached fallback
 - Practice session plans (guided/normal/challenge) with module/pool/objective scoping
 - Objective map + session plan embedded in companion packs; mobile practice screens
+- Recall-first practice with confidence capture, interleaving, diagnostic pretests and misconception heatmaps
+- Server-owned study planner projections and evidence-gated calibration insights
+- Privacy-preserving study team cards and low-load / pupil-safe practice mode
+- Learner-selectable Leitner / FSRS-lite spaced repetition with append-only transition history
+- Dual-mode lesson editor (rich/markdown) with protected raw blocks and ACL-aware media streaming
+- Versioned acknowledgement statements before completion
+- Circle and guest assignment targeting plus obligation escalation, tasks and completion activity
+- Configuration transfer packs for test-to-production migration
 
 ### Fixed
 
 - Session-plan/blueprint/mastery endpoints NFR breaches at 5k-question scale
   (shared course-structure scan, lean row reads, removed O(links×questions) mapping)
 - Structured logs for validation failures and mastery rebuild start/finish
+- Companion sync facts are transactional and append-only; erasure removes sync claims with learner accounts
+- Offline sync access is enforced before consuming companion events
+- Streak accounting uses user-local activity days, goal completion and timezone-safe team reads
+- Completion proofs are never issued for courses without required work
 
 ### Security / validation
 
