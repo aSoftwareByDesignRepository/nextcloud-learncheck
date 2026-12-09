@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OCA\LearnCheck\Service;
 
-use OCA\LearnCheck\Db\BlueprintCacheMapper;
 use OCA\LearnCheck\Db\Course;
 use OCA\LearnCheck\Db\CourseMapper;
 use OCA\LearnCheck\Db\Share;
@@ -25,11 +24,11 @@ class CourseService
 	public function __construct(
 		private readonly CourseMapper $courses,
 		private readonly ShareMapper $shares,
-		private readonly BlueprintCacheMapper $blueprintCache,
 		private readonly IGroupManager $groupManager,
 		private readonly IUserManager $userManager,
 		private readonly AccessControlService $access,
 		private readonly CirclesBridge $circles,
+		private readonly CourseDeletionService $deletion,
 	) {
 	}
 
@@ -104,9 +103,8 @@ class CourseService
 
 	public function delete(string $uid, int $id): void
 	{
-		$course = $this->requireEditable($uid, $id);
-		$this->courses->delete($course);
-		$this->blueprintCache->deleteForCourse($id);
+		$this->requireEditable($uid, $id);
+		$this->deletion->deleteUnusedCourseCascade($id);
 	}
 
 	public function get(int $id): ?Course
