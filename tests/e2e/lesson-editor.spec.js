@@ -47,7 +47,15 @@ async function createFixture(page, markdown) {
 }
 
 async function deleteCourseQuietly(page, courseId) {
-	if (courseId) await api(page, 'DELETE', `/courses/${courseId}`).catch((err) => console.warn('learncheck editor course cleanup failed', err));
+	if (!courseId) return;
+	const modules = await api(page, 'GET', `/courses/${courseId}/modules?author=1`).catch((err) => {
+		console.warn('learncheck editor module cleanup listing failed', err);
+		return { status: 0, body: {} };
+	});
+	for (const module of (modules.body.modules || [])) {
+		await api(page, 'DELETE', `/modules/${module.id}`).catch((err) => console.warn(`learncheck editor module cleanup failed for ${module.id}`, err));
+	}
+	await api(page, 'DELETE', `/courses/${courseId}`).catch((err) => console.warn('learncheck editor course cleanup failed', err));
 }
 
 async function davUrl(page, path) {

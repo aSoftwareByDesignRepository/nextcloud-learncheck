@@ -87,7 +87,7 @@ async function loginAs(browser, credentials) {
 			|| '';
 		await fetch('/apps/firstrunwizard/wizard', {
 			method: 'DELETE', credentials: 'same-origin', headers: { requesttoken: token },
-		}).catch(() => {});
+		}).catch((err) => console.warn('firstrunwizard dismissal failed during visual-matrix login', err));
 	});
 	return { context, page };
 }
@@ -300,10 +300,10 @@ test.afterAll(async () => {
 	const page = seed.session && seed.session.page;
 	if (page) {
 		if (seed.shareId) {
-			await api(page, 'POST', `/shares/${seed.shareId}/revoke`).catch(() => {});
+			await api(page, 'POST', `/shares/${seed.shareId}/revoke`).catch((err) => console.warn(`visual-matrix share revoke failed for ${seed.shareId}`, err));
 		}
 		if (seed.courseId) {
-			await api(page, 'DELETE', `/courses/${seed.courseId}`).catch(() => {});
+			await api(page, 'DELETE', `/courses/${seed.courseId}`).catch((err) => console.warn(`visual-matrix course delete failed for ${seed.courseId}`, err));
 		}
 	}
 	try {

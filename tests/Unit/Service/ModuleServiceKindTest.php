@@ -177,6 +177,32 @@ final class ModuleServiceKindTest extends TestCase
 		]);
 	}
 
+	public function testFiftyFirstExternalImageEmbedIsRejectedBeforeInsertWhenExternalMediaIsEnabled(): void
+	{
+		$settings = $this->createMock(SettingsService::class);
+		$settings->method('isExternalMediaAllowed')->willReturn(true);
+		$service = new ModuleService(
+			$this->modules,
+			$this->createMock(ModprogMapper::class),
+			$this->createMock(CourseService::class),
+			$this->pools,
+			$this->createMock(\OCA\LearnCheck\Db\QuestionMapper::class),
+			$settings,
+			$this->media,
+		);
+		$this->modules->method('findByCourse')->willReturn([]);
+		$this->modules->expects(self::never())->method('insert');
+		$markdown = str_repeat('![remote](https://example.com/pixel.png)\n\n', 51);
+		try {
+			$service->create('author', 7, [
+				'kind' => 'lesson', 'title' => 'Media', 'payload' => ['body_markdown' => $markdown],
+			]);
+			self::fail('expected validation failure');
+		} catch (\OCA\LearnCheck\Exception\ValidationException $e) {
+			self::assertStringContainsString('at most 50 media embeds', $e->getFields()['payload.body_markdown']);
+		}
+	}
+
 	public function testEleventhVideoEmbedIsRejectedBeforeInsert(): void
 	{
 		$media = new Media();

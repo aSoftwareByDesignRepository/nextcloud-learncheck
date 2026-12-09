@@ -395,6 +395,7 @@ class ModuleService
 				}
 			} elseif (preg_match('/^https?:\/\//i', $target)) {
 				$externalImages++;
+				$mediaEmbeds++;
 			} else {
 				$badImageScheme = true;
 			}

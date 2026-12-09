@@ -115,9 +115,10 @@
 		var match;
 		var mediaCount = 0;
 		while ((match = imageRe.exec(markdown || ''))) {
-			if (/^nc:file\/\d+$/i.test(match[1])) mediaCount++;
-			else if (!boot.allow_external_media && /^https?:\/\//i.test(match[1])) return t('External media is disabled. Use the Nextcloud file picker.');
-			else if (!/^https?:\/\//i.test(match[1])) return t('Images must use https links or Nextcloud file embeds.');
+			mediaCount++;
+			if (/^nc:file\/\d+$/i.test(match[1])) continue;
+			if (!boot.allow_external_media && /^https?:\/\//i.test(match[1])) return t('External media is disabled. Use the Nextcloud file picker.');
+			if (!/^https?:\/\//i.test(match[1])) return t('Images must use https links or Nextcloud file embeds.');
 		}
 		var avRe = /\[(video|audio)(?::\s*[^\]]*)?\]\(([^)\s]+)\)/gi;
 		var videos = 0;
