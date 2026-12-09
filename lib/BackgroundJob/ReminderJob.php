@@ -6,6 +6,7 @@ namespace OCA\LearnCheck\BackgroundJob;
 
 use OCA\LearnCheck\Db\AssignmentMapper;
 use OCA\LearnCheck\Db\ObligationMapper;
+use OCA\LearnCheck\Integration\AzcOrgBridge;
 use OCA\LearnCheck\Service\NotificationService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
@@ -23,6 +24,7 @@ class ReminderJob extends TimedJob
 		private readonly ObligationMapper $obligations,
 		private readonly AssignmentMapper $assignments,
 		private readonly NotificationService $notifications,
+		private readonly AzcOrgBridge $azcOrg,
 	) {
 		parent::__construct($time);
 		$this->setInterval(3600);
@@ -76,7 +78,13 @@ class ReminderJob extends TimedJob
 						}
 					}
 					if ($secondsLeft <= 0 && $o->getEscalatedAt() === null) {
-						if ($this->notifications->send((string)$a->getCreatorUid(), 'obligation_escalated', 'obligation', (string)$o->getId(), [$title, $o->getUserId()])) {
+						$allEscalationsAccepted = true;
+						foreach ($this->escalationRecipients((string)$a->getCreatorUid(), $o->getUserId()) as $recipient) {
+							if (!$this->notifications->send($recipient, 'obligation_escalated', 'obligation', (string)$o->getId(), [$title, $o->getUserId()])) {
+								$allEscalationsAccepted = false;
+							}
+						}
+						if ($allEscalationsAccepted) {
 							$o->setEscalatedAt($now);
 							$dirty = true;
 						}
@@ -89,5 +97,18 @@ class ReminderJob extends TimedJob
 				}
 			}
 		}
+	}
+
+	/** @return list<string> */
+	private function escalationRecipients(string $creatorUid, string $learnerUid): array
+	{
+		$recipients = [];
+		foreach (array_merge([$creatorUid], $this->azcOrg->managersFor($learnerUid)) as $uid) {
+			$uid = trim($uid);
+			if ($uid !== '') {
+				$recipients[$uid] = true;
+			}
+		}
+		return array_keys($recipients);
 	}
 }

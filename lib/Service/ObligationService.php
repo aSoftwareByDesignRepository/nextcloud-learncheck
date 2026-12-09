@@ -12,6 +12,8 @@ use OCA\LearnCheck\Db\Obligation;
 use OCA\LearnCheck\Db\ObligationMapper;
 use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Exception\NotFoundException;
+use OCA\LearnCheck\Integration\TasksBridge;
+use OCP\IURLGenerator;
 
 /**
  * Obligations (§10.9d): per-user duty rows fanned out from assignments.
@@ -58,6 +60,8 @@ class ObligationService
 		private readonly CompletionMapper $completions,
 		private readonly AssignmentTargetResolver $targetResolver,
 		private readonly AssignmentAuthorizationService $assignmentAuthorization,
+		private readonly TasksBridge $tasks,
+		private readonly IURLGenerator $urlGenerator,
 	) {
 	}
 
@@ -99,6 +103,7 @@ class ObligationService
 				$o->setCompletionId((int)$existingCompletion->getId());
 			}
 			if ($this->insertIdempotently($o)) {
+				$this->createTaskForObligation($assignment, $o);
 				$created++;
 			} else {
 				// A concurrent reconcile/fan-out won the unique-key race. If that
@@ -216,6 +221,7 @@ class ObligationService
 			foreach ($this->latestDoneRowsByUser((int)$assignment->getId()) as $doneRow) {
 				$renewal = $this->buildRenewalRow($assignment, $doneRow, $now);
 				if ($renewal !== null && $this->insertIdempotently($renewal)) {
+					$this->createTaskForObligation($assignment, $renewal);
 					$result['renewed']++;
 				}
 			}
@@ -443,6 +449,28 @@ class ObligationService
 			}
 			$year += $yearStep;
 		}
+	}
+
+	private function createTaskForObligation(Assignment $assignment, Obligation $obligation): void
+	{
+		if ($assignment->getCreateTask() !== 1 || $obligation->getId() === null) {
+			return;
+		}
+		if (!in_array($obligation->getStatus(), [self::STATUS_SCHEDULED, self::STATUS_OPEN, self::STATUS_IN_PROGRESS, self::STATUS_OVERDUE, self::STATUS_EXPIRED_RENEWAL], true)) {
+			return;
+		}
+		$courseUrl = null;
+		try {
+			$courseUrl = $this->urlGenerator->linkToRouteAbsolute('learncheck.page.course', ['courseId' => (int)$assignment->getCourseId()]);
+		} catch (\Throwable) {
+		}
+		$this->tasks->createObligationTask(
+			$obligation->getUserId(),
+			(int)$obligation->getId(),
+			$assignment->getTitle() ?? ('Course #' . $assignment->getCourseId()),
+			$obligation->getWindowDue(),
+			$courseUrl,
+		);
 	}
 
 	private function insertIdempotently(Obligation $o): bool

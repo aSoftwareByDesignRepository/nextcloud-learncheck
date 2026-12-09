@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\LearnCheck\Service;
 
+use OCA\LearnCheck\Activity\ActivityEventService;
 use OCA\LearnCheck\Db\Completion;
 use OCA\LearnCheck\Db\CompletionMapper;
 use OCA\LearnCheck\Db\Course;
@@ -30,6 +31,7 @@ class CompletionService
 		private readonly IConfig $config,
 		private readonly QuestionMapper $questions,
 		private readonly ?IUserManager $userManager = null,
+		private readonly ?ActivityEventService $activity = null,
 	) {
 	}
 
@@ -97,7 +99,7 @@ class CompletionService
 			$c->setVerifyTokenHash(null);
 			$c->setContentHash('');
 		}
-		return $this->completions->insertChained($c, function (Completion $row, ?Completion $latest) use ($course): void {
+		$inserted = $this->completions->insertChained($c, function (Completion $row, ?Completion $latest) use ($course): void {
 			$row->setPrevHash($latest?->getEntryHash() ?? 'GENESIS');
 			if ($course->getCertTrack() === 1) {
 				[$signature, $publicKey] = $this->signCompletion($row);
@@ -106,6 +108,12 @@ class CompletionService
 			}
 			$row->setEntryHash($this->entryHash($row));
 		});
+		$courseTitle = (string)($inserted->getCourseTitle() ?? $course->getTitle());
+		$this->activity?->completionIssued($uid, $courseId, $courseTitle);
+		if ($inserted->getCertId() !== null) {
+			$this->activity?->certificateIssued($uid, $courseId, $courseTitle, (string)$inserted->getCertId());
+		}
+		return $inserted;
 	}
 
 	/** Versioned acknowledgement statement hash stored on completion evidence. */

@@ -11,6 +11,8 @@ use OCA\LearnCheck\Db\CompletionMapper;
 use OCA\LearnCheck\Db\Obligation;
 use OCA\LearnCheck\Db\ObligationMapper;
 use OCA\LearnCheck\Exception\NotFoundException;
+use OCA\LearnCheck\Integration\TasksBridge;
+use OCP\IURLGenerator;
 use OCA\LearnCheck\Service\AssignmentAuthorizationService;
 use OCA\LearnCheck\Service\AssignmentTargetResolver;
 use OCA\LearnCheck\Service\ObligationService;
@@ -23,6 +25,8 @@ final class ObligationServiceTest extends TestCase
 	private CompletionMapper $completions;
 	private AssignmentTargetResolver $targetResolver;
 	private AssignmentAuthorizationService $assignmentAuthorization;
+	private TasksBridge $tasks;
+	private IURLGenerator $urlGenerator;
 	private ObligationService $s;
 
 	protected function setUp(): void
@@ -32,12 +36,16 @@ final class ObligationServiceTest extends TestCase
 		$this->completions = $this->createMock(CompletionMapper::class);
 		$this->targetResolver = $this->createMock(AssignmentTargetResolver::class);
 		$this->assignmentAuthorization = $this->createMock(AssignmentAuthorizationService::class);
+		$this->tasks = $this->createMock(TasksBridge::class);
+		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->s = new ObligationService(
 			$this->obligations,
 			$this->assignments,
 			$this->completions,
 			$this->targetResolver,
 			$this->assignmentAuthorization,
+			$this->tasks,
+			$this->urlGenerator,
 		);
 	}
 
@@ -90,6 +98,58 @@ final class ObligationServiceTest extends TestCase
 		$this->s->fanOut(5);
 		$this->assertSame('open', $inserted->getStatus());
 		$this->assertNull($inserted->getCompletionId());
+	}
+
+	public function testFanOutCreatesTasksEntryWithDueDateAndCourseLinkWhenEnabled(): void
+	{
+		$assignment = $this->activeAssignment();
+		$assignment->setTitle('Safety training');
+		$assignment->setCreateTask(1);
+		$assignment->setDueAt(new \DateTime('2030-01-15'));
+		$this->assignments->method('findById')->willReturn($assignment);
+		$this->targetResolver->method('resolve')->willReturn(['u1']);
+		$this->obligations->method('findForUserWindow')->willReturn(null);
+		$this->completions->method('findForUserCourse')->willReturn(null);
+		$this->urlGenerator->expects($this->once())
+			->method('linkToRouteAbsolute')
+			->with('learncheck.page.course', ['courseId' => 9])
+			->willReturn('https://cloud.example/apps/learncheck/course/9');
+		$this->obligations->method('insert')->willReturnCallback(function (Obligation $o) {
+			$o->setId(44);
+			return $o;
+		});
+		$this->tasks->expects($this->once())
+			->method('createObligationTask')
+			->with(
+				'u1',
+				44,
+				'Safety training',
+				$this->callback(fn ($due) => $due instanceof \DateTimeInterface && $due->format('Y-m-d') === '2030-01-15'),
+				'https://cloud.example/apps/learncheck/course/9',
+			)
+			->willReturn('tasks/learncheck-obligation-44@learncheck.ics');
+
+		$this->assertSame(1, $this->s->fanOut(5));
+	}
+
+	public function testFanOutDoesNotCreateTasksEntryForAlreadyCompletedObligation(): void
+	{
+		$assignment = $this->activeAssignment();
+		$assignment->setCreateTask(1);
+		$this->assignments->method('findById')->willReturn($assignment);
+		$this->targetResolver->method('resolve')->willReturn(['u1']);
+		$this->obligations->method('findForUserWindow')->willReturn(null);
+		$done = new Completion();
+		$done->setId(77);
+		$done->setValidUntil(null);
+		$this->completions->method('findForUserCourse')->willReturn($done);
+		$this->obligations->method('insert')->willReturnCallback(function (Obligation $o) {
+			$o->setId(44);
+			return $o;
+		});
+		$this->tasks->expects($this->never())->method('createObligationTask');
+
+		$this->assertSame(1, $this->s->fanOut(5));
 	}
 
 	public function testFanOutSkipsDuplicateObligation(): void

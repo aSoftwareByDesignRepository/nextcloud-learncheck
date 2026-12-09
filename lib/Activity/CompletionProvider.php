@@ -13,10 +13,8 @@ use OCP\IURLGenerator;
 
 /**
  * Renders LearnCheck activity events for completion/certificate issuance.
- * Registered through info.xml `<activity><providers>`; emission itself is
- * the CompletionService hook (integration gap while that service is under
- * active work — events with unknown subjects are rejected, so partial
- * rollout is safe).
+ * Registered through info.xml `<activity><providers>`; CompletionService
+ * emits the matching events after the completion transaction commits.
  *
  * Subject contract (params in brackets):
  *   completion_issued   [course_title]

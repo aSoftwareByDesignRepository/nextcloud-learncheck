@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\LearnCheck\Tests\Unit\Service;
 
+use OCA\LearnCheck\Activity\ActivityEventService;
 use OCA\LearnCheck\Db\Completion;
 use OCA\LearnCheck\Db\CompletionMapper;
 use OCA\LearnCheck\Db\Course;
@@ -34,13 +35,13 @@ final class CompletionServiceTest extends TestCase
 		return $course;
 	}
 
-	private function service(CompletionMapper $completions, ModuleService $modules, CourseService $courses, IConfig $config, IUserManager $users): CompletionService
+	private function service(CompletionMapper $completions, ModuleService $modules, CourseService $courses, IConfig $config, IUserManager $users, ?ActivityEventService $activity = null): CompletionService
 	{
 		$random = $this->createMock(ISecureRandom::class);
 		$random->method('generate')->willReturnCallback(static fn (int $len): string => random_bytes($len));
 		$questionMapper = $this->createMock(QuestionMapper::class);
 		$questionMapper->method('findByPool')->willReturn([]);
-		return new CompletionService($completions, $modules, $courses, new TokenService($random), $config, $questionMapper, $users);
+		return new CompletionService($completions, $modules, $courses, new TokenService($random), $config, $questionMapper, $users, $activity);
 	}
 
 	public function testCompletionChainLinksRowsAndSurvivesIdentityErasure(): void
@@ -90,7 +91,18 @@ final class CompletionServiceTest extends TestCase
 		});
 		$completions->method('findForUserCourse')->willReturn(null);
 
-		$s = $this->service($completions, $modules, $courses, $config, $users);
+		$activity = $this->createMock(ActivityEventService::class);
+		$events = [];
+		$activity->method('completionIssued')->willReturnCallback(function (string $uid, int $courseId, string $title) use (&$events): bool {
+			$events[] = ['completion', $uid, $courseId, $title];
+			return true;
+		});
+		$activity->method('certificateIssued')->willReturnCallback(function (string $uid, int $courseId, string $title, string $certId) use (&$events): bool {
+			$events[] = ['certificate', $uid, $courseId, $title, $certId];
+			return true;
+		});
+
+		$s = $this->service($completions, $modules, $courses, $config, $users, $activity);
 		$first = $s->evaluate('alice', 7);
 		$second = $s->evaluate('bob', 7);
 
@@ -103,6 +115,12 @@ final class CompletionServiceTest extends TestCase
 		$this->assertSame('Alice Example', $first->getHolderName());
 		$this->assertSame('2026-01-02T03:04:05+00:00', $first->getAcknowledgedAt()->format('c'));
 		$this->assertSame(substr(hash('sha256', 'I have taken note of the training content'), 0, 16), $first->getAckTextVersion());
+		$this->assertSame([
+			['completion', 'alice', 7, 'Safety'],
+			['certificate', 'alice', 7, 'Safety', $first->getCertId()],
+			['completion', 'bob', 7, 'Safety'],
+			['certificate', 'bob', 7, 'Safety', $second->getCertId()],
+		], $events);
 
 		// Erasure blanks mutable identity columns. Cryptographic proof fields
 		// deliberately exclude them, so the certificate remains verifiable
