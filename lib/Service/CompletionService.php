@@ -48,10 +48,12 @@ class CompletionService
 		$modules = $this->moduleService->listFor($uid, $courseId);
 		$progress = $this->moduleService->progressMap($uid, $courseId);
 		$ackEvidence = null;
+		$requiredModuleSeen = false;
 		foreach ($modules as $m) {
 			if ($m->getRequired() !== 1 || $m->getPretest() === 1) {
 				continue;
 			}
+			$requiredModuleSeen = true;
 			$p = $progress[(int)$m->getId()] ?? null;
 			if ($p === null || $p->getStatus() !== 'done') {
 				return null;
@@ -64,6 +66,9 @@ class CompletionService
 					'version' => self::ackTextVersion($statement),
 				];
 			}
+		}
+		if (!$requiredModuleSeen) {
+			return null;
 		}
 		// US-091: certification is impossible without an explicit, required
 		// acknowledgement module. A missing module is an authoring defect and

@@ -130,6 +130,23 @@ final class CompletionServiceTest extends TestCase
 		$this->assertTrue($s->chainValid($first));
 		$this->assertTrue($s->signatureValid($first));
 	}
+
+	public function testCourseWithoutRequiredModulesDoesNotCompleteVacuously(): void
+	{
+		$course = $this->course();
+		$course->setCertTrack(0);
+		$completions = $this->createMock(CompletionMapper::class);
+		$modules = $this->createMock(ModuleService::class);
+		$courses = $this->createMock(CourseService::class);
+		$config = $this->createMock(IConfig::class);
+		$users = $this->createMock(IUserManager::class);
+		$courses->method('get')->willReturn($course);
+		$modules->method('listFor')->willReturn([]);
+		$modules->method('progressMap')->willReturn([]);
+		$completions->expects($this->never())->method('insertChained');
+		$this->assertNull($this->service($completions, $modules, $courses, $config, $users)->evaluate('alice', 7));
+	}
+
 	public function testCertTrackFailsClosedWithoutRequiredAcknowledgement(): void
 	{
 		$course = $this->course();
