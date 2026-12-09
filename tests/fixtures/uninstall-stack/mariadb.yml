@@ -1,0 +1,56 @@
+services:
+  db:
+    image: mariadb:10.11
+    restart: "no"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 3s
+      retries: 90
+      start_period: 5s
+    command: --default-authentication-plugin=mysql_native_password
+
+  app:
+    image: ${SERVER_IMAGE:?SERVER_IMAGE is required}
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: db
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost 127.0.0.1
+      NEXTCLOUD_UPDATE: "1"
+      OVERWRITEPROTOCOL: http
+      OVERWRITEHOST: localhost
+      PHP_MEMORY_LIMIT: 512M
+    volumes:
+      - app_data:/var/www/html
+      - ${CUSTOM_APPS_DIR:?CUSTOM_APPS_DIR is required}:/var/www/html/custom_apps
+    healthcheck:
+      test: ["CMD-SHELL", "php /var/www/html/occ status --output=json | grep -q '\"installed\":true'"]
+      interval: 3s
+      timeout: 5s
+      retries: 120
+      start_period: 15s
+
+networks:
+  default:
+    name: ${NETWORK_NAME:?NETWORK_NAME is required}
+
+volumes:
+  db_data:
+    name: ${DB_VOLUME_NAME:?DB_VOLUME_NAME is required}
+  app_data:
+    name: ${APP_VOLUME_NAME:?APP_VOLUME_NAME is required}
