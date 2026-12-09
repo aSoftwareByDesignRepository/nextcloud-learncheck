@@ -80,14 +80,15 @@ def parse_mib(mem_usage: str) -> float | None:
 
 
 class Harness:
-    def __init__(self, artifact_dir: Path, users: int, server_image: str, keep_work: bool, setup_concurrency: int, provision_parallelism: int) -> None:
+    def __init__(self, artifact_dir: Path, users: int, server_image: str, keep_work: bool, setup_concurrency: int, provision_parallelism: int, run_prefix: str) -> None:
         self.artifact_dir = artifact_dir.resolve()
         self.users = users
         self.server_image = server_image
         self.keep_work = keep_work
         self.setup_concurrency = setup_concurrency
         self.provision_parallelism = provision_parallelism
-        self.run_id = "lrcld" + datetime.now(timezone.utc).strftime("%H%M%S") + secrets.token_hex(3)
+        prefix = "".join(ch for ch in run_prefix.lower() if ("a" <= ch <= "z") or ("0" <= ch <= "9")) or "lrcld"
+        self.run_id = prefix + datetime.now(timezone.utc).strftime("%H%M%S") + secrets.token_hex(3)
         self.project = self.run_id
         self.network = self.run_id + "net"
         self.db_volume = self.run_id + "db"
@@ -438,10 +439,11 @@ def main() -> int:
     parser.add_argument("--setup-concurrency", type=int, default=40)
     parser.add_argument("--provision-parallelism", type=int, default=24)
     parser.add_argument("--keep-work", action="store_true")
+    parser.add_argument("--run-prefix", default="lrcld")
     args = parser.parse_args()
     if args.users < 1:
         raise SystemExit("--users must be positive")
-    return Harness(args.artifact_dir, args.users, args.server_image, args.keep_work, args.setup_concurrency, args.provision_parallelism).run()
+    return Harness(args.artifact_dir, args.users, args.server_image, args.keep_work, args.setup_concurrency, args.provision_parallelism, args.run_prefix).run()
 
 
 if __name__ == "__main__":
