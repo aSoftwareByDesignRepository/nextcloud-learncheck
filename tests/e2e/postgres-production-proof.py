@@ -429,7 +429,12 @@ class Harness:
             "LRC_E2E_COMPOSE_SERVICE": "app",
             "LRC_E2E_COMPOSE_CWD": str(APP_ROOT),
         })
-        command = ["npx", "playwright", "test", "tests/e2e/bachus-release-contract.spec.js", "--project=chromium"]
+        command = [
+            "npx", "playwright", "test",
+            "tests/e2e/bachus-release-contract.spec.js",
+            "tests/e2e/focus-preservation.contract.spec.js",
+            "--project=chromium",
+        ]
         self.log("$ " + " ".join(command) + " (isolated PostgreSQL browser contracts; secrets in env)")
         with stdout.open("w", encoding="utf-8") as out, stderr.open("w", encoding="utf-8") as err:
             proc = subprocess.run(command, cwd=APP_ROOT, env=env, stdout=out, stderr=err, text=True, timeout=240)
