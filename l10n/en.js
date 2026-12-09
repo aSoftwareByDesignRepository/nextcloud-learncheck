@@ -1555,6 +1555,24 @@ OC.L10N.register(
 	"Your role or license does not include this page. Contact your administrator if you believe this is a mistake." : "Your role or license does not include this page. Contact your administrator if you believe this is a mistake.",
 	"Your routine" : "Your routine",
 	"Your wallet" : "Your wallet",
-	"YYYY-MM-DD, today through +2 years" : "YYYY-MM-DD, today through +2 years"
+	"YYYY-MM-DD, today through +2 years" : "YYYY-MM-DD, today through +2 years",
+	"120 months" : "120 months",
+	"24 months" : "24 months",
+	"60 months" : "60 months",
+	"Choose how long individual answers are kept before automatic deletion. Zero keeps all answers indefinitely." : "Choose how long individual answers are kept before automatic deletion. Zero keeps all answers indefinitely.",
+	"Every active public practice link on this instance will stop accepting new visitors. This cannot be undone." : "Every active public practice link on this instance will stop accepting new visitors. This cannot be undone.",
+	"Keep all" : "Keep all",
+	"Loading public practice links…" : "Loading public practice links…",
+	"No public practice links exist yet." : "No public practice links exist yet.",
+	"Pool" : "Pool",
+	"Public practice links" : "Public practice links",
+	"Public practice-link statistics could not be loaded." : "Public practice-link statistics could not be loaded.",
+	"Response retention" : "Response retention",
+	"Review anonymous practice-link usage and revoke links when abuse appears." : "Review anonymous practice-link usage and revoke links when abuse appears.",
+	"Revoke all" : "Revoke all",
+	"Revoke all public practice links" : "Revoke all public practice links",
+	"Revoke all public practice links?" : "Revoke all public practice links?",
+	"Revoked" : "Revoked",
+	"Starts" : "Starts"
 	}
 );
