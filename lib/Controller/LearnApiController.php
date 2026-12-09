@@ -67,6 +67,12 @@ class LearnApiController extends ApiController
 	}
 
 	#[NoAdminRequired]
+	public function reviewAttempt(int $attemptId): JSONResponse
+	{
+		return $this->getAttempt($attemptId);
+	}
+
+	#[NoAdminRequired]
 	public function revealRecall(int $attemptId): JSONResponse
 	{
 		$questionId = $this->intParam('question_id') ?? 0;
@@ -204,6 +210,50 @@ class LearnApiController extends ApiController
 	}
 
 	#[NoAdminRequired]
+	public function myCardQueue(): JSONResponse
+	{
+		$examPoolIdsByCourse = [];
+		$queue = [];
+		foreach ($this->cards->dueQueue($this->uid()) as $cs) {
+			try {
+				$q = $this->questions->requireQuestion($this->uid(), (int)$cs->getQuestionId());
+				$pool = $this->questions->requirePool($this->uid(), (int)$q->getPoolId());
+			} catch (\Throwable) {
+				continue;
+			}
+			$courseId = (int)$pool->getCourseId();
+			if (!array_key_exists($courseId, $examPoolIdsByCourse)) {
+				$examPoolIdsByCourse[$courseId] = array_flip($this->modules->examPoolIds($courseId));
+			}
+			if ($q->getActive() !== 1 || isset($examPoolIdsByCourse[$courseId][(int)$q->getPoolId()])) {
+				continue;
+			}
+			$rawPayload = json_decode($q->getPayload(), true) ?: [];
+			$queue[] = [
+				'question_id' => $q->getId(),
+				'pool_id' => $q->getPoolId(),
+				'course_id' => $courseId,
+				'type' => $q->getType(),
+				'stem' => $q->getStem(),
+				'payload' => $this->scoring->learnerPayload($q->getType(), $rawPayload, 'card:' . $this->uid() . ':' . $q->getId()),
+				'explanation' => $q->getExplanation(),
+				'mnemonic' => $q->getMnemonic() ?? ($rawPayload['mnemonic'] ?? null),
+				'feedback' => (string)($pool->getFeedback() ?: 'immediate'),
+				'session_cap' => $pool->getSessionCap(),
+				'box' => $cs->getBox(),
+				'due_at' => $cs->getDueAt()->format('c'),
+				'recall_first' => $this->attempts->recallFirstForQuestion($q),
+			];
+		}
+		return $this->json([
+			'queue' => $queue,
+			'count' => count($queue),
+			'interleave' => false,
+			'confidence_enabled' => $this->preferences->confidenceCaptureEnabled($this->uid()),
+		]);
+	}
+
+	#[NoAdminRequired]
 	public function reviewCard(int $questionId): JSONResponse
 	{
 		// Flashcard/self-review path — the learner reports the outcome; the
@@ -270,6 +320,29 @@ class LearnApiController extends ApiController
 	}
 
 	#[NoAdminRequired]
+	public function moduleProgress(int $moduleId): JSONResponse
+	{
+		$module = $this->modules->requireModule($this->uid(), $moduleId);
+		$progressMap = $this->modules->progressMap($this->uid(), (int)$module->getCourseId());
+		$progress = $progressMap[$moduleId] ?? null;
+		$unlocked = $this->modules->isUnlocked($this->uid(), $module);
+		$storedStatus = $progress?->getStatus();
+		$status = in_array($storedStatus, ['in_progress', 'done'], true)
+			? $storedStatus
+			: ($unlocked ? 'open' : 'locked');
+		return $this->json(['progress' => [
+			'module_id' => $moduleId,
+			'course_id' => (int)$module->getCourseId(),
+			'status' => $status,
+			'unlocked' => $unlocked,
+			'required' => $module->getRequired() === 1,
+			'dwell_seconds' => (int)($progress?->getDwellSeconds() ?? 0),
+			'min_dwell_seconds' => (int)($module->getMinDwellSeconds() ?? 0),
+			'completed_at' => $progress?->getCompletedAt()?->format('c'),
+		]]);
+	}
+
+	#[NoAdminRequired]
 	public function completion(int $courseId): JSONResponse
 	{
 		$this->courses->requireVisible($this->uid(), $courseId);
@@ -302,6 +375,17 @@ class LearnApiController extends ApiController
 		]);
 	}
 
+	#[NoAdminRequired]
+	public function myLedger(): JSONResponse
+	{
+		return $this->json(['ledger' => array_map(fn ($e) => [
+			'kind' => $e->getKind(),
+			'points' => $e->getPoints(),
+			'day' => $e->getDay(),
+			'course_id' => $e->getCourseId(),
+			'at' => $e->getCreatedAt()?->format('c'),
+		], $this->gamification->history($this->uid(), 100))]);
+	}
 
 	private function obligationOut(Obligation $o): array
 	{

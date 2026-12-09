@@ -137,6 +137,13 @@ class CourseApiController extends ApiController
 	}
 
 	#[NoAdminRequired]
+	public function getPool(int $poolId): JSONResponse
+	{
+		$p = $this->questions->requirePool($this->uid(), $poolId);
+		return $this->json(['pool' => $this->poolOut($p)]);
+	}
+
+	#[NoAdminRequired]
 	public function createPool(int $courseId): JSONResponse
 	{
 		$p = $this->questions->createPool($this->uid(), $courseId, $this->request->getParams());

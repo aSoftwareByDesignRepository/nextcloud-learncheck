@@ -12,6 +12,9 @@ use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\AssignmentMapper;
 use OCA\LearnCheck\Db\Attempt;
 use OCA\LearnCheck\Db\Course;
+use OCA\LearnCheck\Db\Ledger;
+use OCA\LearnCheck\Db\Module;
+use OCA\LearnCheck\Db\Modprog;
 use OCA\LearnCheck\Db\Obligation;
 use OCA\LearnCheck\Service\AccessControlService;
 use OCA\LearnCheck\Service\AttemptService;
@@ -45,16 +48,19 @@ final class LearnApiControllerTest extends TestCase
 		?AttemptService $attempts = null,
 		?FlashcardReviewService $flashcardReviews = null,
 		?IRequest $request = null,
+		?GamificationService $gamificationOverride = null,
 	): LearnApiController {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('learner1');
 		$session = $this->createMock(IUserSession::class);
 		$session->method('getUser')->willReturn($user);
-		$gamification = $this->createMock(GamificationService::class);
-		$gamification->method('xpFor')->willReturn(0);
+		$gamification = $gamificationOverride ?? $this->createMock(GamificationService::class);
+		if ($gamificationOverride === null) {
+			$gamification->method('xpFor')->willReturn(0);
 		$gamification->method('streak')->willReturn(0);
 		$gamification->method('freezeStatus')->willReturn(['earned' => 1, 'used' => 0, 'available' => 1]);
-		$gamification->method('history')->willReturn([]);
+			$gamification->method('history')->willReturn([]);
+		}
 		return new LearnApiController(
 			$request ?? $this->createMock(IRequest::class),
 			$session,
@@ -296,6 +302,169 @@ final class LearnApiControllerTest extends TestCase
 
 		$this->assertSame(2, $data['box']);
 		$this->assertSame('2026-12-08T08:00:00+00:00', $data['due_at']);
+	}
+
+	public function testReviewAttemptUsesSameSealedReviewSerializationAsAttemptDetail(): void
+	{
+		$attempt = new Attempt();
+		$attempt->setId(99);
+		$attempt->setQuizKind('practice');
+		$attempt->setState('submitted');
+		$attempt->setScore(100.0);
+		$attempt->setPassed(1);
+		$attempt->setSubmittedAt(new \DateTime('2026-03-04T12:30:00+00:00'));
+		$attempts = $this->createMock(AttemptService::class);
+		$attempts->method('requireVisibleAttempt')->with('learner1', 99)->willReturn($attempt);
+		$attempts->method('reviewSnapshots')->with($attempt)->willReturn([
+			['question_id' => 21, 'type' => 'single', 'stem' => 'What protects your head?'],
+		]);
+		$attempts->method('recallFirstFor')->with($attempt)->willReturn(false);
+
+		$data = $this->controller(
+			$this->createMock(ObligationService::class),
+			$this->createMock(AssignmentMapper::class),
+			$this->createMock(CourseService::class),
+			null,
+			null,
+			null,
+			null,
+			$attempts,
+		)->reviewAttempt(99)->getData();
+
+		$this->assertTrue($data['attempt']['review_mode']);
+		$this->assertSame(21, $data['attempt']['questions'][0]['question_id']);
+	}
+
+	public function testMyCardQueueAggregatesVisibleDueCardsAcrossCourses(): void
+	{
+		$state = new Cardstate();
+		$state->setQuestionId(21);
+		$state->setBox(2);
+		$state->setDueAt(new \DateTime('2026-01-04T10:00:00+00:00'));
+		$cards = $this->createMock(CardStateService::class);
+		$cards->method('dueQueue')->with('learner1')->willReturn([$state]);
+
+		$question = new Question();
+		$question->setId(21);
+		$question->setPoolId(10);
+		$question->setType('single');
+		$question->setStem('What protects your head?');
+		$question->setPayload(json_encode(['options' => []], JSON_THROW_ON_ERROR));
+		$question->setActive(1);
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setCourseId(7);
+		$pool->setFeedback('immediate');
+		$questions = $this->createMock(QuestionService::class);
+		$questions->method('requireQuestion')->with('learner1', 21)->willReturn($question);
+		$questions->method('requirePool')->with('learner1', 10)->willReturn($pool);
+		$modules = $this->createMock(ModuleService::class);
+		$modules->method('examPoolIds')->with(7)->willReturn([]);
+		$scoring = $this->createMock(ScoringService::class);
+		$scoring->method('learnerPayload')->willReturn(['options' => []]);
+		$attempts = $this->createMock(AttemptService::class);
+		$attempts->method('recallFirstForQuestion')->with($question)->willReturn(false);
+
+		$data = $this->controller(
+			$this->createMock(ObligationService::class),
+			$this->createMock(AssignmentMapper::class),
+			$this->createMock(CourseService::class),
+			$cards,
+			$modules,
+			$questions,
+			$scoring,
+			$attempts,
+		)->myCardQueue()->getData();
+
+		$this->assertSame(1, $data['count']);
+		$this->assertSame(7, $data['queue'][0]['course_id']);
+		$this->assertFalse($data['interleave']);
+	}
+
+	public function testModuleProgressReturnsExplicitStateMachineShape(): void
+	{
+		$module = new Module();
+		$module->setId(5);
+		$module->setCourseId(7);
+		$module->setRequired(1);
+		$module->setMinDwellSeconds(30);
+		$progress = new Modprog();
+		$progress->setStatus('in_progress');
+		$progress->setDwellSeconds(12);
+		$modules = $this->createMock(ModuleService::class);
+		$modules->method('requireModule')->with('learner1', 5)->willReturn($module);
+		$modules->method('progressMap')->with('learner1', 7)->willReturn([5 => $progress]);
+		$modules->method('isUnlocked')->with('learner1', $module)->willReturn(true);
+
+		$data = $this->controller(
+			$this->createMock(ObligationService::class),
+			$this->createMock(AssignmentMapper::class),
+			$this->createMock(CourseService::class),
+			null,
+			$modules,
+		)->moduleProgress(5)->getData();
+
+		$this->assertSame('in_progress', $data['progress']['status']);
+		$this->assertTrue($data['progress']['unlocked']);
+		$this->assertTrue($data['progress']['required']);
+		$this->assertSame(12, $data['progress']['dwell_seconds']);
+		$this->assertSame(30, $data['progress']['min_dwell_seconds']);
+	}
+
+	public function testMyLedgerReturnsChronicleRows(): void
+	{
+		$entry = new Ledger();
+		$entry->setKind('review_correct');
+		$entry->setPoints(3);
+		$entry->setDay('2026-12-08');
+		$entry->setCourseId(7);
+		$entry->setCreatedAt(new \DateTime('2026-12-08T10:00:00+00:00'));
+		$gamification = $this->createMock(GamificationService::class);
+		$gamification->method('history')->with('learner1', 100)->willReturn([$entry]);
+
+		$data = $this->controller(
+			$this->createMock(ObligationService::class),
+			$this->createMock(AssignmentMapper::class),
+			$this->createMock(CourseService::class),
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			$gamification,
+		)->myLedger()->getData();
+
+		$this->assertSame('review_correct', $data['ledger'][0]['kind']);
+		$this->assertSame(3, $data['ledger'][0]['points']);
+		$this->assertSame('2026-12-08', $data['ledger'][0]['day']);
+		$this->assertSame(7, $data['ledger'][0]['course_id']);
+	}
+
+	public function testModuleProgressDerivesOpenForUnlockedStoredLockedRow(): void
+	{
+		$module = new Module();
+		$module->setId(6);
+		$module->setCourseId(7);
+		$module->setRequired(1);
+		$progress = new Modprog();
+		$progress->setStatus('locked');
+		$progress->setDwellSeconds(0);
+		$modules = $this->createMock(ModuleService::class);
+		$modules->method('requireModule')->with('learner1', 6)->willReturn($module);
+		$modules->method('progressMap')->with('learner1', 7)->willReturn([6 => $progress]);
+		$modules->method('isUnlocked')->with('learner1', $module)->willReturn(true);
+
+		$data = $this->controller(
+			$this->createMock(ObligationService::class),
+			$this->createMock(AssignmentMapper::class),
+			$this->createMock(CourseService::class),
+			null,
+			$modules,
+		)->moduleProgress(6)->getData();
+
+		$this->assertSame('open', $data['progress']['status']);
 	}
 
 }

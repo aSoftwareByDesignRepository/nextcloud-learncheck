@@ -44,6 +44,7 @@ return [
 
 		// ── Pools + questions ─────────────────────────────────────────
 		['name' => 'courseApi#listPools', 'url' => '/api/v1/courses/{courseId}/pools', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
+		['name' => 'courseApi#getPool', 'url' => '/api/v1/pools/{poolId}', 'verb' => 'GET', 'requirements' => ['poolId' => '\d+']],
 		['name' => 'courseApi#createPool', 'url' => '/api/v1/courses/{courseId}/pools', 'verb' => 'POST', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'courseApi#updatePool', 'url' => '/api/v1/pools/{poolId}', 'verb' => 'PUT', 'requirements' => ['poolId' => '\d+']],
 		['name' => 'courseApi#deletePool', 'url' => '/api/v1/pools/{poolId}', 'verb' => 'DELETE', 'requirements' => ['poolId' => '\d+']],
@@ -52,6 +53,7 @@ return [
 		['name' => 'courseApi#importQuestions', 'url' => '/api/v1/pools/{poolId}/questions/import', 'verb' => 'POST', 'requirements' => ['poolId' => '\d+']],
 		['name' => 'integrationApi#status', 'url' => '/api/v1/integrations', 'verb' => 'GET'],
 		['name' => 'integrationApi#listExtgates', 'url' => '/api/v1/extgates', 'verb' => 'GET'],
+		['name' => 'integrationApi#getExtgate', 'url' => '/api/v1/extgates/{extgateId}', 'verb' => 'GET', 'requirements' => ['extgateId' => '\d+']],
 		['name' => 'integrationApi#createExtgate', 'url' => '/api/v1/extgates', 'verb' => 'POST'],
 		['name' => 'integrationApi#deleteExtgate', 'url' => '/api/v1/extgates/{extgateId}', 'verb' => 'DELETE', 'requirements' => ['extgateId' => '\d+']],
 		['name' => 'mediaApi#index', 'url' => '/api/v1/media', 'verb' => 'GET'],
@@ -94,6 +96,7 @@ return [
 		// ── Learn API ─────────────────────────────────────────────────
 		['name' => 'learnApi#startAttempt', 'url' => '/api/v1/modules/{moduleId}/attempts', 'verb' => 'POST', 'requirements' => ['moduleId' => '\d+']],
 		['name' => 'learnApi#getAttempt', 'url' => '/api/v1/attempts/{attemptId}', 'verb' => 'GET', 'requirements' => ['attemptId' => '\d+']],
+		['name' => 'learnApi#reviewAttempt', 'url' => '/api/v1/attempts/{attemptId}/review', 'verb' => 'GET', 'requirements' => ['attemptId' => '\d+']],
 		['name' => 'learnApi#revealRecall', 'url' => '/api/v1/attempts/{attemptId}/recall-reveal', 'verb' => 'POST', 'requirements' => ['attemptId' => '\d+']],
 		['name' => 'learnApi#respond', 'url' => '/api/v1/attempts/{attemptId}/responses', 'verb' => 'POST', 'requirements' => ['attemptId' => '\d+']],
 		['name' => 'learnApi#submit', 'url' => '/api/v1/attempts/{attemptId}/submit', 'verb' => 'POST', 'requirements' => ['attemptId' => '\d+']],
@@ -102,8 +105,11 @@ return [
 		['name' => 'learnApi#reviewCard', 'url' => '/api/v1/questions/{questionId}/review', 'verb' => 'POST', 'requirements' => ['questionId' => '\d+']],
 		['name' => 'learnApi#readiness', 'url' => '/api/v1/courses/{courseId}/readiness', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'learnApi#acknowledge', 'url' => '/api/v1/modules/{moduleId}/ack', 'verb' => 'POST', 'requirements' => ['moduleId' => '\d+']],
+		['name' => 'learnApi#moduleProgress', 'url' => '/api/v1/me/modules/{moduleId}/progress', 'verb' => 'GET', 'requirements' => ['moduleId' => '\d+']],
 		['name' => 'learnApi#completion', 'url' => '/api/v1/courses/{courseId}/completion', 'verb' => 'GET', 'requirements' => ['courseId' => '\d+']],
 		['name' => 'learnApi#myStats', 'url' => '/api/v1/me/stats', 'verb' => 'GET'],
+		['name' => 'learnApi#myCardQueue', 'url' => '/api/v1/me/cardqueue', 'verb' => 'GET'],
+		['name' => 'learnApi#myLedger', 'url' => '/api/v1/me/ledger', 'verb' => 'GET'],
 
 		// ── Certificates ──────────────────────────────────────────────
 		['name' => 'certificateApi#wallet', 'url' => '/api/v1/me/certificates', 'verb' => 'GET'],

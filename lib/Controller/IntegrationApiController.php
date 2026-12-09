@@ -84,6 +84,17 @@ class IntegrationApiController extends ApiController
 	}
 
 	#[NoAdminRequired]
+	public function getExtgate(int $extgateId): JSONResponse
+	{
+		$this->access->assertAppAdmin($this->uid());
+		$gate = $this->extgates->findById($extgateId);
+		if ($gate === null) {
+			throw new NotFoundException();
+		}
+		return $this->json(['extgate' => $this->out($gate)]);
+	}
+
+	#[NoAdminRequired]
 	public function createExtgate(): JSONResponse
 	{
 		$this->access->assertAppAdmin($this->uid());

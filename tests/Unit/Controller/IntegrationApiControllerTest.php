@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Tests\Unit\Controller;
 
 use OCA\LearnCheck\Controller\IntegrationApiController;
+use OCA\LearnCheck\Db\Extgate;
 use OCA\LearnCheck\Db\ExtgateMapper;
 use OCA\LearnCheck\Integration\AzcOrgBridge;
 use OCA\LearnCheck\Integration\SiblingApps;
@@ -71,4 +72,43 @@ final class IntegrationApiControllerTest extends TestCase
 		$this->assertFalse($data['details']['ticketcheck']['kb_source']);
 		$this->assertFalse($data['details']['tasks']['usable']);
 	}
+	public function testGetExtgateReturnsAdminGateDetail(): void
+	{
+		$request = $this->createMock(IRequest::class);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+		$access = $this->createMock(AccessControlService::class);
+		$access->expects($this->once())->method('assertAppAdmin')->with('alice');
+
+		$gate = new Extgate();
+		$gate->setId(9);
+		$gate->setKind('dc_dutytype');
+		$gate->setExtRef('duty-42');
+		$gate->setCourseId(7);
+		$gate->setConfigJson(json_encode(['required' => true], JSON_THROW_ON_ERROR));
+		$mapper = $this->createMock(ExtgateMapper::class);
+		$mapper->method('findById')->with(9)->willReturn($gate);
+
+		$controller = new IntegrationApiController(
+			$request,
+			$session,
+			$access,
+			$this->createMock(SiblingApps::class),
+			$mapper,
+			$this->createMock(CourseService::class),
+			$this->createMock(AzcOrgBridge::class),
+			$this->createMock(TicketCheckKbBridge::class),
+			$this->createMock(TasksBridge::class),
+		);
+
+		$data = $controller->getExtgate(9)->getData();
+		$this->assertSame(9, $data['extgate']['id']);
+		$this->assertSame('dc_dutytype', $data['extgate']['kind']);
+		$this->assertSame('duty-42', $data['extgate']['ext_ref']);
+		$this->assertSame(7, $data['extgate']['course_id']);
+		$this->assertSame(['required' => true], $data['extgate']['config']);
+	}
+
 }
