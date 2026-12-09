@@ -49,6 +49,13 @@ const provisionParallelism = Math.max(1, Number.parseInt(process.env.LRC_LOAD_PR
 const p95BudgetMs = Math.max(1, Number.parseInt(process.env.LRC_LOAD_P95_BUDGET_MS || '2000', 10))
 const requestTimeoutMs = Math.max(1000, Number.parseInt(process.env.LRC_LOAD_TIMEOUT_MS || '30000', 10))
 const fixturePassword = `LrcLoad!${Math.random().toString(36).slice(2, 12)}9`
+const composeProject = process.env.LRC_LOAD_COMPOSE_PROJECT || ''
+const composeService = process.env.LRC_LOAD_COMPOSE_SERVICE || 'nextcloud'
+const composeCwd = process.env.LRC_LOAD_COMPOSE_CWD || COMPOSE_ROOT
+const composeEnvFile = process.env.LRC_LOAD_COMPOSE_ENV_FILE || ''
+const composeFiles = (process.env.LRC_LOAD_COMPOSE_FILES || '').split(',').map((part) => part.trim()).filter(Boolean)
+const skipInstanceLock = process.env.LRC_LOAD_SKIP_INSTANCE_LOCK === '1'
+const skipFixtureCleanup = process.env.LRC_LOAD_SKIP_FIXTURE_CLEANUP === '1' || process.env.LRC_LOAD_SKIP_USER_CLEANUP === '1'
 const markPrefix = (process.env.LRC_LOAD_MARK_PREFIX || 'lrcld').replace(/[^a-z0-9]/g, '').slice(0, 12) || 'lrcld'
 const mark = `${markPrefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.replace(/[^a-z0-9]/g, '').slice(0, 18)
 
@@ -124,6 +131,17 @@ async function mapLimit(items, limit, worker) {
 	return results
 }
 
+function composeArgs(script, envEntries) {
+	const args = ['compose']
+	if (composeProject !== '') args.push('--project-name', composeProject)
+	if (composeEnvFile !== '') args.push('--env-file', composeEnvFile)
+	for (const file of composeFiles) args.push('-f', file)
+	args.push('exec', '-T')
+	for (const [key, value] of envEntries) args.push('-e', `${key}=${value}`)
+	args.push('-u', 'www-data', composeService, 'bash', '-lc', script)
+	return args
+}
+
 function bulkProvision(indices, parallelism = provisionParallelism) {
 	const script = [
 		`xargs -P${parallelism} -I{} sh -c '`,
@@ -132,13 +150,11 @@ function bulkProvision(indices, parallelism = provisionParallelism) {
 		'echo "user:{}:$crc:$trc:$tok"',
 		`'`,
 	].join('')
-	return spawnSync('docker', [
-		'compose', 'exec', '-T',
-		'-e', `LRC_LOAD_PASS=${fixturePassword}`,
-		'-e', `LRC_LOAD_PREFIX=${mark}`,
-		'-u', 'www-data', 'nextcloud', 'bash', '-lc', script,
-	], {
-		cwd: COMPOSE_ROOT,
+	return spawnSync('docker', composeArgs(script, [
+		['LRC_LOAD_PASS', fixturePassword],
+		['LRC_LOAD_PREFIX', mark],
+	]), {
+		cwd: composeCwd,
 		input: `${indices.join('\n')}\n`,
 		encoding: 'utf8',
 		timeout: 15 * 60 * 1000,
@@ -148,12 +164,10 @@ function bulkProvision(indices, parallelism = provisionParallelism) {
 
 function bulkDeleteUsers(indices) {
 	const script = `xargs -P${provisionParallelism} -I{} sh -c 'php occ user:delete "\${LRC_LOAD_PREFIX}u{}" >/dev/null 2>&1; echo "delete:{}:\$?"'`
-	return spawnSync('docker', [
-		'compose', 'exec', '-T',
-		'-e', `LRC_LOAD_PREFIX=${mark}`,
-		'-u', 'www-data', 'nextcloud', 'bash', '-lc', script,
-	], {
-		cwd: COMPOSE_ROOT,
+	return spawnSync('docker', composeArgs(script, [
+		['LRC_LOAD_PREFIX', mark],
+	]), {
+		cwd: composeCwd,
 		input: `${indices.join('\n')}\n`,
 		encoding: 'utf8',
 		timeout: 15 * 60 * 1000,
@@ -168,7 +182,7 @@ function percentile(sorted, p) {
 }
 
 async function main() {
-	await acquireSharedInstanceLock('learncheck')
+	if (!skipInstanceLock) await acquireSharedInstanceLock('learncheck')
 	const indices = Array.from({ length: userCount }, (_, i) => i + 1)
 	const users = []
 	let courseId = null
@@ -300,21 +314,21 @@ async function main() {
 		}
 	} finally {
 		const teardownStart = performance.now()
-		if (users.filter(Boolean).length > 0) {
+		if (!skipFixtureCleanup && users.filter(Boolean).length > 0) {
 			log(`deleting ${users.filter(Boolean).length} fixture learners`)
 			const deleted = bulkDeleteUsers(indices)
 			if (deleted.error || deleted.status !== 0 || (deleted.stdout || '').split('\n').some((line) => /^delete:\d+:(?!0\b)/.test(line.trim()))) {
 				cleanupErrors.push(`fixture user deletion incomplete: ${(deleted.stderr || deleted.stdout || deleted.error || '').toString().slice(0, 500)}`)
 			}
 		}
-		if (courseId !== null) {
+		if (!skipFixtureCleanup && courseId !== null) {
 			const deletedCourse = await requestJson({ method: 'DELETE', path: `/courses/${courseId}` })
 			if (deletedCourse.status !== 200 && deletedCourse.status !== 204 && deletedCourse.status !== 404) {
 				cleanupErrors.push(`fixture course deletion failed HTTP ${deletedCourse.status}: ${deletedCourse.text.slice(0, 300)}`)
 			}
 		}
 		teardownMs = performance.now() - teardownStart
-		releaseSharedInstanceLock()
+		if (!skipInstanceLock) releaseSharedInstanceLock()
 	}
 
 	const pass = submitSummary !== null
@@ -327,7 +341,12 @@ async function main() {
 		contract: 'learncheck exam-submit load smoke PRODUCT-SPEC §17',
 		scale: { users: userCount, submit_concurrency: submitConcurrency, release_contract_users: 500 },
 		budgets: { submit_p95_ms_lt: p95BudgetMs },
-		fixture: { mark, provision_rounds: provisionRounds, cleanup_errors: cleanupErrors },
+		fixture: {
+			mark,
+			provision_rounds: provisionRounds,
+			cleanup_errors: cleanupErrors,
+			cleanup_mode: skipFixtureCleanup ? 'outer-isolated-stack-destroys-fixtures' : 'fixture-users-and-course-deleted',
+		},
 		setup_ms: setupMs,
 		teardown_ms: teardownMs,
 		submit: submitSummary,
@@ -338,7 +357,7 @@ async function main() {
 }
 
 main().catch(async (error) => {
-	releaseSharedInstanceLock()
+	if (!skipInstanceLock) releaseSharedInstanceLock()
 	process.stderr.write(`[load-smoke] fatal: ${error && error.stack ? error.stack : error}\n`)
 	process.exit(1)
 })
