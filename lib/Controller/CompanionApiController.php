@@ -81,7 +81,11 @@ class CompanionApiController extends Controller
 		return new JSONResponse([
 			'role' => $this->access->roleOf($uid),
 			'license' => $this->license->state(),
-			'toggles' => $this->settings->allToggles(),
+			'toggles' => array_merge($this->settings->allToggles(), [
+				// Companion contract key (mobile licensing resolver); the internal
+				// admin setting keeps its explicit *_allowed name.
+				'offline_sync' => $this->settings->isOfflineSyncAllowed(),
+			]),
 			'capabilities' => [
 				'exams_offline' => false,
 				'leaderboards_offline' => false,
@@ -343,6 +347,7 @@ class CompanionApiController extends Controller
 	#[NoCSRFRequired]
 	public function sync(): JSONResponse
 	{
+		$this->requireOfflinePackAccess();
 		$uid = $this->uid();
 		$events = $this->request->getParam('events', []);
 		if (!is_array($events) || count($events) > 500) {

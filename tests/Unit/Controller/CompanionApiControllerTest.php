@@ -92,6 +92,8 @@ final class CompanionApiControllerTest extends TestCase
 				return new Cardstate();
 			});
 
+		$settings = $this->createMock(SettingsService::class);
+		$settings->method('isOfflineSyncAllowed')->willReturn(true);
 		$db = $this->createMock(IDBConnection::class);
 		$db->method('inTransaction')->willReturn(true);
 
@@ -107,7 +109,7 @@ final class CompanionApiControllerTest extends TestCase
 			$this->createMock(ObligationService::class),
 			$modules,
 			$this->createMock(LicenseService::class),
-			$this->createMock(SettingsService::class),
+			$settings,
 			$syncEvents,
 			$responses,
 			$this->createMock(PreferenceService::class),
@@ -168,6 +170,8 @@ final class CompanionApiControllerTest extends TestCase
 		$gamification->expects($this->never())->method('recordReviewClaimed');
 		$cards = $this->createMock(CardStateService::class);
 		$cards->expects($this->never())->method('applyResult');
+		$settings = $this->createMock(SettingsService::class);
+		$settings->method('isOfflineSyncAllowed')->willReturn(true);
 		$db = $this->createMock(IDBConnection::class);
 		$db->method('inTransaction')->willReturn(true);
 
@@ -183,7 +187,7 @@ final class CompanionApiControllerTest extends TestCase
 			$this->createMock(ObligationService::class),
 			$modules,
 			$this->createMock(LicenseService::class),
-			$this->createMock(SettingsService::class),
+			$settings,
 			$syncEvents,
 			$responses,
 			$this->createMock(PreferenceService::class),

@@ -32,6 +32,21 @@ function createFixtureUser(mark, role, groups = []) {
 	return { uid, password };
 }
 
+function createAppPassword(uid, name = 'e2e-contract') {
+	const out = occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:auth-tokens:add', '--name', name, '--no-interaction', uid]);
+	const lines = out.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+	const marker = lines.findIndex((line) => line === 'app password:');
+	const token = marker !== -1 ? lines[marker + 1] : lines[lines.length - 1];
+	if (!token || token.length < 32 || token.includes(' ')) {
+		throw new Error(`app-password creation for ${uid} did not return a token`);
+	}
+	return token;
+}
+
+function readAppConfig(key) {
+	return occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'config:app:get', 'learncheck', key]).trim();
+}
+
 function deleteFixtureUser(uid) {
 	occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:delete', uid]);
 }
@@ -118,6 +133,8 @@ async function teardownFixtureActorCourse({ api, adminPage, actorPage, actorSess
 
 module.exports = {
 	createFixtureUser,
+	createAppPassword,
+	readAppConfig,
 	deleteFixtureUser,
 	loginAs,
 	shareCourseWithHarnessUser,
