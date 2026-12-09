@@ -9,6 +9,7 @@ use OCA\LearnCheck\Db\AssigneeMapper;
 use OCA\LearnCheck\Db\Assignment;
 use OCA\LearnCheck\Db\AssignmentMapper;
 use OCA\LearnCheck\Exception\ValidationException;
+use OCA\LearnCheck\Integration\CirclesBridge;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IUserManager;
@@ -19,7 +20,7 @@ use OCP\IUserManager;
  */
 class AssignmentService
 {
-	public const TARGETS = ['user', 'group', 'all'];
+	public const TARGETS = ['user', 'group', 'circle', 'guest', 'all'];
 
 	public function __construct(
 		private readonly AssignmentMapper $assignments,
@@ -30,6 +31,7 @@ class AssignmentService
 		private readonly AssignmentAuthorizationService $authorization,
 		private readonly IUserManager $userManager,
 		private readonly IGroupManager $groupManager,
+		private readonly CirclesBridge $circles,
 		private readonly IDBConnection $db,
 	) {
 	}
@@ -43,20 +45,23 @@ class AssignmentService
 			// Never guess: an absent/misspelled targets list must NOT
 			// silently fan out to the whole instance — 'all' has to be
 			// asked for explicitly.
-			throw new ValidationException(['targets' => 'at least one target required (user|group|all)']);
+			throw new ValidationException(['targets' => 'at least one target required (user, group, circle, guest or all)']);
 		}
 		// validate every target up-front — never persist a partial fan-out
 		foreach ($targets as $t) {
 			$type = is_array($t) ? (string)($t['target_type'] ?? '') : '';
 			$id = is_array($t) ? (string)($t['target_id'] ?? '') : '';
 			if (!in_array($type, self::TARGETS, true)) {
-				throw new ValidationException(['targets' => 'target_type must be user|group|all']);
+				throw new ValidationException(['targets' => 'target_type must be user, group, circle, guest or all']);
 			}
-			if ($type === 'user' && !$this->userManager->userExists($id)) {
+			if (($type === 'user' || $type === 'guest') && !$this->userManager->userExists($id)) {
 				throw new ValidationException(['targets' => "unknown user: {$id}"]);
 			}
 			if ($type === 'group' && !$this->groupManager->groupExists($id)) {
 				throw new ValidationException(['targets' => "unknown group: {$id}"]);
+			}
+			if ($type === 'circle' && !$this->circles->isActiveMember($uid, $id)) {
+				throw new ValidationException(['targets' => 'unknown or inaccessible circle']);
 			}
 		}
 		$a = new Assignment();
@@ -99,7 +104,7 @@ class AssignmentService
 		$a->setRenewalWindowDays($renewalWindowDays);
 		$recurMode = strtolower(trim((string)($data['recur_mode'] ?? 'rolling')));
 		if (!in_array($recurMode, ['rolling', 'fixed'], true)) {
-			throw new ValidationException(['recur_mode' => 'rolling|fixed']);
+			throw new ValidationException(['recur_mode' => 'rolling or fixed']);
 		}
 		$anchorMonth = null;
 		if (array_key_exists('anchor_month', $data) && $data['anchor_month'] !== null && $data['anchor_month'] !== '') {

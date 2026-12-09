@@ -8,6 +8,8 @@
 	var targetInput = document.getElementById('lrc-asg-target-search');
 	var targetResults = document.getElementById('lrc-asg-target-results');
 	var targetChips = document.getElementById('lrc-asg-target-chips');
+	var targetLabel = document.getElementById('lrc-asg-target-label');
+	var targetHelp = document.getElementById('lrc-asg-target-help');
 	var host = document.getElementById('lrc-asg-list');
 	var count = document.getElementById('lrc-asg-count');
 	var empty = document.getElementById('lrc-asg-empty');
@@ -19,16 +21,68 @@
 	var selectedTargets = [];
 	var panel = null;
 
+	function labelled(id, name) {
+		return { id: id, label: (name || id) + (name && name !== id ? ' (' + id + ')' : '') };
+	}
+
+	function searchCircles(term, signal) {
+		var needle = String(term || '').toLocaleLowerCase();
+		return LRC.api('/study-circles', { signal: signal }).then(function (res) {
+			return (res.circles || []).filter(function (row) {
+				var hay = [row.id, row.name].join(' ').toLocaleLowerCase();
+				return hay.indexOf(needle) !== -1;
+			}).map(function (row) { return labelled(row.id, row.name); });
+		});
+	}
+
 	function searchDirectory(term, signal) {
-		var groupMode = typeSel.value === 'groups';
+		var mode = typeSel.value;
+		if (mode === 'circles') return searchCircles(term, signal);
+		var groupMode = mode === 'groups';
 		var path = groupMode ? '/settings/groups/search?q=' : '/settings/users/search?q=';
 		return LRC.api(path + encodeURIComponent(term), { signal: signal }).then(function (res) {
 			var rows = groupMode ? (res.groups || []) : (res.users || []);
 			return rows.map(function (row) {
 				var id = row.userId || row.groupId || row.id;
-				return { id: id, label: (row.displayName || id) + (row.displayName && row.displayName !== id ? ' (' + id + ')' : '') };
+				return labelled(id, row.displayName);
 			});
 		});
+	}
+
+	function targetCopy() {
+		var copy = {
+			users: {
+				label: t('Choose people'),
+				help: t('Select entries from the user directory. This prevents typing mistakes and exposes only valid users.'),
+				empty: t('No matching people found.')
+			},
+			groups: {
+				label: t('Choose groups'),
+				help: t('Select entries from the group directory. This prevents typing mistakes and exposes only valid groups.'),
+				empty: t('No matching groups found.')
+			},
+			circles: {
+				label: t('Choose Circles'),
+				help: t('Only Circles you belong to are offered.'),
+				empty: t('No matching Circles found.')
+			},
+			guests: {
+				label: t('Choose guest users'),
+				help: t('Guest users are selected from the user directory.'),
+				empty: t('No matching guest users found.')
+			}
+		};
+		return copy[typeSel.value] || {
+			label: t('Choose people or groups'),
+			help: t('Select entries from the directory. This prevents typing mistakes and exposes only valid users, groups, guests, or Circles.'),
+			empty: t('No matching directory entries found.')
+		};
+	}
+
+	function applyTargetCopy() {
+		var copy = targetCopy();
+		if (targetLabel) targetLabel.textContent = copy.label;
+		if (targetHelp) targetHelp.textContent = copy.help;
 	}
 
 	var targetPicker = LRC.initPicker({
@@ -37,7 +91,7 @@
 		chips: targetChips,
 		selected: [],
 		search: searchDirectory,
-		emptyText: t('No matching people or groups found.'),
+		emptyText: function () { return targetCopy().empty; },
 		onChange: function (ids) { selectedTargets = ids; }
 	});
 
@@ -46,7 +100,9 @@
 		selectedTargets = [];
 		targetPicker.clear();
 		targetInput.value = '';
+		applyTargetCopy();
 	});
+	applyTargetCopy();
 
 	document.getElementById('lrc-asg-create').addEventListener('click', function () {
 		var type = typeSel.value;
@@ -54,11 +110,12 @@
 		if (type === 'all') {
 			targets = [{ target_type: 'all', target_id: 'all' }];
 		} else {
-			var wireType = type === 'users' ? 'user' : 'group';
+			var wireTypes = { users: 'user', groups: 'group', circles: 'circle', guests: 'guest' };
+			var wireType = wireTypes[type] || 'user';
 			targets = selectedTargets.map(function (id) { return { target_type: wireType, target_id: id }; });
 		}
 		if (!targets.length) {
-			LRC.toast('error', t('Choose at least one person or group.'));
+			LRC.toast('error', t('Choose at least one audience entry.'));
 			targetInput.focus();
 			return;
 		}

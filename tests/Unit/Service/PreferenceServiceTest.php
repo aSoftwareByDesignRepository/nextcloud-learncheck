@@ -316,13 +316,13 @@ final class PreferenceServiceTest extends TestCase
 			$this->s->update('u1', ['editor_mode' => 'wizard']);
 			$this->fail('expected ValidationException');
 		} catch (ValidationException $e) {
-			$this->assertSame(['editor_mode' => 'auto|rich|markdown'], $e->getFields());
+			$this->assertSame(['editor_mode' => 'auto, rich or markdown'], $e->getFields());
 		}
 		try {
 			$this->s->update('u1', ['srs_engine' => 'sm2']);
 			$this->fail('expected ValidationException');
 		} catch (ValidationException $e) {
-			$this->assertSame(['srs_engine' => 'leitner|fsrs'], $e->getFields());
+			$this->assertSame(['srs_engine' => 'leitner or fsrs'], $e->getFields());
 		}
 	}
 

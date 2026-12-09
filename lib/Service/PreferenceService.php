@@ -88,8 +88,8 @@ class PreferenceService
 	{
 		$value = trim((string)$value);
 		return match ($key) {
-			'editor_mode' => in_array($value, ['auto', 'rich', 'markdown'], true) ? $value : throw new ValidationException(['editor_mode' => 'auto|rich|markdown']),
-			'srs_engine' => in_array($value, ['leitner', 'fsrs'], true) ? $value : throw new ValidationException(['srs_engine' => 'leitner|fsrs']),
+			'editor_mode' => in_array($value, ['auto', 'rich', 'markdown'], true) ? $value : throw new ValidationException(['editor_mode' => 'auto, rich or markdown']),
+			'srs_engine' => in_array($value, ['leitner', 'fsrs'], true) ? $value : throw new ValidationException(['srs_engine' => 'leitner or fsrs']),
 			'daily_goal' => (string)max(1, min(200, (int)$value)),
 			'gamification_off', 'streaks_opt_out', 'xp_opt_out', 'leaderboard_opt_out', 'accessibility_large_text', 'accessibility_reduced_motion', 'confidence_capture', 'low_load' => in_array($value, ['1', 'true', 'yes', 'on'], true) ? '1' : '0',
 			'reminder_time' => $value === '' || preg_match('/^([01]\\d|2[0-3]):[0-5]\\d$/', $value) ? $value : throw new ValidationException(['reminder_time' => 'HH:MM or empty']),

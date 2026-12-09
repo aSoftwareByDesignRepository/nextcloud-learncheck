@@ -46,7 +46,7 @@
 
 	<details class="lrc-card lrc-create-panel">
 		<summary class="lrc-create-panel__summary"><?php p($l->t('New assignment')); ?></summary>
-		<p class="lrc-form-help"><?php p($l->t('Choose the course, audience, and deadline. People and groups are selected from the directory; no IDs need to be typed.')); ?></p>
+		<p class="lrc-form-help"><?php p($l->t('Choose the course, audience, and deadline. People, groups, guests, and Circles are selected from the directory; no IDs need to be typed.')); ?></p>
 		<div class="lrc-form">
 			<div class="lrc-form-row">
 				<div class="lrc-field">
@@ -59,15 +59,17 @@
 						<option value="all"><?php p($l->t('Everyone with access')); ?></option>
 						<option value="users"><?php p($l->t('Selected people')); ?></option>
 						<option value="groups"><?php p($l->t('Selected groups')); ?></option>
+						<option value="circles"><?php p($l->t('Selected Circles')); ?></option>
+						<option value="guests"><?php p($l->t('Selected guest users')); ?></option>
 					</select>
 				</div>
 			</div>
 			<div id="lrc-asg-targets-wrap" class="lrc-field" hidden>
-				<label class="lrc-label" for="lrc-asg-target-search"><?php p($l->t('Choose people or groups')); ?></label>
+				<label class="lrc-label" for="lrc-asg-target-search" id="lrc-asg-target-label"><?php p($l->t('Choose people or groups')); ?></label>
 				<input type="search" id="lrc-asg-target-search" class="lrc-input" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="lrc-asg-target-results" placeholder="<?php p($l->t('Search by name…')); ?>" autocomplete="off">
 				<ul id="lrc-asg-target-results" class="lrc-picker__results" role="listbox" hidden></ul>
 				<div id="lrc-asg-target-chips" class="lrc-picker__chips" role="list"></div>
-				<p class="lrc-form-help"><?php p($l->t('Select entries from the directory. This prevents typing mistakes and exposes only valid users or groups.')); ?></p>
+				<p class="lrc-form-help" id="lrc-asg-target-help"><?php p($l->t('Select entries from the directory. This prevents typing mistakes and exposes only valid users, groups, guests, or Circles.')); ?></p>
 			</div>
 			<div class="lrc-form-row">
 				<div class="lrc-field">

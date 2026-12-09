@@ -6,7 +6,7 @@
   {
    "id": "assignment-targets",
    "param": "targets",
-   "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects; empty/misspelled keys are a 422 — the server never defaults to all-users.",
+   "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects for user/group/circle/guest/all audiences; empty/misspelled keys are a 422 — the server never defaults to all-users.",
    "errorCodes": [
     "validation_failed"
    ],
@@ -16,7 +16,10 @@
      "needles": [
       "'targets'",
       "target_type",
-      "target_id"
+      "target_id",
+      "'circle'",
+      "'guest'",
+      "unknown or inaccessible circle"
      ]
     }
    ],
@@ -29,7 +32,11 @@
       "target_id",
       "wireType",
       "'user'",
-      "'group'"
+      "'group'",
+      "'circle'",
+      "'guest'",
+      "wireTypes",
+      "searchCircles"
      ]
     }
    ],
@@ -1057,7 +1064,7 @@
      "file": "lib/Service/ModuleService.php",
      "needles": [
       "last_edited_mode",
-      "rich|markdown",
+      "rich or markdown",
       "only lesson modules carry an editor mode"
      ]
     },

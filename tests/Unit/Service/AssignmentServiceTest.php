@@ -10,6 +10,7 @@ use OCA\LearnCheck\Db\Assignment;
 use OCA\LearnCheck\Db\AssignmentMapper;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCA\LearnCheck\Exception\ValidationException;
+use OCA\LearnCheck\Integration\CirclesBridge;
 use OCA\LearnCheck\Service\AssignmentAuthorizationService;
 use OCA\LearnCheck\Service\AssignmentService;
 use OCA\LearnCheck\Service\AssignmentTargetResolver;
@@ -32,6 +33,7 @@ final class AssignmentServiceTest extends TestCase
 	private AssignmentAuthorizationService $authorization;
 	private IUserManager $userManager;
 	private IGroupManager $groupManager;
+	private CirclesBridge $circles;
 	private IDBConnection $db;
 	private AssignmentService $s;
 
@@ -52,7 +54,8 @@ final class AssignmentServiceTest extends TestCase
 		});
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
-		$this->targetResolver = new AssignmentTargetResolver($this->assignees, $this->userManager, $this->groupManager);
+		$this->circles = $this->createMock(CirclesBridge::class);
+		$this->targetResolver = new AssignmentTargetResolver($this->assignees, $this->userManager, $this->groupManager, $this->circles);
 		$this->db = $this->createMock(IDBConnection::class);
 		$this->s = new AssignmentService(
 			$this->assignments,
@@ -63,6 +66,7 @@ final class AssignmentServiceTest extends TestCase
 			$this->authorization,
 			$this->userManager,
 			$this->groupManager,
+			$this->circles,
 			$this->db,
 		);
 	}
@@ -108,6 +112,28 @@ final class AssignmentServiceTest extends TestCase
 		$this->s->create('manager', ['course_id' => 1, 'targets' => [['target_type' => 'group', 'target_id' => 'nogrp']]]);
 	}
 
+	public function testUnknownOrInaccessibleCircleRejected(): void
+	{
+		$this->circles->method('isActiveMember')->with('manager', 'missing-circle')->willReturn(false);
+		try {
+			$this->s->create('manager', ['course_id' => 1, 'targets' => [['target_type' => 'circle', 'target_id' => 'missing-circle']]]);
+			$this->fail('expected ValidationException');
+		} catch (ValidationException $e) {
+			$this->assertSame('unknown or inaccessible circle', $e->getFields()['targets']);
+		}
+	}
+
+	public function testUnknownGuestRejected(): void
+	{
+		$this->userManager->method('userExists')->with('ghost-guest')->willReturn(false);
+		try {
+			$this->s->create('manager', ['course_id' => 1, 'targets' => [['target_type' => 'guest', 'target_id' => 'ghost-guest']]]);
+			$this->fail('expected ValidationException');
+		} catch (ValidationException $e) {
+			$this->assertSame('unknown user: ghost-guest', $e->getFields()['targets']);
+		}
+	}
+
 	// ── create: happy path + transaction ─────────────────────────
 
 	/** Stub the insert path; captured Assignee rows land in $this->rows. */
@@ -116,6 +142,7 @@ final class AssignmentServiceTest extends TestCase
 	{
 		$this->userManager->method('userExists')->willReturn(true);
 		$this->groupManager->method('groupExists')->willReturn(true);
+		$this->circles->method('isActiveMember')->willReturn(true);
 		$this->assignments->method('insert')->willReturnCallback(function (Assignment $a) {
 			$a->setId(42);
 			return $a;
@@ -140,6 +167,8 @@ final class AssignmentServiceTest extends TestCase
 			'targets' => [
 				['target_type' => 'user', 'target_id' => 'u1'],
 				['target_type' => 'group', 'target_id' => 'ops'],
+				['target_type' => 'circle', 'target_id' => 'circle-1'],
+				['target_type' => 'guest', 'target_id' => 'guest-1'],
 				['target_type' => 'all', 'target_id' => ''],
 			],
 		]);
@@ -148,11 +177,15 @@ final class AssignmentServiceTest extends TestCase
 		$this->assertSame('Onboarding', $a->getTitle());
 		$this->assertSame(1, $a->getMandatory());
 		$this->assertSame(1, $a->getActive());
-		$this->assertSame(3, count($this->rows));
+		$this->assertSame(5, count($this->rows));
 		$this->assertSame('user', $this->rows[0]->getTargetType());
 		$this->assertSame('u1', $this->rows[0]->getTargetId());
 		$this->assertSame('group', $this->rows[1]->getTargetType());
-		$this->assertSame('all', $this->rows[2]->getTargetType());
+		$this->assertSame('circle', $this->rows[2]->getTargetType());
+		$this->assertSame('circle-1', $this->rows[2]->getTargetId());
+		$this->assertSame('guest', $this->rows[3]->getTargetType());
+		$this->assertSame('guest-1', $this->rows[3]->getTargetId());
+		$this->assertSame('all', $this->rows[4]->getTargetType());
 	}
 
 	public function testCreateRollsBackOnAssigneeFailure(): void
@@ -325,6 +358,25 @@ final class AssignmentServiceTest extends TestCase
 		$uids = $this->s->resolveTargets(new Assignment());
 		sort($uids);
 		$this->assertSame(['g1', 'g2'], $uids);
+	}
+
+	public function testResolveTargetsCircleAndGuestRows(): void
+	{
+		$this->assignees->method('findByAssignment')->willReturn([
+			$this->assignee('circle', 'circle-1'),
+			$this->assignee('guest', 'guest-1'),
+		]);
+		$this->circles->method('memberUserIds')->with('circle-1')->willReturn(['circle-a', 'circle-b']);
+		$uids = $this->s->resolveTargets(new Assignment());
+		sort($uids);
+		$this->assertSame(['circle-a', 'circle-b', 'guest-1'], $uids);
+	}
+
+	public function testResolveTargetsMissingCircleSkipped(): void
+	{
+		$this->assignees->method('findByAssignment')->willReturn([$this->assignee('circle', 'gone')]);
+		$this->circles->method('memberUserIds')->with('gone')->willReturn(null);
+		$this->assertSame([], $this->s->resolveTargets(new Assignment()));
 	}
 
 	public function testResolveTargetsMissingGroupAndUnknownTypeSkipped(): void

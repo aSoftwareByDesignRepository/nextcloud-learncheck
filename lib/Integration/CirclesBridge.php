@@ -99,6 +99,46 @@ final class CirclesBridge
 	}
 
 	/**
+	 * Internal local-user member resolution for system fan-out. Null means the
+	 * circle or schema is absent; an existing empty circle is a legitimate empty
+	 * list. Remote/orphaned member rows are filtered through the user manager.
+	 *
+	 * @return list<string>|null
+	 */
+	public function memberUserIds(string $circleId): ?array
+	{
+		$circleId = trim($circleId);
+		if (!$this->available() || $circleId === '') {
+			return null;
+		}
+		try {
+			$exists = $this->db->executeQuery(
+				'SELECT 1 FROM *PREFIX*circles_circle WHERE unique_id = ? LIMIT 1',
+				[$circleId]
+			)->fetchOne();
+			if ($exists === false || $exists === null) {
+				return null;
+			}
+			$rows = $this->db->executeQuery(
+				'SELECT DISTINCT user_id FROM *PREFIX*circles_member'
+				. ' WHERE circle_id = ? AND user_type = ? AND instance = ? AND level >= ? AND status = ?'
+				. ' ORDER BY user_id ASC',
+				[$circleId, self::TYPE_USER, '', self::LEVEL_MEMBER, self::STATUS_MEMBER]
+			)->fetchAll();
+		} catch (\Throwable) {
+			return null;
+		}
+		$uids = [];
+		foreach ($rows as $row) {
+			$memberUid = trim((string)($row['user_id'] ?? ''));
+			if ($memberUid !== '' && $this->users->get($memberUid) !== null) {
+				$uids[$memberUid] = true;
+			}
+		}
+		return array_keys($uids);
+	}
+
+	/**
 	 * Member-visible, aggregate-only snapshot. Null means the requester is not
 	 * an active member (or the circle/schema disappeared); callers must use the
 	 * same public state for both cases so this endpoint is no existence oracle.
@@ -116,26 +156,17 @@ final class CirclesBridge
 				'SELECT display_name FROM *PREFIX*circles_circle WHERE unique_id = ? LIMIT 1',
 				[$circleId]
 			)->fetchOne();
-			$rows = $this->db->executeQuery(
-				'SELECT DISTINCT user_id FROM *PREFIX*circles_member'
-				. ' WHERE circle_id = ? AND user_type = ? AND instance = ? AND level >= ? AND status = ?'
-				. ' ORDER BY user_id ASC',
-				[$circleId, self::TYPE_USER, '', self::LEVEL_MEMBER, self::STATUS_MEMBER]
-			)->fetchAll();
 		} catch (\Throwable) {
 			return null;
 		}
-		$uids = [];
-		foreach ($rows as $row) {
-			$memberUid = trim((string)($row['user_id'] ?? ''));
-			if ($memberUid !== '' && $this->users->get($memberUid) !== null) {
-				$uids[$memberUid] = true;
-			}
+		$memberIds = $this->memberUserIds($circleId);
+		if ($memberIds === null) {
+			return null;
 		}
 		return [
 			'circle_id' => $circleId,
 			'name' => is_string($name) && trim($name) !== '' ? trim($name) : $circleId,
-			'member_user_ids' => array_keys($uids),
+			'member_user_ids' => $memberIds,
 		];
 	}
 }

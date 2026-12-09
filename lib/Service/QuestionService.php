@@ -44,7 +44,7 @@ class QuestionService
 		}
 		if (isset($data['feedback'])) {
 			if (!in_array($data['feedback'], ['immediate', 'deferred'], true)) {
-				throw new ValidationException(['feedback' => 'immediate|deferred']);
+				throw new ValidationException(['feedback' => 'immediate or deferred']);
 			}
 			$pool->setFeedback((string)$data['feedback']);
 		}
@@ -75,7 +75,7 @@ class QuestionService
 		}
 		if (array_key_exists('feedback', $data)) {
 			if (!in_array($data['feedback'], ['immediate', 'deferred'], true)) {
-				throw new ValidationException(['feedback' => 'immediate|deferred']);
+				throw new ValidationException(['feedback' => 'immediate or deferred']);
 			}
 			$pool->setFeedback((string)$data['feedback']);
 		}

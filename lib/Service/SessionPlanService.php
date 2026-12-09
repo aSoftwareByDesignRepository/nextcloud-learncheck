@@ -53,7 +53,7 @@ class SessionPlanService
 			throw new ValidationException(['size' => 'integer 1..100']);
 		}
 		if (!in_array($mode, self::MODES, true)) {
-			throw new ValidationException(['mode' => 'guided|normal|challenge']);
+			throw new ValidationException(['mode' => 'guided, normal or challenge']);
 		}
 		foreach (['module_id' => $moduleId, 'pool_id' => $poolId, 'objective_id' => $objectiveId] as $field => $value) {
 			if ($value !== null && $value < 1) {

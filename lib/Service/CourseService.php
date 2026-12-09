@@ -202,10 +202,10 @@ class CourseService
 	{
 		$this->requireEditable($uid, $courseId);
 		if (!in_array($targetType, ['user', 'group'], true)) {
-			throw new ValidationException(['target_type' => 'user|group']);
+			throw new ValidationException(['target_type' => 'user or group']);
 		}
 		if (!in_array($role, ['view', 'author'], true)) {
-			throw new ValidationException(['role' => 'view|author']);
+			throw new ValidationException(['role' => 'view or author']);
 		}
 		if ($targetId === '' || strlen($targetId) > 191) {
 			throw new ValidationException(['target_id' => 'target required (max 191 chars)']);
@@ -326,7 +326,7 @@ class CourseService
 	{
 		$v = (string)$v;
 		if (!in_array($v, ['private', 'instance', 'shared'], true)) {
-			throw new ValidationException(['visibility' => 'private|instance|shared']);
+			throw new ValidationException(['visibility' => 'private, instance or shared']);
 		}
 		return $v;
 	}

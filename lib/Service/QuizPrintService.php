@@ -43,7 +43,7 @@ class QuizPrintService
 		$this->courses->requireEditable($uid, (int)$pool->getCourseId());
 
 		if (!in_array($order, self::ORDERS, true)) {
-			throw new ValidationException(['order' => 'position|random']);
+			throw new ValidationException(['order' => 'position or random']);
 		}
 
 		$rows = array_values(array_filter(

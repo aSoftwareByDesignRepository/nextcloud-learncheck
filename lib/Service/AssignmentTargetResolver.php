@@ -6,6 +6,7 @@ namespace OCA\LearnCheck\Service;
 
 use OCA\LearnCheck\Db\AssigneeMapper;
 use OCA\LearnCheck\Db\Assignment;
+use OCA\LearnCheck\Integration\CirclesBridge;
 use OCP\IGroupManager;
 use OCP\IUserManager;
 
@@ -16,6 +17,7 @@ class AssignmentTargetResolver
 		private readonly AssigneeMapper $assignees,
 		private readonly IUserManager $userManager,
 		private readonly IGroupManager $groupManager,
+		private readonly CirclesBridge $circles,
 	) {
 	}
 
@@ -32,6 +34,7 @@ class AssignmentTargetResolver
 					});
 					break;
 				case 'user':
+				case 'guest':
 					$uids[$r->getTargetId()] = true;
 					break;
 				case 'group':
@@ -39,6 +42,14 @@ class AssignmentTargetResolver
 					if ($group !== null) {
 						foreach ($group->getUsers() as $u) {
 							$uids[$u->getUID()] = true;
+						}
+					}
+					break;
+				case 'circle':
+					$memberIds = $this->circles->memberUserIds($r->getTargetId());
+					if ($memberIds !== null) {
+						foreach ($memberIds as $memberUid) {
+							$uids[$memberUid] = true;
 						}
 					}
 					break;

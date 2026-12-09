@@ -43,7 +43,7 @@ class ModuleService
 			$kind = 'lesson'; // narrow 1.0.0 compatibility shim; canonical storage is lesson
 		}
 		if (!in_array($kind, self::KINDS, true)) {
-			throw new ValidationException(['kind' => 'lesson|quiz|exam|ack']);
+			throw new ValidationException(['kind' => 'lesson, quiz, exam or ack']);
 		}
 		$title = trim((string)($data['title'] ?? ''));
 		if ($title === '') {
@@ -365,7 +365,7 @@ class ModuleService
 	{
 		$mode = trim((string)$value);
 		if (!in_array($mode, ['rich', 'markdown'], true)) {
-			throw new ValidationException(['last_edited_mode' => 'rich|markdown']);
+			throw new ValidationException(['last_edited_mode' => 'rich or markdown']);
 		}
 		return $mode;
 	}
@@ -454,7 +454,7 @@ class ModuleService
 		$checkpointIds = [];
 		foreach ($segments as $segment) {
 			if (!is_array($segment) || !in_array($segment['type'] ?? null, self::LESSON_SEGMENT_TYPES, true)) {
-				throw new ValidationException(['payload.segments' => 'segment type must be worked_example|guided_example|common_mistake|reflection|checkpoint']);
+				throw new ValidationException(['payload.segments' => 'segment type must be worked_example, guided_example, common_mistake, reflection or checkpoint']);
 			}
 			if (($segment['type'] ?? null) === 'checkpoint') {
 				$qids = $segment['question_ids'] ?? null;

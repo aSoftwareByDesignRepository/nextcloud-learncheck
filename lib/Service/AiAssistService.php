@@ -429,7 +429,7 @@ class AiAssistService
 				return $this->resolveKbSource($uid, (int)$input['kb_article_id']);
 
 			default:
-				throw new ValidationException(['source_kind' => 'text|file|tck_kb']);
+				throw new ValidationException(['source_kind' => 'text, file or tck_kb']);
 		}
 	}
 
