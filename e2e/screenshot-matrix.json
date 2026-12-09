@@ -1,0 +1,38 @@
+{
+  "prefix": "lrc",
+  "outDir": "craft/web",
+  "viewports": [
+    { "name": "mobile", "width": 320, "height": 800 },
+    { "name": "tablet", "width": 768, "height": 800 },
+    { "name": "desktop", "width": 1280, "height": 800 }
+  ],
+  "surfaces": [
+    { "id": "home", "route": "/", "states": ["current"], "dark": false },
+    { "id": "dashboard", "route": "/dashboard", "states": ["populated"], "dark": true },
+    { "id": "library", "route": "/library", "states": ["populated", "empty"], "dark": true },
+    { "id": "course", "route": "/course/{courseId}", "states": ["populated"], "dark": true },
+    { "id": "practice", "route": "/courses/{courseId}/practice", "states": ["populated"], "dark": false },
+    { "id": "learn", "route": "/learn/{courseId}", "states": ["populated"], "dark": false },
+    { "id": "author", "route": "/author", "states": ["populated", "empty"], "dark": true },
+    { "id": "author-course", "route": "/author/course/{courseId}", "states": ["populated"], "dark": false },
+    { "id": "author-question", "route": "/author/question/{questionId}", "states": ["populated"], "dark": false },
+    { "id": "review", "route": "/review", "states": ["current"], "dark": false },
+    { "id": "assignments", "route": "/assignments", "states": ["current", "empty"], "dark": true },
+    { "id": "certificates", "route": "/certificates", "states": ["current"], "dark": false },
+    { "id": "preferences", "route": "/preferences", "states": ["current"], "dark": true },
+    { "id": "reports", "route": "/reports", "states": ["current"], "dark": false },
+    { "id": "settings-general", "route": "/settings/general", "states": ["current"], "dark": false },
+    { "id": "settings-access", "route": "/settings/access", "states": ["current"], "dark": false },
+    { "id": "settings-gamification", "route": "/settings/gamification", "states": ["current"], "dark": false },
+    { "id": "settings-ai", "route": "/settings/ai", "states": ["current"], "dark": false },
+    { "id": "settings-privacy", "route": "/settings/privacy", "states": ["current"], "dark": false },
+    { "id": "settings-integrations", "route": "/settings/integrations", "states": ["current"], "dark": false },
+    { "id": "settings-transfer", "route": "/settings/transfer", "states": ["current"], "dark": true },
+    { "id": "license", "route": "/license", "states": ["current"], "dark": false },
+    { "id": "session", "route": "/session/{attemptId}", "states": ["populated"], "dark": true },
+    { "id": "flashcards", "route": "/flashcards/{courseId}", "states": ["populated"], "dark": true },
+    { "id": "public-share", "route": "/s/{shareToken}", "states": ["populated"], "dark": false, "public": true },
+    { "id": "verify-invalid", "route": "/verify/LRC-0000000000000000", "states": ["current"], "dark": false, "public": true },
+    { "id": "denied", "route": "/denied", "states": ["current"], "dark": false }
+  ]
+}

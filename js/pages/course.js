@@ -276,7 +276,11 @@
 			var course = res[0].course || {}, modules = res[1].modules || [], readiness = res[2].readiness || {}, mastery = res[3] || {}, teamResponse = res[4];
 			var summary = document.getElementById('lrc-course-summary');
 			summary.textContent = '';
-			if (course.description) summary.appendChild(el('p', { text: course.description }));
+			var summaryBody = el('div', { class: 'lrc-card__body' }, [
+				el('h2', { class: 'lrc-card__title', text: course.title || t('Course') })
+			]);
+			if (course.description) summaryBody.appendChild(el('p', { text: course.description }));
+			summary.appendChild(summaryBody);
 			renderStudyTeam(teamResponse && teamResponse.study_team ? teamResponse.study_team : null, course.team_configured === true || !!course.team_circle_id);
 			var list = document.getElementById('lrc-module-list');
 			list.textContent = '';

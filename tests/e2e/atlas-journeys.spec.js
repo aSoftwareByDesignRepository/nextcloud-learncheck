@@ -182,6 +182,7 @@ test.describe('ATLAS happy-path journeys', () => {
 			fixture = await seedQuizCourse(page, mark);
 			await page.goto(`/apps/learncheck/course/${fixture.courseId}`);
 			await expect(page.locator('.lrc-course')).toBeVisible();
+			await expect(page.locator('#lrc-course-summary')).toContainText(`${mark} course`);
 			await expect(page.locator('#lrc-module-list [data-start]')).toHaveCount(1);
 			await page.locator('#lrc-module-list [data-start]').first().click();
 			await page.waitForURL(/\/apps\/learncheck\/session\/\d+$/);

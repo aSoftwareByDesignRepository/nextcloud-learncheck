@@ -2052,6 +2052,10 @@ html.lrc-reduced-motion #content.app-learncheck *::after {
 	min-width: 0;
 }
 
+#content.app-learncheck #app-content input[type].lrc-input.lrc-qe-option__text {
+	width: auto;
+}
+
 .lrc-qe-option__correctwrap,
 .lrc-qe-option__correct,
 .lrc-qe-rule,
