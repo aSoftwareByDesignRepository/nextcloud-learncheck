@@ -1547,6 +1547,22 @@
 		"Your role or license does not include this page. Contact your administrator if you believe this is a mistake.": "Ihre Rolle oder Lizenz umfasst diese Seite nicht. Wenden Sie sich an Ihre Administration, wenn Sie glauben, dass dies ein Fehler ist.",
 		"Your routine": "Ihre Routine",
 		"Your wallet": "Ihr Portemonnaie",
-		"YYYY-MM-DD, today through +2 years": "JJJJ-MM-TT, heute bis +2 Jahre"
+		"YYYY-MM-DD, today through +2 years": "JJJJ-MM-TT, heute bis +2 Jahre",
+		"user or group": "user oder group",
+		"view or author": "view oder author",
+		"private, instance or shared": "private, instance oder shared",
+		"guided, normal or challenge": "guided, normal oder challenge",
+		"text, file or tck_kb": "text, file oder tck_kb",
+		"position or random": "position oder random",
+		"at least one target required (user, group, circle, guest or all)": "mindestens ein Ziel erforderlich (user, group, circle, guest oder all)",
+		"target_type must be user, group, circle, guest or all": "target_type muss user, group, circle, guest oder all sein",
+		"unknown or inaccessible circle": "unbekannter oder nicht zugänglicher Circle",
+		"rolling or fixed": "rolling oder fixed",
+		"immediate or deferred": "immediate oder deferred",
+		"auto, rich or markdown": "auto, rich oder markdown",
+		"leitner or fsrs": "leitner oder fsrs",
+		"lesson, quiz, exam or ack": "lesson, quiz, exam oder ack",
+		"rich or markdown": "rich oder markdown",
+		"segment type must be worked_example, guided_example, common_mistake, reflection or checkpoint": "Segmenttyp muss worked_example, guided_example, common_mistake, reflection oder checkpoint sein"
 	}
 }

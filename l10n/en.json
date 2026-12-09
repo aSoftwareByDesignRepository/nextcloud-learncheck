@@ -1547,6 +1547,22 @@
 		"Your role or license does not include this page. Contact your administrator if you believe this is a mistake.": "Your role or license does not include this page. Contact your administrator if you believe this is a mistake.",
 		"Your routine": "Your routine",
 		"Your wallet": "Your wallet",
-		"YYYY-MM-DD, today through +2 years": "YYYY-MM-DD, today through +2 years"
+		"YYYY-MM-DD, today through +2 years": "YYYY-MM-DD, today through +2 years",
+		"user or group": "user or group",
+		"view or author": "view or author",
+		"private, instance or shared": "private, instance or shared",
+		"guided, normal or challenge": "guided, normal or challenge",
+		"text, file or tck_kb": "text, file or tck_kb",
+		"position or random": "position or random",
+		"at least one target required (user, group, circle, guest or all)": "at least one target required (user, group, circle, guest or all)",
+		"target_type must be user, group, circle, guest or all": "target_type must be user, group, circle, guest or all",
+		"unknown or inaccessible circle": "unknown or inaccessible circle",
+		"rolling or fixed": "rolling or fixed",
+		"immediate or deferred": "immediate or deferred",
+		"auto, rich or markdown": "auto, rich or markdown",
+		"leitner or fsrs": "leitner or fsrs",
+		"lesson, quiz, exam or ack": "lesson, quiz, exam or ack",
+		"rich or markdown": "rich or markdown",
+		"segment type must be worked_example, guided_example, common_mistake, reflection or checkpoint": "segment type must be worked_example, guided_example, common_mistake, reflection or checkpoint"
 	}
 }

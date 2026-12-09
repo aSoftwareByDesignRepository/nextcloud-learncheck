@@ -28,6 +28,7 @@ class ErasureService
 		'lrc_obligation' => 'user_id',
 		'lrc_studyplan' => 'user_id',
 		'lrc_aijob' => 'requester_uid',
+		'lrc_aiusage' => 'owner_uid',
 		'lrc_qflag' => 'user_id',
 		'lrc_import' => 'admin_uid',
 		'lrc_seat' => 'user_id',

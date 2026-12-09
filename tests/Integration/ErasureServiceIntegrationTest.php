@@ -116,6 +116,15 @@ final class ErasureServiceIntegrationTest extends TestCase
 			->setValue('response_id', $review->createNamedParameter($this->responseId))
 			->executeStatement();
 
+		$usage = $this->db->getQueryBuilder();
+		$usage->insert('lrc_aiusage')
+			->setValue('scope', $usage->createNamedParameter('user'))
+			->setValue('owner_uid', $usage->createNamedParameter($this->uid))
+			->setValue('day', $usage->createNamedParameter('2099-01-01'))
+			->setValue('used_count', $usage->createNamedParameter(3))
+			->setValue('updated_at', $usage->createNamedParameter($now))
+			->executeStatement();
+
 		\OCP\Server::get(ErasureService::class)->eraseUser($this->uid);
 
 		foreach (['lrc_response', 'lrc_attsnap', 'lrc_attempt_event', 'lrc_attempt_proj'] as $table) {
@@ -123,6 +132,7 @@ final class ErasureServiceIntegrationTest extends TestCase
 		}
 		self::assertSame(0, $this->countWhere('lrc_review', 'response_id', $this->responseId), 'pending reviews for erased responses must not survive as orphans');
 		self::assertSame(0, $this->countWhere('lrc_attempt', 'user_id', $this->uid), 'attempt facts must be erased with the account');
+		self::assertSame(0, $this->countWhere('lrc_aiusage', 'owner_uid', $this->uid), 'per-user AI usage counters must not retain the erased uid');
 	}
 
 	private function countWhere(string $table, string $column, mixed $value): int
