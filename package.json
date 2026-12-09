@@ -4,6 +4,7 @@
     "description": "LearnCheck Nextcloud app — Playwright e2e harness",
     "scripts": {
         "check:l10n": "php scripts/regenerate-l10n-js.php",
+        "check:l10n-register": "php scripts/check-l10n-register.php",
         "e2e": "playwright test",
         "e2e:install": "playwright install chromium"
     },
