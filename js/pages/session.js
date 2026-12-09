@@ -702,14 +702,20 @@
 			var s = diff % 60;
 			var txt = m + ':' + (s < 10 ? '0' : '') + s;
 			timerEl.textContent = txt;
-			announceTimer('lrc-session-timer-announce', t('Time remaining') + ': ' + txt);
-			if (diff <= 30 && !state.announced.alert30) {
+			// UX-11: screen-reader users get exam time only at meaningful
+			// milestones. The visible timer remains quiet (aria-live=off); announcing
+			// every second would swamp the question and feedback output.
+			var minuteMarks = [600, 300, 60];
+			if (minuteMarks.indexOf(diff) !== -1 && !state.announced['minute' + diff]) {
+				state.announced['minute' + diff] = true;
+				var minuteMessage = diff === 600 ? t('10 minutes remaining')
+					: diff === 300 ? t('5 minutes remaining')
+					: t('1 minute remaining');
+				announceTimer(diff === 60 ? 'lrc-session-timer-alert' : 'lrc-session-timer-announce', minuteMessage);
+			}
+			if (diff <= 30 && diff > 0 && !state.announced.alert30) {
 				state.announced.alert30 = true;
 				announceTimer('lrc-session-timer-alert', t('Less than 30 seconds remaining'));
-			}
-			if (diff <= 10 && !state.announced.alert10) {
-				state.announced.alert10 = true;
-				announceTimer('lrc-session-timer-alert', t('Less than 10 seconds remaining'));
 			}
 			if (diff === 0) { stopTimer(); announceTimer('lrc-session-timer-alert', t('Time is up')); }
 		}
