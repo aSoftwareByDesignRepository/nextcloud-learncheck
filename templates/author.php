@@ -75,7 +75,7 @@
 						</div>
 					</div>
 					<div class="lrc-filter-actions">
-						<button type="submit" class="lrc-btn lrc-btn--primary"><?php p($l->t('Apply')); ?></button>
+						<button type="submit" class="lrc-btn lrc-btn--secondary"><?php p($l->t('Apply')); ?></button>
 						<button type="button" class="lrc-btn lrc-btn--secondary" data-filter-clear><?php p($l->t('Clear')); ?></button>
 					</div>
 				</div>
