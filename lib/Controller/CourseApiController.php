@@ -12,6 +12,7 @@ use OCA\LearnCheck\Service\ObjectiveService;
 use OCA\LearnCheck\Service\QuestionService;
 use OCA\LearnCheck\Service\QuestionImportService;
 use OCA\LearnCheck\Service\ModuleService;
+use OCA\LearnCheck\Service\DemoSeedService;
 use OCA\LearnCheck\Service\AccessControlService;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\JSONResponse;
@@ -454,6 +455,7 @@ class CourseApiController extends ApiController
 			'gamification_off' => $c->getGamificationOff() === 1,
 			'leaderboard_on' => $c->getLeaderboardOn() === 1,
 			'team_configured' => trim((string)($c->getTeamCircleId() ?? '')) !== '',
+			'is_demo' => $c->getSourceRef() === DemoSeedService::SOURCE_REF,
 		];
 		// Circle ids are configuration/secrets-adjacent identifiers: only
 		// course editors receive the raw value. Learners use the member-gated

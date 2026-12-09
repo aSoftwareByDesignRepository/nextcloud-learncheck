@@ -7,6 +7,7 @@
  */
 const { test, expect } = require('@playwright/test');
 const { AxeBuilder } = require('@axe-core/playwright');
+const { createFixtureUser, deleteFixtureUser, loginAs } = require('./fixture-user');
 
 async function openDashboard(page) {
 	await page.goto('/apps/learncheck/dashboard');
@@ -88,6 +89,57 @@ test.describe('dashboard user experience', () => {
 		expect(value).toBeGreaterThanOrEqual(0);
 		expect(value).toBeLessThanOrEqual(100);
 		await expect(progress).toHaveAttribute('aria-valuetext', `${value}%`);
+	});
+
+	test('fresh learner first paint owns one demo CTA that opens the real demo path', async ({ browser }) => {
+		test.setTimeout(120_000);
+		const mark = `lrcres9demo${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
+		const learner = createFixtureUser(mark, 'learner');
+		let session = null;
+		try {
+			session = await loginAs(browser, learner);
+			const learnerPage = session.page;
+			let demoCourse = null;
+			await learnerPage.route('**/api/v1/courses*', async (route) => {
+				const request = route.request();
+				const url = new URL(request.url());
+				if (request.method() !== 'GET' || !url.pathname.endsWith('/api/v1/courses') || url.searchParams.has('author')) {
+					await route.continue();
+					return;
+				}
+				const response = await route.fetch();
+				const payload = await response.json();
+				const courses = payload.courses || [];
+				demoCourse = courses.find((course) => course.is_demo === true) || null;
+				await route.fulfill({
+					response,
+					json: { ...payload, courses: demoCourse ? [demoCourse] : [] },
+				});
+			});
+
+			await learnerPage.goto('/apps/learncheck/dashboard');
+			await expect(learnerPage.locator('.lrc-home-hero')).toBeVisible({ timeout: 20_000 });
+			expect(demoCourse, 'seeded demo course must be exposed by the live courses API').toBeTruthy();
+
+			const hero = learnerPage.locator('.lrc-home-hero');
+			await expect(hero).toHaveAttribute('data-course-id', String(demoCourse.id));
+			const primary = hero.locator('.lrc-home-hero__actions .lrc-btn--primary');
+			await expect(primary).toHaveCount(1);
+			await expect(primary).toHaveAttribute('data-demo-cta', 'true');
+			expect((await primary.innerText()).trim().length).toBeGreaterThan(0);
+			const secondary = hero.locator('.lrc-home-hero__actions .lrc-btn--secondary');
+			await expect(secondary).toHaveCount(1);
+			await expect(secondary).toHaveAttribute('href', /\/library$/);
+
+			const href = await primary.getAttribute('href');
+			expect(href).toContain(`/course/${demoCourse.id}?module=`);
+			await primary.click();
+			await expect(learnerPage).toHaveURL(new RegExp(`/apps/learncheck/course/${demoCourse.id}\\?module=\\d+`));
+			await expect(learnerPage.locator('#lrc-module-list')).toBeVisible({ timeout: 20_000 });
+		} finally {
+			if (session) await session.context.close().catch(() => undefined);
+			deleteFixtureUser(learner.uid);
+		}
 	});
 
 	test('study-plan server projection renders its computed band and target structurally', async ({ page }) => {

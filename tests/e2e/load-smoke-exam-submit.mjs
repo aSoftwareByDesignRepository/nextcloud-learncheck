@@ -49,7 +49,8 @@ const provisionParallelism = Math.max(1, Number.parseInt(process.env.LRC_LOAD_PR
 const p95BudgetMs = Math.max(1, Number.parseInt(process.env.LRC_LOAD_P95_BUDGET_MS || '2000', 10))
 const requestTimeoutMs = Math.max(1000, Number.parseInt(process.env.LRC_LOAD_TIMEOUT_MS || '30000', 10))
 const fixturePassword = `LrcLoad!${Math.random().toString(36).slice(2, 12)}9`
-const mark = `lrcres8ld${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.replace(/[^a-z0-9]/g, '').slice(0, 18)
+const markPrefix = (process.env.LRC_LOAD_MARK_PREFIX || 'lrcld').replace(/[^a-z0-9]/g, '').slice(0, 12) || 'lrcld'
+const mark = `${markPrefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.replace(/[^a-z0-9]/g, '').slice(0, 18)
 
 if (!authorUid || !authorPass) {
 	throw new Error('E2E_USER and E2E_PASS are required')
@@ -123,11 +124,11 @@ async function mapLimit(items, limit, worker) {
 	return results
 }
 
-function bulkProvision(indices) {
+function bulkProvision(indices, parallelism = provisionParallelism) {
 	const script = [
-		`xargs -P${provisionParallelism} -I{} sh -c '`,
+		`xargs -P${parallelism} -I{} sh -c '`,
 		'OC_PASS="$LRC_LOAD_PASS" php occ user:add --password-from-env --display-name "Load ${LRC_LOAD_PREFIX}u{}" "${LRC_LOAD_PREFIX}u{}" >/dev/null 2>&1; crc=$?; ',
-		'tok=""; trc=99; if [ "$crc" -eq 0 ]; then out=$(php occ user:auth-tokens:add --name load-smoke --no-interaction "${LRC_LOAD_PREFIX}u{}" 2>/dev/null); trc=$?; tok=$(printf "%s\\n" "$out" | awk "/^app password:/{getline; print}" | tail -n 1 | tr -d "\\r "); fi; ',
+		'tok=""; trc=99; out=$(php occ user:auth-tokens:add --name load-smoke --no-interaction "${LRC_LOAD_PREFIX}u{}" 2>/dev/null); trc=$?; tok=$(printf "%s\\n" "$out" | awk "/^app password:/{getline; print}" | tail -n 1 | tr -d "\\r "); if [ -z "$tok" ]; then tok=$(printf "%s\\n" "$out" | tail -n 1 | tr -d "\\r "); fi; ',
 		'echo "user:{}:$crc:$trc:$tok"',
 		`'`,
 	].join('')
@@ -171,6 +172,7 @@ async function main() {
 	const indices = Array.from({ length: userCount }, (_, i) => i + 1)
 	const users = []
 	let courseId = null
+	let provisionRounds = 1
 	let setupMs = 0
 	let teardownMs = 0
 	let submitSummary = null
@@ -181,19 +183,33 @@ async function main() {
 		const provisioned = bulkProvision(indices)
 		if (provisioned.error) throw provisioned.error
 		if (provisioned.status !== 0) {
-			throw new Error(`fixture provisioning command rc=${provisioned.status}: ${(provisioned.stderr || provisioned.stdout || '').slice(0, 1000)}`)
+			throw new Error(`fixture provisioning command rc=${provisioned.status}: ${(provisioned.stderr || 'no stderr').slice(0, 1000)}`)
 		}
-		for (const line of (provisioned.stdout || '').trim().split('\n')) {
-			const match = /^user:(\d+):(\d+):(\d+):(\S+)$/.exec(line.trim())
-			if (!match) continue
-			const [, indexText, createRc, tokenRc, token] = match
-			const index = Number.parseInt(indexText, 10)
-			if (createRc === '0' && tokenRc === '0' && token.length >= 32) {
-				users[index - 1] = { uid: `${mark}u${index}`, token }
+		const usable = () => users.filter(Boolean).length
+		const absorbProvisioned = (stdout) => {
+			for (const line of (stdout || '').trim().split('\n')) {
+				const match = /^user:(\d+):(\d+):(\d+):(.*)$/.exec(line.trim())
+				if (!match) continue
+				const [, indexText, , tokenRc, tokenRaw] = match
+				const index = Number.parseInt(indexText, 10)
+				const token = tokenRaw.trim()
+				if (tokenRc === '0' && token.length >= 32 && !token.includes(' ')) {
+					users[index - 1] = { uid: `${mark}u${index}`, token }
+				}
 			}
 		}
-		if (users.filter(Boolean).length !== userCount) {
-			throw new Error(`fixture provisioning incomplete: ${users.filter(Boolean).length}/${userCount} learners usable`)
+		absorbProvisioned(provisioned.stdout)
+		while (usable() !== userCount && provisionRounds < 4) {
+			const missing = indices.filter((index) => !users[index - 1])
+			const retryParallelism = Math.max(1, Math.floor(provisionParallelism / (provisionRounds + 1)))
+			log(`retrying ${missing.length} incomplete fixture learners (round ${provisionRounds + 1}, parallelism ${retryParallelism})`)
+			const retried = bulkProvision(missing, retryParallelism)
+			if (retried.error) throw retried.error
+			if (retried.status === 0) absorbProvisioned(retried.stdout)
+			provisionRounds++
+		}
+		if (usable() !== userCount) {
+			throw new Error(`fixture provisioning incomplete after ${provisionRounds} rounds: ${usable()}/${userCount} learners usable`)
 		}
 
 		log('creating published exam fixture')
@@ -311,7 +327,7 @@ async function main() {
 		contract: 'learncheck exam-submit load smoke PRODUCT-SPEC §17',
 		scale: { users: userCount, submit_concurrency: submitConcurrency, release_contract_users: 500 },
 		budgets: { submit_p95_ms_lt: p95BudgetMs },
-		fixture: { mark, cleanup_errors: cleanupErrors },
+		fixture: { mark, provision_rounds: provisionRounds, cleanup_errors: cleanupErrors },
 		setup_ms: setupMs,
 		teardown_ms: teardownMs,
 		submit: submitSummary,

@@ -333,7 +333,8 @@
 		]));
 	}
 
-	function renderHero(course, modules, transcript, summary) {
+	function renderHero(course, modules, transcript, summary, options) {
+		var opts = options || {};
 		var rows = sortedModules(modules);
 		var next = pickNextModule(rows);
 		var done = rows.filter(function (m) { return m.progress && m.progress.status === 'done'; }).length;
@@ -364,12 +365,20 @@
 			actions.appendChild(el('a', { class: 'lrc-btn lrc-btn--primary', href: LRC.appBase() + '/course/' + course.id }, [t('Review course')]));
 		} else {
 			var action = moduleAction(course, next, transcript);
-			main.appendChild(el('p', { class: 'lrc-home-hero__eyebrow', text: t('Your next step') }));
-			main.appendChild(el('h2', { class: 'lrc-home-hero__title', text: next.title }));
-			main.appendChild(el('p', { class: 'lrc-home-hero__meta', text: course.title + ' · ' + kindLabel(next.kind) }));
-			main.appendChild(el('p', { class: 'lrc-home-hero__help', text: moduleHelp(next) }));
+			var actionLabel = opts.demoIntro ? t('Try the demo') : action.label;
+			if (opts.demoIntro) {
+				main.appendChild(el('p', { class: 'lrc-home-hero__eyebrow', text: t('Welcome to LearnCheck') }));
+				main.appendChild(el('h2', { class: 'lrc-home-hero__title', text: course.title }));
+				main.appendChild(el('p', { class: 'lrc-home-hero__meta', text: t('A guided tour: lesson, all six question types, practice, and a timed exam ending in a real certificate.') }));
+				main.appendChild(el('p', { class: 'lrc-home-hero__help', text: moduleHelp(next) }));
+			} else {
+				main.appendChild(el('p', { class: 'lrc-home-hero__eyebrow', text: t('Your next step') }));
+				main.appendChild(el('h2', { class: 'lrc-home-hero__title', text: next.title }));
+				main.appendChild(el('p', { class: 'lrc-home-hero__meta', text: course.title + ' · ' + kindLabel(next.kind) }));
+				main.appendChild(el('p', { class: 'lrc-home-hero__help', text: moduleHelp(next) }));
+			}
 			if (action.type === 'start') {
-				var start = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: action.label });
+				var start = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: actionLabel, 'data-demo-cta': opts.demoIntro ? 'true' : null });
 				start.addEventListener('click', function () {
 					start.disabled = true;
 					start.textContent = t('Starting…');
@@ -380,13 +389,13 @@
 						location.href = LRC.appBase() + '/session/' + r.attempt.id;
 					}).catch(function (e) {
 						start.disabled = false;
-						start.textContent = action.label;
+						start.textContent = actionLabel;
 						LRC.handleError(e);
 					});
 				});
 				actions.appendChild(start);
 			} else {
-				actions.appendChild(el('a', { class: 'lrc-btn lrc-btn--primary', href: action.href }, [action.label]));
+				actions.appendChild(el('a', { class: 'lrc-btn lrc-btn--primary', href: action.href, 'data-demo-cta': opts.demoIntro ? 'true' : null }, [actionLabel]));
 			}
 		}
 		actions.appendChild(el('a', { class: 'lrc-btn lrc-btn--secondary', href: LRC.appBase() + '/library' }, [t('All courses')]));
@@ -515,6 +524,15 @@
 		dailyBody.appendChild(form);
 	}
 
+	function demoOnlyUnstarted(courses, transcript, course) {
+		if (!course || course.is_demo !== true) return false;
+		if (courses.some(function (row) { return row.is_demo !== true; })) return false;
+		var transcriptCourses = (transcript && transcript.courses) || [];
+		return !transcriptCourses.some(function (row) {
+			return Number(row.course_id) === Number(course.id);
+		});
+	}
+
 	function loadHomeCourse(courses, transcript) {
 		var course = chooseCourse(courses, transcript);
 		if (!course) {
@@ -534,7 +552,7 @@
 				.catch(function () { return null; })
 				.then(function (daily) { return [pre[0], summary, daily]; });
 		}).then(function (res) {
-			renderHero(course, res[0].modules || [], transcript, res[1]);
+			renderHero(course, res[0].modules || [], transcript, res[1], { demoIntro: demoOnlyUnstarted(courses, transcript, course) });
 			renderDaily(res[2] && res[2].daily_challenge, course.id);
 		}).catch(function (e) {
 			renderHeroFallback(course, e);

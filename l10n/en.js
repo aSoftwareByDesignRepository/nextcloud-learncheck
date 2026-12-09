@@ -1455,6 +1455,7 @@ OC.L10N.register(
 	"Try again" : "Try again",
 	"Try different filters or clear them to see more courses." : "Try different filters or clear them to see more courses.",
 	"Try different filters or create a new assignment below." : "Try different filters or create a new assignment below.",
+	"Try the demo" : "Try the demo",
 	"Tune import and exam behaviour for connected tools and companion apps." : "Tune import and exam behaviour for connected tools and companion apps.",
 	"Turns off non-essential animation and movement." : "Turns off non-essential animation and movement.",
 	"Type at least two characters, tick several people, then assign them together." : "Type at least two characters, tick several people, then assign them together.",
