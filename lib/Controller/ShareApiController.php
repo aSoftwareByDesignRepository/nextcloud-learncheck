@@ -38,16 +38,27 @@ class ShareApiController extends ApiController
 	#[NoAdminRequired]
 	public function list(int $poolId): JSONResponse
 	{
-		$out = array_map(fn ($s) => [
-			'id' => $s->getId(),
-			'label' => $s->getLabel(),
-			'active' => $s->getActive() === 1,
-			'created_at' => $s->getCreatedAt()->format('c'),
-			'expires_at' => $s->getExpiresAt()?->format('c'),
-			'starts' => $s->getStartsCount(),
-			'submits' => $s->getSubmitsCount(),
-		], $this->shares->listForPool($this->uid(), $poolId));
+		$out = array_map(fn ($s) => $this->shareWire($s), $this->shares->listForPool($this->uid(), $poolId));
 		return $this->json(['shares' => $out]);
+	}
+
+	#[NoAdminRequired]
+	public function adminList(): JSONResponse
+	{
+		$this->access->assertAppAdmin($this->uid());
+		$out = array_map(fn ($s) => $this->shareWire($s), $this->shares->listAll());
+		return $this->json(['shares' => $out]);
+	}
+
+	#[NoAdminRequired]
+	public function adminRevokeAll(): JSONResponse
+	{
+		$this->access->assertAppAdmin($this->uid());
+		if (!$this->boolParam('confirm', false)) {
+			throw new \OCA\LearnCheck\Exception\ValidationException(['confirm' => 'explicit confirmation required']);
+		}
+		$revoked = $this->shares->revokeAll($this->intParam('pool_id'), $this->intParam('course_id'));
+		return $this->json(['ok' => true, 'revoked' => $revoked]);
 	}
 
 	#[NoAdminRequired]
@@ -55,5 +66,20 @@ class ShareApiController extends ApiController
 	{
 		$this->shares->revoke($this->uid(), $shareId);
 		return $this->json(['ok' => true]);
+	}
+
+	private function shareWire(\OCA\LearnCheck\Db\Pubshare $s): array
+	{
+		return [
+			'id' => $s->getId(),
+			'pool_id' => $s->getPoolId(),
+			'course_id' => $s->getCourseId(),
+			'label' => $s->getLabel(),
+			'active' => $s->getActive() === 1,
+			'created_at' => $s->getCreatedAt()->format('c'),
+			'expires_at' => $s->getExpiresAt()?->format('c'),
+			'starts' => $s->getStartsCount(),
+			'submits' => $s->getSubmitsCount(),
+		];
 	}
 }

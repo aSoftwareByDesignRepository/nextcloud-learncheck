@@ -6,7 +6,7 @@
   {
    "id": "assignment-targets",
    "param": "targets",
-   "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects for user/group/circle/guest/all audiences; empty/misspelled keys are a 422 — the server never defaults to all-users.",
+   "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects for user/group/circle/guest/all audiences; empty/misspelled keys are a 422 \u2014 the server never defaults to all-users.",
    "errorCodes": [
     "validation_failed"
    ],
@@ -128,16 +128,22 @@
   {
    "id": "public-answer-client-uuid",
    "param": "client_uuid",
-   "description": "POST /s/{token}/answer requires client_uuid (8-64 chars) — dedupe key for anonymous responses.",
+   "description": "GET /s/{token}/questions starts the anonymous practice attempt with client_uuid; POST /s/{token}/answer requires the same client_uuid, rejects direct submissions that never started practice, applies the server-side minimum submission time, and fake-accepts filled honeypot values without persisting them.",
    "errorCodes": [
-    "bad_client_uuid"
+    "bad_client_uuid",
+    "practice_start_required",
+    "submission_too_fast"
    ],
    "server": [
     {
      "file": "lib/Controller/PublicShareController.php",
      "needles": [
       "client_uuid",
-      "bad_client_uuid"
+      "bad_client_uuid",
+      "ensureAttempt",
+      "practice_start_required",
+      "submission_too_fast",
+      "lrc_website"
      ]
     }
    ],
@@ -145,7 +151,9 @@
     {
      "file": "js/pages/public-share.js",
      "needles": [
-      "client_uuid"
+      "client_uuid",
+      "questions?client_uuid=",
+      "lrc_website"
      ]
     }
    ],
@@ -297,7 +305,7 @@
   {
    "id": "ai-master-acknowledgement",
    "param": "ai_acknowledge",
-   "description": "POST /api/v1/settings/toggles with ai_master_enabled=1 requires ai_acknowledge=1 while no ack is recorded — the settings AI section renders the notice checkbox under the same condition (!ai_ack_recorded).",
+   "description": "POST /api/v1/settings/toggles with ai_master_enabled=1 requires ai_acknowledge=1 while no ack is recorded \u2014 the settings AI section renders the notice checkbox under the same condition (!ai_ack_recorded).",
    "errorCodes": [
     "validation_failed"
    ],
@@ -326,7 +334,7 @@
   {
    "id": "ai-draft-source",
    "param": "source_kind",
-   "description": "POST /api/v1/ai/draft resolves source via source_kind: text (source_text), file (file_path), tck_kb (kb_article_id). Allowlist-built input — learner-PII fields are structurally dropped.",
+   "description": "POST /api/v1/ai/draft resolves source via source_kind: text (source_text), file (file_path), tck_kb (kb_article_id). Allowlist-built input \u2014 learner-PII fields are structurally dropped.",
    "errorCodes": [
     "validation_failed",
     "ai_role_required",
@@ -360,7 +368,7 @@
   {
    "id": "license-key-apply",
    "param": "license_key",
-   "description": "POST /api/v1/settings/license requires the signed LRC2 wire key; invalid keys are rejected before persisting with a stable error code. The shared license-page JS posts licenseKey/key/license_key — the server accepts license_key or licenseKey.",
+   "description": "POST /api/v1/settings/license requires the signed LRC2 wire key; invalid keys are rejected before persisting with a stable error code. The shared license-page JS posts licenseKey/key/license_key \u2014 the server accepts license_key or licenseKey.",
    "errorCodes": [
     "license_invalid"
    ],
@@ -752,7 +760,7 @@
      "file": "lib/Service/MisconceptionService.php",
      "needles": [
       "code",
-      "code length must be 1–64 characters",
+      "code length must be 1\u201364 characters",
       "misconception_code_duplicate"
      ]
     }
@@ -783,7 +791,7 @@
      "file": "lib/Service/MisconceptionService.php",
      "needles": [
       "title",
-      "title length must be 1–191 characters"
+      "title length must be 1\u2013191 characters"
      ]
     }
    ],
@@ -1325,6 +1333,44 @@
     }
    ],
    "mobileReason": null
+  },
+  {
+   "id": "admin-public-shares-revoke-confirm",
+   "param": "confirm",
+   "description": "POST /api/v1/admin/public-shares/revoke-all requires explicit confirm=true before mass-revoking public practice links; the settings UI uses a native confirmation dialog and sends confirm only after the admin accepts.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Controller/ShareApiController.php",
+     "needles": [
+      "adminRevokeAll",
+      "boolParam('confirm'",
+      "revokeAll"
+     ]
+    },
+    {
+     "file": "appinfo/routes.php",
+     "needles": [
+      "shareApi#adminRevokeAll",
+      "/api/v1/admin/public-shares/revoke-all"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/settings.js",
+     "needles": [
+      "Revoke all public practice links",
+      "confirmDialog",
+      "/admin/public-shares/revoke-all",
+      "confirm: true"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "instance administration is web-only; the companion never manages public share links"
   }
  ]
 }

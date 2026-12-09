@@ -44,7 +44,7 @@ class PublicShareController extends Controller
 	#[PublicPage]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	#[AnonRateLimit(limit: 30, period: 60)]
+	#[AnonRateLimit(limit: 120, period: 3600)]
 	public function page(string $token): TemplateResponse
 	{
 		$share = $this->shares->resolve($token); // uniform 404
@@ -58,10 +58,15 @@ class PublicShareController extends Controller
 	#[PublicPage]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	#[AnonRateLimit(limit: 60, period: 60)]
+	#[AnonRateLimit(limit: 30, period: 3600)]
 	public function questions(string $token): JSONResponse
 	{
 		$share = $this->shares->resolve($token);
+		$clientUuid = trim((string)$this->request->getParam('client_uuid', ''));
+		if ($clientUuid !== '') {
+			$this->assertClientUuid($clientUuid);
+			$this->ensureAttempt($share, $clientUuid);
+		}
 		$out = [];
 		foreach ($this->questions->findByPool((int)$share->getPoolId()) as $q) {
 			if ($q->getActive() !== 1) {
@@ -92,24 +97,19 @@ class PublicShareController extends Controller
 	#[PublicPage]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	#[AnonRateLimit(limit: 120, period: 60)]
+	#[AnonRateLimit(limit: 180, period: 3600)]
 	public function answer(string $token): JSONResponse
 	{
+		$honeypot = $this->request->getParam('lrc_website', null);
+		if (is_string($honeypot) && trim($honeypot) !== '') {
+			return new JSONResponse(['correct' => false, 'needs_review' => false]);
+		}
 		$share = $this->shares->resolve($token, true);
 		$clientUuid = (string)$this->request->getParam('client_uuid', '');
-		if (!preg_match('/^[A-Za-z0-9_-]{8,64}$/', $clientUuid)) {
-			throw new DomainException('bad_client_uuid', 'client_uuid required', 422);
-		}
+		$this->assertClientUuid($clientUuid);
 		$attempt = $this->anonAttempts->findByClientUuid((int)$share->getId(), $clientUuid);
 		if ($attempt === null) {
-			$attempt = new Anonattempt();
-			$attempt->setPubshareId((int)$share->getId());
-			$attempt->setClientUuid($clientUuid);
-			$attempt->setState('in_progress');
-			$attempt->setSeed((string)random_int(1, PHP_INT_MAX));
-			$attempt->setStartedAt(new \DateTime());
-			$attempt = $this->anonAttempts->insert($attempt);
-			$this->shares->bumpStarts($share);
+			throw new DomainException('practice_start_required', 'Load the practice questions before submitting answers', 422);
 		}
 		$questionId = (int)$this->request->getParam('question_id', 0);
 		foreach ($this->anonResps->findByAttempt((int)$attempt->getId()) as $existing) {
@@ -120,6 +120,10 @@ class PublicShareController extends Controller
 		$q = $this->questions->findById($questionId);
 		if ($q === null || (int)$q->getPoolId() !== (int)$share->getPoolId()) {
 			throw new DomainException('bad_question', 'question not in this share', 422);
+		}
+		$startedAt = $attempt->getStartedAt();
+		if ($startedAt !== null && time() < $startedAt->getTimestamp() + 1) {
+			throw new DomainException('submission_too_fast', 'Take a moment to read the question before submitting', 429);
 		}
 		$payload = json_decode($q->getPayload(), true) ?: [];
 		$result = $this->scoring->score($q->getType(), $payload, $this->request->getParam('answer'));
@@ -134,5 +138,29 @@ class PublicShareController extends Controller
 			'correct' => $result['correct'],
 			'needs_review' => $result['needs_review'],
 		]);
+	}
+
+	private function assertClientUuid(string $clientUuid): void
+	{
+		if (!preg_match('/^[A-Za-z0-9_-]{8,64}$/', $clientUuid)) {
+			throw new DomainException('bad_client_uuid', 'client_uuid required', 422);
+		}
+	}
+
+	private function ensureAttempt(\OCA\LearnCheck\Db\Pubshare $share, string $clientUuid): Anonattempt
+	{
+		$attempt = $this->anonAttempts->findByClientUuid((int)$share->getId(), $clientUuid);
+		if ($attempt !== null) {
+			return $attempt;
+		}
+		$attempt = new Anonattempt();
+		$attempt->setPubshareId((int)$share->getId());
+		$attempt->setClientUuid($clientUuid);
+		$attempt->setState('in_progress');
+		$attempt->setSeed((string)random_int(1, PHP_INT_MAX));
+		$attempt->setStartedAt(new \DateTime());
+		$attempt = $this->anonAttempts->insert($attempt);
+		$this->shares->bumpStarts($share);
+		return $attempt;
 	}
 }

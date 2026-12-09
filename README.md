@@ -45,6 +45,30 @@ The app creates its `lrc_*` tables and default role groups during installation/u
 
 Instance administrators configure the access door in the app settings. LearnCheck uses the groups `lrc_authors`, `lrc_managers` and `lrc_admins` by default; explicit app administrators can also be assigned without making them Nextcloud administrators.
 
+## Administration
+
+### Access and roles
+
+Use **LearnCheck → Settings → Access** to choose between open instance access and restricted access. Restricted mode can allow selected users and groups without handing out Nextcloud administrator rights. The default role groups are `lrc_authors`, `lrc_managers` and `lrc_admins`; explicit app administrators can be named separately.
+
+### Public practice links
+
+Public links expose practice questions only — never exams, assignments, leaderboards or learner state. Tokens are random 128-bit values and are stored only as hashes. Anonymous answers are written to the isolated `lrc_anonattempt`/`lrc_anonresp` tables, not to learner attempts or responses.
+
+The public perimeter is deliberately rate-limited: question-session starts are capped per client IP (30 per hour by default), answer submission has its own public bucket, submissions require a server-measured minimum elapsed time after the questions are issued, and the browser form carries a hidden honeypot field whose filled submissions are discarded without persistence. Instance administrators can disable the whole surface with the public-shares toggle, inspect start/answer counters in **Settings → General**, revoke individual links as authors, or use the admin mass-revoke action during abuse incidents. Revoked, expired and unknown tokens intentionally return the same 404 shape.
+
+### Privacy and retention
+
+Anonymous public-practice attempts are retained for 12 months by default and can be aged out earlier or later through the anonymous-retention setting. Individual learner answers are append-only while retained and are kept indefinitely by default; administrators can instead choose a 24, 60 or 120 month response-retention horizon. The daily retention job removes answer rows older than that horizon, removes dependent review rows, and detaches question-report references while completion records and certificate proofs remain intact. AI job metadata is purged after 90 days, and daily AI usage buckets are authorization counters rather than a usage history.
+
+### AI assistance
+
+AI assistance is off by default. Enabling it requires the explicit data-protection acknowledgement, an author role, and the relevant feature switches. Per-user and per-instance daily budgets limit cost exposure; draft generation never publishes content without an author reviewing it.
+
+### Companion licensing
+
+Companion license state is managed in the app's License page. Learners remain read-only when a seat assignment or license is removed; administrators can inspect seat usage there instead of editing app configuration directly.
+
 ## Companion app and license
 
 The web app is AGPL-licensed and free. The official mobile companion is a licensed add-on for organizations and schools. License management is available inside the app's License page.

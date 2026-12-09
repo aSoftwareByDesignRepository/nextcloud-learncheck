@@ -75,8 +75,9 @@ echo "== public share"
 R=$(req -X POST "$BASE/pools/$PID/shares" -d '{}')
 TOK=$(echo "$R" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
 check "share minted" "$R" '"token"'
-R=$(curl -s "$SITE/s/$TOK/questions")
+R=$(curl -s "$SITE/s/$TOK/questions?client_uuid=e2e-anon-uuid-1")
 check "public questions" "$R" "\"question_id\":$QID"
+sleep 1.1
 R=$(curl -s -X POST "$SITE/s/$TOK/answer" -H "$CT" \
 	-d "{\"question_id\":$QID,\"answer\":{\"option_id\":\"a\"},\"client_uuid\":\"e2e-anon-uuid-1\"}")
 check "anon answer" "$R" '"correct":true'

@@ -76,4 +76,29 @@ class PubshareMapper extends LrcMapper
 			->orderBy('id', 'DESC');
 		return $this->findEntities($qb);
 	}
+
+	/** @return list<Pubshare> */
+	public function findAll(int $limit = 500): array
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->orderBy('id', 'DESC')
+			->setMaxResults(max(1, min(1000, $limit)));
+		return $this->findEntities($qb);
+	}
+
+	public function revokeAll(?int $poolId = null, ?int $courseId = null): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('active', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('active', $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT)));
+		if ($poolId !== null) {
+			$qb->andWhere($qb->expr()->eq('pool_id', $qb->createNamedParameter($poolId, IQueryBuilder::PARAM_INT)));
+		}
+		if ($courseId !== null) {
+			$qb->andWhere($qb->expr()->eq('course_id', $qb->createNamedParameter($courseId, IQueryBuilder::PARAM_INT)));
+		}
+		return $qb->executeStatement();
+	}
 }

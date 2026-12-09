@@ -44,6 +44,31 @@ class RetentionPurgeJob extends TimedJob
 				$this->anonAttempts->delete($a);
 			}
 		}
+		$responseMonths = $this->settings->getResponseRetentionMonths();
+		if ($responseMonths > 0) {
+			$responseCutoff = (new \DateTime())->modify("-{$responseMonths} months")->format('Y-m-d H:i:s');
+			$select = $this->db->getQueryBuilder();
+			$select->select('id')->from('lrc_response')
+				->where($select->expr()->lt('responded_at', $select->createNamedParameter($responseCutoff)))
+				->orderBy('id', 'ASC')
+				->setMaxResults(1000);
+			$ids = array_map('intval', array_column($select->executeQuery()->fetchAll(), 'id'));
+			if ($ids !== []) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('lrc_review')
+					->where($qb->expr()->in('response_id', $qb->createNamedParameter($ids, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)))
+					->executeStatement();
+				$qb = $this->db->getQueryBuilder();
+				$qb->update('lrc_qflag')
+					->set('response_id', $qb->createNamedParameter(null, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_NULL))
+					->where($qb->expr()->in('response_id', $qb->createNamedParameter($ids, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)))
+					->executeStatement();
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('lrc_response')
+					->where($qb->expr()->in('id', $qb->createNamedParameter($ids, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)))
+					->executeStatement();
+			}
+		}
 		// AI job metadata purged after 90 days (§10.3b).
 		$cutoff = (new \DateTime())->modify('-90 days')->format('Y-m-d H:i:s');
 		foreach ($this->aiJobs->findOlderThan($cutoff) as $j) {

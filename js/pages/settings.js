@@ -27,7 +27,7 @@
 		ai_master_enabled: t('Allows authors to use AI assistance. Individual AI features still need to be enabled.'),
 		ai_user_daily_cap: t('Maximum AI operations one user may trigger per day.'),
 		ai_instance_daily_budget: t('Maximum AI operations for the whole instance per day.'),
-		response_retention_months: t('How long individual answers are kept before automatic deletion.'),
+		response_retention_months: t('Choose how long individual answers are kept before automatic deletion. Zero keeps all answers indefinitely.'),
 		anon_retention_months: t('How long anonymized learning data is kept before automatic deletion.'),
 		flag_daily_cap: t('How many content reports one learner may submit per day.'),
 		pack_max_questions: t('Largest number of questions accepted in one imported pack.'),
@@ -140,12 +140,25 @@
 				general: [['gamification_enabled', t('Gamification'), 'checkbox'], ['offline_sync_allowed', t('Offline sync'), 'checkbox'], ['public_shares_enabled', t('Public shares'), 'checkbox'], ['editor_default', t('Default editor'), 'select'], ['allow_external_media', t('Allow external media'), 'checkbox']],
 				gamification: [['streaks_enabled', t('Streaks'), 'checkbox'], ['xp_badges_enabled', t('XP & badges'), 'checkbox'], ['leaderboards_enabled', t('Leaderboards'), 'checkbox']],
 				ai: [['ai_master_enabled', t('AI assist master'), 'checkbox'], ['ai_user_daily_cap', t('AI daily cap per user'), 'number'], ['ai_instance_daily_budget', t('AI daily budget (instance)'), 'number']],
-				privacy: [['response_retention_months', t('Response retention (months)'), 'number'], ['anon_retention_months', t('Anonymous retention (months)'), 'number'], ['flag_daily_cap', t('Flag daily cap'), 'number']],
+				privacy: [['response_retention_months', t('Response retention'), 'select'], ['anon_retention_months', t('Anonymous retention (months)'), 'number'], ['flag_daily_cap', t('Flag daily cap'), 'number']],
 				integrations: [['pack_max_questions', t('Pack max questions'), 'number'], ['exam_grace_seconds', t('Exam grace seconds'), 'number']]
 			};
 			(map[section] || []).forEach(function (f) {
 				var key = f[0];
-				if (key === 'editor_default') {
+				if (key === 'response_retention_months') {
+					var retention = el('select', { id: 'lrc-set-response_retention_months', name: 'response_retention_months', class: 'lrc-select' }, [
+						el('option', { value: '0', text: t('Keep all') }),
+						el('option', { value: '24', text: t('24 months') }),
+						el('option', { value: '60', text: t('60 months') }),
+						el('option', { value: '120', text: t('120 months') })
+					]);
+					retention.value = String(tog.response_retention_months || 0);
+					fields.push(el('div', { class: 'lrc-field' }, [
+						el('label', { class: 'lrc-label', 'for': 'lrc-set-response_retention_months', text: f[1] }),
+						retention,
+						el('p', { class: 'lrc-form-help', text: helpText(key) })
+					]));
+				} else if (key === 'editor_default') {
 					var select = el('select', { id: 'lrc-set-editor_default', name: 'editor_default', class: 'lrc-select' }, [
 						el('option', { value: 'rich', text: t('Rich text') }),
 						el('option', { value: 'markdown', text: t('Markdown') })
@@ -183,6 +196,73 @@
 		if (section === 'general' && r.license) {
 			root.appendChild(el('h2', { class: 'lrc-section-title', text: t('License') }));
 			root.appendChild(el('p', { text: r.license.active ? t('License active') : t('Community mode — no license') }));
+		}
+		if (section === 'general') {
+			var sharePanel = el('section', { class: 'lrc-settings-public-shares' });
+			var shareHost = el('div');
+			var revokeAll = el('button', { class: 'lrc-btn lrc-btn--danger', type: 'button', text: t('Revoke all public practice links') });
+			sharePanel.appendChild(el('h2', { class: 'lrc-section-title', text: t('Public practice links') }));
+			sharePanel.appendChild(el('p', { class: 'lrc-form-help', text: t('Review anonymous practice-link usage and revoke links when abuse appears.') }));
+			sharePanel.appendChild(shareHost);
+			sharePanel.appendChild(revokeAll);
+			root.appendChild(sharePanel);
+
+			function renderShareStats(shares) {
+				shareHost.textContent = '';
+				if (!shares.length) {
+					shareHost.appendChild(el('p', { class: 'lrc-empty-state__text', text: t('No public practice links exist yet.') }));
+					return;
+				}
+				var tbl = el('table', { class: 'lrc-table lrc-table--cards', 'data-lrc-list': 'public-shares' });
+				tbl.appendChild(el('thead', {}, [el('tr', {}, [
+					el('th', { text: t('Link') }), el('th', { text: t('Starts') }), el('th', { text: t('Answers') }), el('th', { text: t('Status') })
+				])]));
+				var tbody = el('tbody');
+				shares.forEach(function (share) {
+					var label = share.label || (t('Pool') + ' #' + share.pool_id);
+					tbody.appendChild(el('tr', {}, [
+						el('td', { 'data-cell': t('Link'), text: label }),
+						el('td', { 'data-cell': t('Starts'), text: String(share.starts || 0) }),
+						el('td', { 'data-cell': t('Answers'), text: String(share.submits || 0) }),
+						el('td', { 'data-cell': t('Status'), text: share.active ? t('Active') : t('Revoked') })
+					]));
+				});
+				tbl.appendChild(tbody);
+				shareHost.appendChild(el('div', { class: 'lrc-table-wrap' }, [tbl]));
+			}
+
+			function loadShareStats() {
+				shareHost.textContent = '';
+				shareHost.appendChild(el('p', { class: 'lrc-form-help', text: t('Loading public practice links…') }));
+				LRC.api('/admin/public-shares').then(function (res) {
+					renderShareStats(res.shares || []);
+				}).catch(function (e) {
+					shareHost.textContent = '';
+					var retry = el('button', { class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('Retry') });
+					retry.addEventListener('click', loadShareStats);
+					shareHost.appendChild(el('div', { class: 'lrc-callout lrc-callout--error', role: 'alert' }, [
+						el('p', { class: 'lrc-callout__title', text: t('Public practice-link statistics could not be loaded.') }),
+						el('p', { text: t('Check your connection and try again.') }),
+						retry
+					]));
+				});
+			}
+
+			revokeAll.addEventListener('click', function () {
+				LRC.confirmDialog(
+					t('Revoke all public practice links?'),
+					t('Every active public practice link on this instance will stop accepting new visitors. This cannot be undone.'),
+					{ confirmLabel: t('Revoke all'), danger: true }
+				).then(function (ok) {
+					if (!ok) return;
+					revokeAll.disabled = true;
+					LRC.api('/admin/public-shares/revoke-all', { method: 'POST', json: { confirm: true } }).then(function (res) {
+						LRC.toast(t('Revoked') + ': ' + (res.revoked || 0), 'success');
+						loadShareStats();
+					}).catch(LRC.handleError).finally(function () { revokeAll.disabled = false; });
+				});
+			});
+			loadShareStats();
 		}
 	}).catch(LRC.handleError);
 })();

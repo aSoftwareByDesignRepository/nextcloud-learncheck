@@ -102,4 +102,15 @@ class ShareLinkService
 		$this->questions->requirePool($uid, $poolId, true);
 		return $this->shares->findByPool($poolId);
 	}
+
+	/** @return list<Pubshare> */
+	public function listAll(): array
+	{
+		return $this->shares->findAll();
+	}
+
+	public function revokeAll(?int $poolId = null, ?int $courseId = null): int
+	{
+		return $this->shares->revokeAll($poolId, $courseId);
+	}
 }

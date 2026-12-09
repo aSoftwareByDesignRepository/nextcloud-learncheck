@@ -107,6 +107,10 @@
 	function buildForm(q) {
 		var form = el('form', { class: 'lrc-question__form', id: 'lrc-ps-form' });
 		form.addEventListener('submit', function (ev) { ev.preventDefault(); submitCurrent(); });
+		form.appendChild(el('input', {
+			type: 'text', name: 'lrc_website', class: 'lrc-sr-only', tabindex: '-1',
+			autocomplete: 'off', 'aria-hidden': 'true'
+		}));
 		if (q.type === 'single' || q.type === 'truefalse') {
 			var opts = q.type === 'truefalse' ? [{ id: 'true', text: t('True') }, { id: 'false', text: t('False') }] : ((q.payload && q.payload.options) || []);
 			var fs = el('fieldset', { class: 'lrc-fieldset' });
@@ -238,7 +242,12 @@
 		fetchJson(base + '/answer', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-			body: JSON.stringify({ question_id: q.question_id, answer: a, client_uuid: state.uuid })
+			body: JSON.stringify({
+				question_id: q.question_id,
+				answer: a,
+				client_uuid: state.uuid,
+				lrc_website: (document.querySelector('#lrc-ps-form [name="lrc_website"]') || {}).value || ''
+			})
 		}).then(function (r) {
 			state.answering = false;
 			state.answered = true;
@@ -256,7 +265,7 @@
 		var errBox = document.getElementById('lrc-ps-error');
 		if (errBox) errBox.hidden = true;
 		document.getElementById('lrc-ps-progress').textContent = t('Loading…');
-		fetchJson(base + '/questions', { headers: { 'Accept': 'application/json' } }).then(function (r) {
+		fetchJson(base + '/questions?client_uuid=' + encodeURIComponent(state.uuid), { headers: { 'Accept': 'application/json' } }).then(function (r) {
 			state.questions = (r.questions || []).map(function (q) {
 				if (q.type === 'ordering' && q.payload && Array.isArray(q.payload.items)) q.payload.items = shuffle(q.payload.items.map(text));
 				return q;

@@ -1563,6 +1563,24 @@
 		"Your role or license does not include this page. Contact your administrator if you believe this is a mistake.": "Ihre Rolle oder Lizenz umfasst diese Seite nicht. Wenden Sie sich an Ihre Administration, wenn Sie glauben, dass dies ein Fehler ist.",
 		"Your routine": "Ihre Routine",
 		"Your wallet": "Ihr Portemonnaie",
-		"YYYY-MM-DD, today through +2 years": "JJJJ-MM-TT, heute bis +2 Jahre"
+		"YYYY-MM-DD, today through +2 years": "JJJJ-MM-TT, heute bis +2 Jahre",
+		"120 months": "120 Monate",
+		"24 months": "24 Monate",
+		"60 months": "60 Monate",
+		"Choose how long individual answers are kept before automatic deletion. Zero keeps all answers indefinitely.": "Lege fest, wie lange einzelne Antworten aufbewahrt werden, bevor sie automatisch gelöscht werden. Null behält alle Antworten unbegrenzt.",
+		"Every active public practice link on this instance will stop accepting new visitors. This cannot be undone.": "Jeder aktive öffentliche Übungslink auf dieser Instanz akzeptiert dann keine neuen Besucher mehr. Das kann nicht rückgängig gemacht werden.",
+		"Keep all": "Alle behalten",
+		"Loading public practice links…": "Öffentliche Übungslinks werden geladen …",
+		"No public practice links exist yet.": "Es gibt noch keine öffentlichen Übungslinks.",
+		"Pool": "Fragenpool",
+		"Public practice links": "Öffentliche Übungslinks",
+		"Public practice-link statistics could not be loaded.": "Die Statistik zu öffentlichen Übungslinks konnte nicht geladen werden.",
+		"Response retention": "Aufbewahrung von Antworten",
+		"Review anonymous practice-link usage and revoke links when abuse appears.": "Prüfe die Nutzung anonymer Übungslinks und widerrufe Links bei Missbrauch.",
+		"Revoke all": "Alle widerrufen",
+		"Revoke all public practice links": "Alle öffentlichen Übungslinks widerrufen",
+		"Revoke all public practice links?": "Alle öffentlichen Übungslinks widerrufen?",
+		"Revoked": "Widerrufen",
+		"Starts": "Starts"
 	}
 }

@@ -183,6 +183,8 @@ return [
 		['name' => 'reviewApi#resolveFlag', 'url' => '/api/v1/flags/{flagId}/resolve', 'verb' => 'POST', 'requirements' => ['flagId' => '\d+']],
 
 		// ── Share links ───────────────────────────────────────────────
+		['name' => 'shareApi#adminList', 'url' => '/api/v1/admin/public-shares', 'verb' => 'GET'],
+		['name' => 'shareApi#adminRevokeAll', 'url' => '/api/v1/admin/public-shares/revoke-all', 'verb' => 'POST'],
 		['name' => 'shareApi#create', 'url' => '/api/v1/pools/{poolId}/shares', 'verb' => 'POST', 'requirements' => ['poolId' => '\d+']],
 		['name' => 'shareApi#list', 'url' => '/api/v1/pools/{poolId}/shares', 'verb' => 'GET', 'requirements' => ['poolId' => '\d+']],
 		['name' => 'shareApi#revoke', 'url' => '/api/v1/shares/{shareId}/revoke', 'verb' => 'POST', 'requirements' => ['shareId' => '\d+']],

@@ -470,6 +470,9 @@ class SettingsService
 				}
 			}
 		}
+		if (array_key_exists('response_retention_months', $intValues) && !in_array($intValues['response_retention_months'], [0, 24, 60, 120], true)) {
+			$errors['response_retention_months'] = 'Must be 0, 24, 60, or 120 months';
+		}
 		if (array_key_exists('editor_default', $params) && !in_array($params['editor_default'], ['rich', 'markdown'], true)) {
 			$errors['editor_default'] = 'Must be rich or markdown';
 		}
