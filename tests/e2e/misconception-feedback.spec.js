@@ -1,5 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { createFixtureUser, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
 
 async function api(page, method, path, body) {
 	return page.evaluate(async ({ method, path, body }) => {
@@ -9,20 +10,9 @@ async function api(page, method, path, body) {
 	}, { method, path, body });
 }
 
-async function apiStatus(page, method, path, body) {
-	return page.evaluate(async ({ method, path, body }) => {
-		try {
-			const opts = { method };
-			if (body !== undefined) opts.json = body;
-			return { status: 200, body: await window.LRC.api(path, opts) };
-		} catch (error) {
-			return { status: error.status || 0, code: error.code || 'error' };
-		}
-	}, { method, path, body });
-}
 
 test.describe('misconception-aware feedback', () => {
-	test('wrong distractor leads through remediation into targeted practice', async ({ page }) => {
+	test('wrong distractor leads through remediation into targeted practice', async ({ page, browser }) => {
 		const marker = `lrmc${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
 		const code = `x_y_${Math.random().toString(36).slice(2, 8)}`;
 		const misconceptionTitle = `${marker} misconception`;
@@ -39,9 +29,17 @@ test.describe('misconception-aware feedback', () => {
 		let attemptId = null;
 		let followupAttemptId = null;
 
-		await page.goto('/apps/learncheck/author');
-		await expect(page.locator('.lrc-author')).toBeVisible();
+		const adminPage = page;
+		let actor = null;
+		let actorSession = null;
+
+		await adminPage.goto('/apps/learncheck/author');
 		try {
+			actor = createFixtureUser(marker, 'actor', ['lrc_authors']);
+			actorSession = await loginAs(browser, actor);
+			page = actorSession.page;
+			await page.goto('/apps/learncheck/author');
+			await expect(page.locator('.lrc-author')).toBeVisible();
 			const created = await api(page, 'POST', '/courses', {
 				title: `${marker} course`,
 				description: 'misconception browser proof fixture',
@@ -61,6 +59,7 @@ test.describe('misconception-aware feedback', () => {
 				title: `${marker} quiz`,
 				kind: 'quiz',
 				position: 1,
+				required: 0,
 				payload: { pool_id: poolId, question_count: 1, pass_percent: 0 },
 			});
 			quizModuleId = quiz.module.id;
@@ -68,6 +67,7 @@ test.describe('misconception-aware feedback', () => {
 				title: `${marker} lesson`,
 				kind: 'lesson',
 				position: 2,
+				required: 1,
 				payload: { body_markdown: 'Remediation lesson body' },
 			});
 			lessonModuleId = lesson.module.id;
@@ -172,36 +172,7 @@ test.describe('misconception-aware feedback', () => {
 			followupAttemptId = parseInt(page.url().match(/\/session\/(\d+)/)[1], 10);
 			await expect(page.locator('#lrc-session-form')).toBeVisible();
 		} finally {
-			for (const id of [attemptId, followupAttemptId]) {
-				if (!id) continue;
-				const read = await apiStatus(page, 'GET', `/attempts/${id}`);
-				if (read.status === 200 && read.body.attempt && read.body.attempt.state === 'in_progress') {
-					await api(page, 'POST', `/attempts/${id}/submit`, {}).catch((error) => console.warn('attempt cleanup refused', error));
-				}
-			}
-			if (misconceptionId) {
-				const rows = await apiStatus(page, 'GET', `/courses/${courseId}/misconceptions`);
-				const current = rows.status === 200 ? (rows.body.misconceptions || []).find((m) => m.id === misconceptionId) : null;
-				if (current && current.active) {
-					await api(page, 'PUT', `/misconceptions/${misconceptionId}`, { expected_revision: current.revision, active: false }).catch((error) => console.warn('misconception cleanup refused', error));
-				}
-			}
-			if (objectiveId) {
-				const read = await apiStatus(page, 'GET', `/objectives/${objectiveId}`);
-				if (read.status === 200) {
-					const objective = read.body.objective;
-					await api(page, 'PUT', `/objectives/${objectiveId}/links`, { expected_revision: objective.revision, links: [] }).catch((error) => console.warn('objective links cleanup refused', error));
-					const reread = await apiStatus(page, 'GET', `/objectives/${objectiveId}`);
-					if (reread.status === 200) {
-						await api(page, 'DELETE', `/objectives/${objectiveId}`, { expected_revision: reread.body.objective.revision }).catch((error) => console.warn('objective cleanup refused', error));
-					}
-				}
-			}
-			if (lessonModuleId) await api(page, 'DELETE', `/modules/${lessonModuleId}`).catch((error) => console.warn('lesson cleanup refused', error));
-			if (quizModuleId) await api(page, 'DELETE', `/modules/${quizModuleId}`).catch((error) => console.warn('quiz cleanup refused', error));
-			if (questionId) await api(page, 'DELETE', `/questions/${questionId}`).catch((error) => console.warn('question cleanup refused', error));
-			if (poolId) await apiStatus(page, 'DELETE', `/pools/${poolId}`);
-			if (courseId) await apiStatus(page, 'DELETE', `/courses/${courseId}`);
+			await teardownFixtureActorCourse({ api, adminPage, actorPage: actorSession && actorSession.page, actorSession, actor, courseId });
 		}
 	});
 });

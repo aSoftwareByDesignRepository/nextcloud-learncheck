@@ -5,6 +5,7 @@
  * while the course surface proves honest uncertainty/readiness copy.
  */
 const { test, expect } = require('@playwright/test');
+const { createFixtureUser, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
 
 function marker(prefix) {
 	return `${prefix}${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
@@ -19,11 +20,18 @@ async function api(page, method, path, body) {
 }
 
 test.describe('objective mastery learner surface', () => {
-	test('learner sees no fake precision before evidence and fresh mastery after submit', async ({ page }) => {
+	test('learner sees no fake precision before evidence and fresh mastery after submit', async ({ page, browser }) => {
 		const mark = marker('lrpm');
 		let courseId = null;
 		let objectiveId = null;
+		const adminPage = page;
+		let actor = null;
+		let actorSession = null;
+		await adminPage.goto('/apps/learncheck/author');
 		try {
+			actor = createFixtureUser(mark, 'actor', ['lrc_authors']);
+			actorSession = await loginAs(browser, actor);
+			page = actorSession.page;
 			await page.goto('/apps/learncheck/author');
 			await expect(page.locator('.lrc-author')).toBeVisible();
 			const created = await api(page, 'POST', '/courses', {
@@ -45,12 +53,13 @@ test.describe('objective mastery learner surface', () => {
 			const lesson = await api(page, 'POST', `/courses/${courseId}/modules`, {
 				title: `${mark} lesson`,
 				kind: 'lesson',
+				required: 1,
 				payload: { body_markdown: 'Mastery remediation lesson' },
 			});
 			const quiz = await api(page, 'POST', `/courses/${courseId}/modules`, {
 				title: `${mark} quiz`,
 				kind: 'quiz',
-				required: 1,
+				required: 0,
 				payload: { pool_id: poolId, pass_percent: 50, question_count: 1 },
 			});
 			expect(quiz.module.id).toBeGreaterThan(0);
@@ -111,7 +120,7 @@ test.describe('objective mastery learner surface', () => {
 			expect(reread.objectives[0].uncertainty).toBeCloseTo(0.707, 3);
 			expect(reread.objectives[0].remediation.lesson_module_id).toBe(lesson.module.id);
 		} finally {
-			if (courseId) await api(page, 'DELETE', `/courses/${courseId}`).catch((error) => console.warn('mastery course cleanup refused', error));
+			await teardownFixtureActorCourse({ api, adminPage, actorPage: actorSession && actorSession.page, actorSession, actor, courseId });
 		}
 	});
 });
