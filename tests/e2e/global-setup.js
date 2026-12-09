@@ -32,10 +32,12 @@ function loadDotEnv(filePath) {
 loadDotEnv(path.join(__dirname, '.env'));
 
 module.exports = async function globalSetup() {
-	const { acquireSharedInstanceLock } = await import('./shared-instance-lock.mjs')
-	await acquireSharedInstanceLock('learncheck')
-	const { resetE2eUserState } = await import('../../../_shared/e2e/reset-e2e-user-state.mjs')
-	resetE2eUserState()
+	if (process.env.LRC_E2E_ISOLATED !== '1') {
+		const { acquireSharedInstanceLock } = await import('./shared-instance-lock.mjs')
+		await acquireSharedInstanceLock('learncheck')
+		const { resetE2eUserState } = await import('../../../_shared/e2e/reset-e2e-user-state.mjs')
+		resetE2eUserState()
+	}
 	const user = process.env.E2E_USER;
 	const pass = process.env.E2E_PASS || process.env.E2E_PASSWORD;
 	if (!user || !pass) {

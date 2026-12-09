@@ -2,10 +2,28 @@
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const COMPOSE_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
+const COMPOSE_ROOT = process.env.LRC_E2E_COMPOSE_CWD
+	? path.resolve(process.env.LRC_E2E_COMPOSE_CWD)
+	: path.resolve(__dirname, '..', '..', '..', '..');
+const COMPOSE_SERVICE = process.env.LRC_E2E_COMPOSE_SERVICE || 'nextcloud';
+
+function composeBaseArgs() {
+	const project = process.env.LRC_E2E_COMPOSE_PROJECT;
+	if (!project) {
+		return ['compose'];
+	}
+	const args = ['compose', '--project-name', project];
+	if (process.env.LRC_E2E_COMPOSE_ENV_FILE) {
+		args.push('--env-file', process.env.LRC_E2E_COMPOSE_ENV_FILE);
+	}
+	for (const file of (process.env.LRC_E2E_COMPOSE_FILES || '').split(',').map((item) => item.trim()).filter(Boolean)) {
+		args.push('-f', file);
+	}
+	return args;
+}
 
 function occ(args, env = {}) {
-	return execFileSync('docker', ['compose', 'exec', '-T', ...args], {
+	return execFileSync('docker', [...composeBaseArgs(), 'exec', '-T', ...args], {
 		cwd: COMPOSE_ROOT,
 		env: { ...process.env, ...env },
 		encoding: 'utf8',
@@ -17,23 +35,23 @@ function occ(args, env = {}) {
 function createFixtureUser(mark, role, groups = []) {
 	const uid = `${mark}_${role}`.toLowerCase().replace(/[^a-z0-9_.@-]/g, '').slice(0, 60);
 	const password = `LrcFixture!${Math.random().toString(36).slice(2, 10)}9`;
-	occ(['-e', `OC_PASS=${password}`, '-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:add', '--password-from-env', '--display-name', `Atlas ${uid}`, uid]);
+	occ(['-e', `OC_PASS=${password}`, '-u', 'www-data', COMPOSE_SERVICE, 'php', 'occ', 'user:add', '--password-from-env', '--display-name', `Atlas ${uid}`, uid]);
 	for (const group of groups) {
 		try {
-			occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'group:add', group]);
+			occ(['-u', 'www-data', COMPOSE_SERVICE, 'php', 'occ', 'group:add', group]);
 		} catch (error) {
 			const detail = `${error && error.stdout ? error.stdout : ''}${error && error.stderr ? error.stderr : ''}${error && error.message ? error.message : error}`;
 			if (!detail.includes(`Group "${group}" already exists`)) {
 				throw error;
 			}
 		}
-		occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'group:adduser', group, uid]);
+		occ(['-u', 'www-data', COMPOSE_SERVICE, 'php', 'occ', 'group:adduser', group, uid]);
 	}
 	return { uid, password };
 }
 
 function createAppPassword(uid, name = 'e2e-contract') {
-	const out = occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:auth-tokens:add', '--name', name, '--no-interaction', uid]);
+	const out = occ(['-u', 'www-data', COMPOSE_SERVICE, 'php', 'occ', 'user:auth-tokens:add', '--name', name, '--no-interaction', uid]);
 	const lines = out.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 	const marker = lines.findIndex((line) => line === 'app password:');
 	const token = marker !== -1 ? lines[marker + 1] : lines[lines.length - 1];
@@ -44,11 +62,11 @@ function createAppPassword(uid, name = 'e2e-contract') {
 }
 
 function readAppConfig(key) {
-	return occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'config:app:get', 'learncheck', key]).trim();
+	return occ(['-u', 'www-data', COMPOSE_SERVICE, 'php', 'occ', 'config:app:get', 'learncheck', key]).trim();
 }
 
 function deleteFixtureUser(uid) {
-	occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:delete', uid]);
+	occ(['-u', 'www-data', COMPOSE_SERVICE, 'php', 'occ', 'user:delete', uid]);
 }
 
 async function loginAs(browser, credentials) {

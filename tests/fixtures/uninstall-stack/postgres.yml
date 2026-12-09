@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:16
+    restart: "no"
+    environment:
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nextcloud -d nextcloud"]
+      interval: 2s
+      timeout: 3s
+      retries: 90
+      start_period: 5s
+
+  app:
+    image: ${SERVER_IMAGE:?SERVER_IMAGE is required}
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost 127.0.0.1
+      NEXTCLOUD_UPDATE: "1"
+      OVERWRITEPROTOCOL: http
+      PHP_MEMORY_LIMIT: 512M
+      LRC_ALLOW_VENDOR_KEY_OVERRIDE: "1"
+      LRC_VENDOR_PUBLIC_KEY_B64: QLPCkorywY7kyNFmR961Euz2vwLMndfllF-3hmG6hnM
+    ports:
+      - "127.0.0.1:${HOST_PORT:?HOST_PORT is required}:80"
+    volumes:
+      - app_data:/var/www/html
+      - ${CUSTOM_APPS_DIR:?CUSTOM_APPS_DIR is required}:/var/www/html/custom_apps
+    healthcheck:
+      test: ["CMD-SHELL", "php /var/www/html/occ status --output=json | grep -q '\"installed\":true'"]
+      interval: 3s
+      timeout: 5s
+      retries: 120
+      start_period: 15s
+
+networks:
+  default:
+    name: ${NETWORK_NAME:?NETWORK_NAME is required}
+
+volumes:
+  db_data:
+    name: ${DB_VOLUME_NAME:?DB_VOLUME_NAME is required}
+  app_data:
+    name: ${APP_VOLUME_NAME:?APP_VOLUME_NAME is required}
