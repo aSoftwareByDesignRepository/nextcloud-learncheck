@@ -2780,3 +2780,14 @@ html.lrc-reduced-motion #content.app-learncheck *::after {
 	width: 100%;
 	font-family: var(--font-face-mono, monospace);
 }
+
+/* Settings — public practice-link operations panel */
+#app-content.lrc-app .lrc-settings-public-shares {
+	margin-block-start: var(--lrc-space-6);
+	padding-block-start: var(--lrc-space-5);
+	border-block-start: 1px solid var(--color-border);
+}
+
+#app-content.lrc-app .lrc-settings-public-shares .lrc-table-wrap {
+	margin-block: var(--lrc-space-4);
+}
