@@ -32,6 +32,17 @@ use Test\TestCase;
  */
 final class PageControllerSessionTitleTest extends TestCase
 {
+	protected function setUp(): void
+	{
+		parent::setUp();
+		// page() registers front-end assets via the NC container
+		// (AssetRegistrar → Util). Host unit runs have OCP stubs only;
+		// this test executes in the Docker suite where lib/base.php loads.
+		if (!class_exists('OC', false)) {
+			self::markTestSkipped('Needs a booted Nextcloud container (run in Docker)');
+		}
+	}
+
 	private function controller(AttemptService $attempts, ModuleService $modules, CourseService $courses): PageController
 	{
 		$user = $this->createMock(IUser::class);
