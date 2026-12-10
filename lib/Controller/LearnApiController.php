@@ -101,10 +101,11 @@ class LearnApiController extends ApiController
 		if ($recall !== null && !is_array($recall)) {
 			throw new \OCA\LearnCheck\Exception\ValidationException(['recall' => 'recall must be an object']);
 		}
+		$answer = $this->request->getParam('answer');
 		$r = $this->attempts->respond(
 			$this->uid(), $attemptId,
 			$questionId,
-			$this->request->getParam('answer'),
+			$answer,
 			($uuid = (string)$this->request->getParam('client_uuid', '')) !== '' ? $uuid : null,
 			$confidence,
 			$elapsedMs,
@@ -128,6 +129,16 @@ class LearnApiController extends ApiController
 			$feedback = $this->misconceptionFeedback->feedbackForResponse($attempt, $r, (string)($snapshot['type'] ?? $question->getType()), $payload);
 			$out['option_feedback'] = $feedback['option_feedback'];
 			$out['remediation'] = $feedback['remediation'];
+			// First-run usability FM-02 (additive, immediate/practice only —
+			// the deferred branch above carries neither field, NN-01): the
+			// learner sees the correct answer after answering, and the
+			// client can distinguish "Not quite" (partial) from "Incorrect".
+			$out['correct_answer'] = $this->scoring->correctAnswer((string)$question->getType(), $payload);
+			// Partial is computed from the stored response, not the just-posted
+			// answer: respond() returns the existing row on resume/replay, so
+			// `correct` and `partial` must describe the same answer.
+			$storedAnswer = json_decode((string)$r->getPayload(), true);
+			$out['partial'] = $this->scoring->isPartial((string)$question->getType(), $payload, $storedAnswer);
 		}
 		return $this->json($out);
 	}
@@ -420,6 +431,23 @@ class LearnApiController extends ApiController
 				&& $this->preferences->confidenceCaptureEnabled($this->uid()),
 		];
 		$config = json_decode((string)$a->getConfigJson(), true) ?: [];
+		// First-run usability FM-01/FM-03 (additive): clients need the pass
+		// threshold beside every verdict and the course identity for
+		// orientation (intro card, exit-to-course). Null means "no pass
+		// mark configured" — never fabricate a number the attempt did not
+		// carry. course_id comes via requireModule (visibility-checked);
+		// course_title is null when the module/course is not resolvable.
+		$out['pass_percent'] = array_key_exists('pass_percent', $config) ? (float)$config['pass_percent'] : null;
+		$out['course_id'] = null;
+		$out['course_title'] = null;
+		if ($a->getModuleId() !== null) {
+			$courseId = $this->moduleCourseId((int)$a->getModuleId());
+			if ($courseId !== null) {
+				$out['course_id'] = $courseId;
+				$course = $this->courses->get($courseId);
+				$out['course_title'] = $course?->getTitle();
+			}
+		}
 		if ($a->getQuizKind() === 'practice' && array_key_exists('session_cap', $config)) {
 			$out['session_cap'] = (int)$config['session_cap'];
 			$out['session_capped'] = (bool)($config['session_capped'] ?? false);

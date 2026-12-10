@@ -4,10 +4,10 @@
 <section class="lrc-certificates" aria-labelledby="lrc-page-title">
 	<div class="lrc-card" id="lrc-cert-export-card">
 		<h2 class="lrc-section-title"><?php p($l->t('Your data')); ?></h2>
-		<p class="lrc-muted"><?php p($l->t('Download your transcript or a full export of everything LearnCheck stores about you.')); ?></p>
+		<p class="lrc-muted"><?php p($l->t('Download your answers or a full export of everything LearnCheck stores about you.')); ?></p>
 		<div class="lrc-btn-row" id="lrc-cert-export-actions">
 			<button type="button" class="lrc-btn lrc-btn--secondary" id="lrc-cert-transcript-csv">
-				<?php p($l->t('Download transcript (CSV)')); ?>
+				<?php p($l->t('Download your answers (CSV)')); ?>
 			</button>
 			<button type="button" class="lrc-btn lrc-btn--secondary" id="lrc-cert-gdpr-export">
 				<?php p($l->t('Download personal data export (JSON)')); ?>

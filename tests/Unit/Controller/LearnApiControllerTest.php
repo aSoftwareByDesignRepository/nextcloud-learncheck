@@ -9,6 +9,7 @@ use OCA\LearnCheck\Db\Assignment;
 use OCA\LearnCheck\Db\Cardstate;
 use OCA\LearnCheck\Db\Pool;
 use OCA\LearnCheck\Db\Question;
+use OCA\LearnCheck\Db\Response;
 use OCA\LearnCheck\Db\AssignmentMapper;
 use OCA\LearnCheck\Db\Attempt;
 use OCA\LearnCheck\Db\Course;
@@ -465,6 +466,192 @@ final class LearnApiControllerTest extends TestCase
 		)->moduleProgress(6)->getData();
 
 		$this->assertSame('open', $data['progress']['status']);
+	}
+
+	// ── first-run usability FM-02/FM-03 payload contract ──────────
+
+	private function respondController(string $quizKind, string $poolFeedback, ?array $storedAnswer): array
+	{
+		$payload = ['options' => [
+			['id' => 'a', 'text' => 'Alpha', 'correct' => true],
+			['id' => 'b', 'text' => 'Beta', 'correct' => false],
+			['id' => 'c', 'text' => 'Gamma', 'correct' => true],
+		]];
+
+		$attempt = new Attempt();
+		$attempt->setId(55);
+		$attempt->setQuizKind($quizKind);
+
+		$question = new Question();
+		$question->setId(21);
+		$question->setType('multi');
+		$question->setPoolId(10);
+		$question->setPayload(json_encode($payload));
+		$question->setExplanation('Because Alpha and Gamma.');
+
+		$pool = new Pool();
+		$pool->setId(10);
+		$pool->setFeedback($poolFeedback);
+
+		$response = new Response();
+		$response->setId(77);
+		$response->setCorrect(0);
+		$response->setNeedsReview(0);
+		$response->setPayload($storedAnswer === null ? null : json_encode($storedAnswer));
+
+		$attempts = $this->createMock(AttemptService::class);
+		$attempts->method('respond')->willReturn($response);
+		$attempts->method('requireVisibleAttempt')->willReturn($attempt);
+
+		$questions = $this->createMock(QuestionService::class);
+		$questions->method('requireQuestion')->willReturn($question);
+		$questions->method('requirePool')->willReturn($pool);
+
+		$misconceptions = $this->createMock(MisconceptionFeedbackService::class);
+		$misconceptions->method('snapshotPayload')->willReturn(['payload' => $payload, 'type' => 'multi']);
+		$misconceptions->method('feedbackForResponse')->willReturn(['option_feedback' => null, 'remediation' => null]);
+
+		$request = $this->createMock(IRequest::class);
+		$params = ['question_id' => 21, 'answer' => $storedAnswer, 'client_uuid' => 'uuid-1'];
+		$request->method('getParam')->willReturnCallback(static fn (string $name, $default = null) => $params[$name] ?? $default);
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('learner1');
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+
+		$controller = new LearnApiController(
+			$request,
+			$session,
+			$this->createMock(AccessControlService::class),
+			$attempts,
+			$this->createMock(CardStateService::class),
+			$this->createMock(CompletionService::class),
+			$this->createMock(GamificationService::class),
+			$this->createMock(ModuleService::class),
+			$this->createMock(CourseService::class),
+			$this->createMock(ObligationService::class),
+			$questions,
+			new ScoringService(),
+			$this->createMock(PreferenceService::class),
+			$misconceptions,
+			$this->createMock(AssignmentMapper::class),
+			$this->createMock(FlashcardReviewService::class),
+		);
+		return [$controller, $payload];
+	}
+
+	public function testRespondPracticeImmediateCarriesCorrectAnswerAndPartial(): void
+	{
+		[$controller] = $this->respondController('practice', 'immediate', ['a']);
+		$data = $controller->respond(55)->getData();
+		$this->assertTrue($data['feedback_deferred'] === false);
+		$this->assertSame(['a', 'c'], $data['correct_answer']);
+		$this->assertTrue($data['partial']);
+	}
+
+	public function testRespondPracticeImmediateFullyWrongIsNotPartial(): void
+	{
+		[$controller] = $this->respondController('practice', 'immediate', ['b']);
+		$data = $controller->respond(55)->getData();
+		$this->assertFalse($data['partial']);
+		$this->assertSame(['a', 'c'], $data['correct_answer']);
+	}
+
+	public function testRespondExamRevealsNothing(): void
+	{
+		[$controller] = $this->respondController('exam', 'immediate', ['a']);
+		$data = $controller->respond(55)->getData();
+		$this->assertTrue($data['feedback_deferred']);
+		$this->assertNull($data['correct']);
+		$this->assertArrayNotHasKey('correct_answer', $data);
+		$this->assertArrayNotHasKey('partial', $data);
+		$this->assertArrayNotHasKey('explanation', $data);
+	}
+
+	public function testRespondDeferredPoolRevealsNothing(): void
+	{
+		[$controller] = $this->respondController('practice', 'deferred', ['a']);
+		$data = $controller->respond(55)->getData();
+		$this->assertTrue($data['feedback_deferred']);
+		$this->assertArrayNotHasKey('correct_answer', $data);
+		$this->assertArrayNotHasKey('partial', $data);
+	}
+
+	public function testSubmitExposesPassPercentAndCourseIdentity(): void
+	{
+		$attempt = new Attempt();
+		$attempt->setId(101);
+		$attempt->setQuizKind('exam');
+		$attempt->setModuleId(6);
+		$attempt->setState('submitted');
+		$attempt->setScore(42.0);
+		$attempt->setPassed(0);
+		$attempt->setConfigJson(json_encode(['pass_percent' => 60]));
+
+		$module = new Module();
+		$module->setId(6);
+		$module->setCourseId(7);
+		$modules = $this->createMock(ModuleService::class);
+		$modules->method('requireModule')->with('learner1', 6)->willReturn($module);
+
+		$course = new Course();
+		$course->setId(7);
+		$course->setTitle('IREB Foundation');
+		$courses = $this->createMock(CourseService::class);
+		$courses->method('get')->with(7)->willReturn($course);
+
+		$attempts = $this->createMock(AttemptService::class);
+		$attempts->method('submit')->with('learner1', 101)->willReturn($attempt);
+		$attempts->method('reviewSnapshots')->with($attempt)->willReturn([]);
+		$attempts->method('recallFirstFor')->with($attempt)->willReturn(false);
+
+		$data = $this->controller(
+			$this->createMock(ObligationService::class),
+			$this->createMock(AssignmentMapper::class),
+			$courses,
+			null,
+			$modules,
+			null,
+			null,
+			$attempts,
+		)->submit(101)->getData();
+
+		$this->assertSame(60.0, $data['attempt']['pass_percent']);
+		$this->assertSame(7, $data['attempt']['course_id']);
+		$this->assertSame('IREB Foundation', $data['attempt']['course_title']);
+	}
+
+	public function testSubmitWithoutPassPercentConfigExposesNullNotFabricatedNumber(): void
+	{
+		$attempt = new Attempt();
+		$attempt->setId(102);
+		$attempt->setQuizKind('practice');
+		$attempt->setModuleId(null);
+		$attempt->setState('submitted');
+		$attempt->setScore(28.0);
+		$attempt->setPassed(1);
+		$attempt->setConfigJson(json_encode(['pool_id' => 10]));
+
+		$attempts = $this->createMock(AttemptService::class);
+		$attempts->method('submit')->with('learner1', 102)->willReturn($attempt);
+		$attempts->method('reviewSnapshots')->with($attempt)->willReturn([]);
+		$attempts->method('recallFirstFor')->with($attempt)->willReturn(false);
+
+		$data = $this->controller(
+			$this->createMock(ObligationService::class),
+			$this->createMock(AssignmentMapper::class),
+			$this->createMock(CourseService::class),
+			null,
+			null,
+			null,
+			null,
+			$attempts,
+		)->submit(102)->getData();
+
+		$this->assertNull($data['attempt']['pass_percent']);
+		$this->assertNull($data['attempt']['course_id']);
+		$this->assertNull($data['attempt']['course_title']);
 	}
 
 }

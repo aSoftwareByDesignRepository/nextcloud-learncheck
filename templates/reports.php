@@ -5,11 +5,11 @@
 	<section class="lrc-card lrc-reports-intro" aria-labelledby="lrc-reports-intro-title">
 		<div class="lrc-card__body">
 			<h2 id="lrc-reports-intro-title" class="lrc-card__title"><?php p($l->t('Choose the report you need')); ?></h2>
-			<p class="lrc-card__subtitle"><?php p($l->t('Start with your transcript, then open course or instance reports only when you need deeper evidence. Exports are available inside each report.')); ?></p>
+			<p class="lrc-card__subtitle"><?php p($l->t('Start with your learning record, then open course or instance reports only when you need deeper evidence. Exports are available inside each report.')); ?></p>
 		</div>
 	</section>
 	<div class="lrc-card" id="lrc-report-transcript" aria-labelledby="lrc-report-transcript-title">
-		<h2 class="lrc-section-title" id="lrc-report-transcript-title"><?php p($l->t('My transcript')); ?></h2>
+		<h2 class="lrc-section-title" id="lrc-report-transcript-title"><?php p($l->t('My learning record')); ?></h2>
 		<p class="lrc-loading" role="status"><?php p($l->t('Loading…')); ?></p>
 	</div>
 	<div class="lrc-card" id="lrc-report-cohort" aria-labelledby="lrc-report-cohort-title" hidden>

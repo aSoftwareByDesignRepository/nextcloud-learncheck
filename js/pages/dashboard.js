@@ -93,9 +93,12 @@
 	function renderStats(stats, prefs) {
 		var vis = visibility(prefs || {});
 		var items = [];
-		if (vis.xp) items.push(statItem(stats.xp || 0, t('XP earned'), null, 'xp'));
+		// FM-05/AC-5.2: bare zero counters ("0 XP · 0 day streak") on a
+		// brand-new account read as malfunction — gamification counters
+		// appear only after first activity. "Tasks due" stays always.
+		if (vis.xp && (stats.xp || 0) > 0) items.push(statItem(stats.xp || 0, t('XP earned'), null, 'xp'));
 		if (vis.streaks) {
-			items.push(statItem(stats.streak || 0, t('day streak'), null, 'streak'));
+			if ((stats.streak || 0) > 0) items.push(statItem(stats.streak || 0, t('day streak'), null, 'streak'));
 			var freezes = stats.freezes || {};
 			if ((freezes.earned || 0) > 0 || (freezes.used || 0) > 0) {
 				var available = freezes.available || 0;
@@ -429,7 +432,29 @@
 		]));
 	}
 
-	function renderDaily(challenge, courseId) {
+	// FM-04: render a daily-challenge correct_answer (server shape mirrors
+	// the session review projection) to learner-readable text.
+	function dailyCorrectText(q, correct) {
+		function s(v) { return (v === null || v === undefined) ? '' : String(v); }
+		if (correct === null || correct === undefined) return '';
+		if (q && q.type === 'truefalse') return correct === true || String(correct) === 'true' ? t('True') : t('False');
+		var opts = (q && q.payload && q.payload.options) || [];
+		function label(id) {
+			for (var i = 0; i < opts.length; i++) {
+				if (String(opts[i].id) === String(id)) return s(opts[i].text || opts[i].id);
+			}
+			return s(id);
+		}
+		if (Array.isArray(correct)) return correct.map(label).join(', ');
+		if (correct && typeof correct === 'object') return s(correct.value !== undefined ? correct.value : '');
+		return label(correct);
+	}
+
+	function renderDaily(challenge, course) {
+		// FM-04/AC-4.1: the daily header names its course. Callers pass the
+		// course object; a bare id is still accepted for older call sites.
+		var courseId = (course && typeof course === 'object') ? course.id : course;
+		var courseTitle = (course && typeof course === 'object') ? course.title : null;
 		var summaryText = dailyHost.querySelector('.lrc-daily-details__summary-text');
 		var summaryHint = dailyHost.querySelector('.lrc-daily-details__summary-hint');
 		if (!challenge || !challenge.questions || !challenge.questions.length) {
@@ -448,7 +473,7 @@
 			]));
 			return;
 		}
-		summaryText.textContent = t('Daily challenge');
+		summaryText.textContent = courseTitle ? t('Daily challenge') + ' — ' + courseTitle : t('Daily challenge');
 		summaryHint.textContent = t('Optional quick practice');
 
 		var form = el('form', { class: 'lrc-daily-form' });
@@ -508,6 +533,27 @@
 						LRC.badge('success', t('Complete')),
 						el('p', { class: 'lrc-home-positive__text', text: (r.daily_challenge.correct || 0) + ' / ' + (r.daily_challenge.total || 0) + ' ' + t('correct') })
 					]));
+					// FM-04/AC-4.2: per-question verdicts (server results[]),
+					// not only the daily count — the tester asked for
+					// right/wrong feedback on all five questions.
+					var dailyResults = (r.daily_challenge && r.daily_challenge.results) || [];
+					dailyResults.forEach(function (res) {
+						var dq = null;
+						(challenge.questions || []).forEach(function (cand) {
+							if (String(cand.question_id) === String(res.question_id)) dq = cand;
+						});
+						if (!dq) return;
+						var badgeKind = 'warning';
+						var badgeLabel = t('Incorrect');
+						if (res.correct === true) { badgeKind = 'success'; badgeLabel = t('Correct'); }
+						else if (res.partial === true) { badgeLabel = t('Not quite'); }
+						var correctText = dailyCorrectText(dq, res.correct_answer);
+						var line = dq.stem + (correctText !== '' ? ' — ' + t('Correct answer') + ': ' + correctText : '');
+						dailyBody.appendChild(el('div', { class: 'lrc-home-positive' }, [
+							LRC.badge(badgeKind, badgeLabel),
+							el('p', { class: 'lrc-home-positive__text', text: line })
+						]));
+					});
 					summaryText.textContent = t('Daily challenge complete');
 					summaryHint.textContent = t('Done for today');
 					// The completion is a streak-qualifying day server-side: refresh
@@ -553,7 +599,7 @@
 				.then(function (daily) { return [pre[0], summary, daily]; });
 		}).then(function (res) {
 			renderHero(course, res[0].modules || [], transcript, res[1], { demoIntro: demoOnlyUnstarted(courses, transcript, course) });
-			renderDaily(res[2] && res[2].daily_challenge, course.id);
+			renderDaily(res[2] && res[2].daily_challenge, course);
 		}).catch(function (e) {
 			renderHeroFallback(course, e);
 			dailyHost.hidden = true;

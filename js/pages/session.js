@@ -10,7 +10,10 @@
 		feedback: null, finishing: false, timerIv: null, announced: {},
 		questionStartedAt: Date.now(), loadError: null,
 		confidence: null, confidenceEnabled: false,
-		recall: null, recallRevealed: false
+		recall: null, recallRevealed: false,
+		// First-run usability FM-01: attempt projection (course/pass/intro
+		// data) and whether the session intro card was dismissed.
+		attempt: null, introDone: false
 	};
 
 	// Track the last selected option id so the chosen answer stays
@@ -19,6 +22,19 @@
 
 	function text(v) {
 		return (v === null || v === undefined) ? '' : String(v);
+	}
+
+	// FM-03: pass thresholds/scores are floats (60.0) — render "60", not "60.0".
+	function fmtPct(v) {
+		var n = Math.round((Number(v) || 0) * 10) / 10;
+		return (n % 1 === 0 ? String(Math.round(n)) : String(n)) + '%';
+	}
+
+	function passMarkLine(a) {
+		if (!a || a.pass_percent === null || a.pass_percent === undefined) return null;
+		var pass = Number(a.pass_percent) || 0;
+		if (pass > 0) return t('Pass mark: %s', [fmtPct(pass)]);
+		return t('No pass mark set for this course');
 	}
 
 	function uuid(prefix) {
@@ -54,7 +70,13 @@
 	}
 
 	function fmtCorrect(q) {
-		var correct = correctAnswerValue(q);
+		return fmtCorrectValue(q, correctAnswerValue(q));
+	}
+
+	// FM-02: format an explicitly supplied correct answer (immediate
+	// feedback now carries it post-submit; result review carries it in the
+	// snapshot). Same per-type shapes as fmtCorrect.
+	function fmtCorrectValue(q, correct) {
 		if (correct === null || correct === undefined) return '';
 		if (q.type === 'single') return optionText(q, correct);
 		if (q.type === 'multi') return (Array.isArray(correct) ? correct : [correct]).map(function (id) { return optionText(q, id); }).join(', ');
@@ -218,11 +240,17 @@
 		return ul.childNodes.length ? ul : null;
 	}
 
+	// FM-02/MH-03: this control records the answer as unclear (append-only
+	// learning-help signal). It is NOT an explanation — the feedback view
+	// itself now shows the correct answer — so the label says what the
+	// click actually does, the dialog states the concrete consequence
+	// (saved with the answer history), and renderers only show it on
+	// incorrect answers (see feedbackView).
 	function learningHelpButton(responseId, source) {
 		if (!responseId) return null;
 		var btn = el('button', {
 			class: 'lrc-btn lrc-btn--secondary', type: 'button',
-			text: t('Why is this wrong?'),
+			text: t('Mark this answer as unclear'),
 			'data-response-id': responseId,
 			'data-source': source,
 			'data-learning-help': source
@@ -233,7 +261,7 @@
 				.then(function (r) {
 					var modal = LRC.openDialog({
 						title: t('Learning help'),
-						body: el('p', { text: r.duplicate ? t('Your confusion was already noted for this answer.') : t('Your confusion was noted. Use the additional help and targeted practice to review this objective.') }),
+						body: el('p', { text: r.duplicate ? t('Your confusion was already noted for this answer.') : t('Saved with your answer history.') }),
 						submitLabel: t('Close'),
 						onSubmit: function () { return true; }
 					});
@@ -248,18 +276,26 @@
 		if (!r) return null;
 		var kind = 'info', title = '';
 		if (r.correct === true) { kind = 'success'; title = t('Correct'); }
-		else if (r.correct === false) { kind = 'warning'; title = t('Not quite'); }
+		// FM-02/MH-04: "Not quite" is reserved for partial multi-selects;
+		// a fully-wrong answer (incl. every true/false miss) says "Incorrect".
+		else if (r.correct === false && r.partial === true) { kind = 'warning'; title = t('Not quite'); }
+		else if (r.correct === false) { kind = 'warning'; title = t('Incorrect'); }
 		else if (r.needs_review) { title = t('Answer sent for review'); }
 		else if (r.feedback_deferred) { title = t('Answer saved — feedback is available after submission'); }
 		var box = el('div', { class: 'lrc-callout lrc-callout--' + kind, role: 'status', 'aria-live': 'polite' });
 		box.appendChild(el('p', { class: 'lrc-callout__title', text: title }));
 		if (r.explanation) box.appendChild(el('p', { text: r.explanation }));
+		var curQ = state.questions[state.idx];
+		if (!r.feedback_deferred && curQ && r.correct_answer !== undefined && r.correct_answer !== null) {
+			var correctText = fmtCorrectValue(curQ, r.correct_answer);
+			if (correctText !== '') box.appendChild(el('p', { class: 'lrc-feedback-correct', text: t('Correct answer') + ': ' + correctText }));
+		}
 		if (r.mnemonic) box.appendChild(el('p', { class: 'lrc-hint', text: r.mnemonic }));
 		var optionFeedback = optionFeedbackList(r.option_feedback);
 		if (optionFeedback) box.appendChild(optionFeedback);
 		var remediation = remediationView(r.remediation);
 		if (remediation) box.appendChild(remediation);
-		if (!r.feedback_deferred) {
+		if (!r.feedback_deferred && r.correct === false) {
 			var help = learningHelpButton(r.response_id, 'immediate');
 			if (help) box.appendChild(el('div', { class: 'lrc-actions' }, [help]));
 		}
@@ -402,11 +438,18 @@
 		var fb = feedbackView();
 		if (fb) qHost.appendChild(fb);
 
+		// FM-01: leave-and-keep exit (attempt stays resumable server-side).
+		nav.appendChild(el('a', {
+			class: 'lrc-btn lrc-btn--ghost',
+			href: courseHref(state.attempt),
+			text: t('Leave session')
+		}));
+
 		var flagBtn = el('button', {
 			class: 'lrc-btn lrc-btn--ghost', type: 'button',
-			text: q._flagged ? t('Question reported') : t('Report this question'),
+			text: q._flagged ? t('Question reported') : t('Report question'),
 			disabled: state.answering || q._flagged === true,
-			'aria-label': t('Report this question') + ': ' + q.stem
+			'aria-label': t('Report question') + ': ' + q.stem
 		});
 		flagBtn.addEventListener('click', function () { reportQuestion(q, flagBtn); });
 		nav.appendChild(flagBtn);
@@ -497,15 +540,46 @@
 		});
 	}
 
+	// FM-06: reporting happens in context — the dialog names the course and
+	// the question, asks for a category, and requires a short description.
+	// The entry lands in the existing review queue via the flag endpoint
+	// (category rides along as a reason prefix; no new table/endpoint).
 	function reportQuestion(q, btn) {
-		if (!LRC.inputDialog) return;
-		LRC.inputDialog({
+		var stem = text(q.stem);
+		if (stem.length > 140) stem = stem.slice(0, 140) + '…';
+		var contextParts = [];
+		if (state.attempt && state.attempt.course_title) contextParts.push(state.attempt.course_title);
+		contextParts.push(stem);
+		var category = el('select', { class: 'lrc-input', id: 'lrc-report-category' }, [
+			el('option', { value: 'unclear', text: t('Question is unclear') }),
+			el('option', { value: 'wrong', text: t('Answer is wrong') }),
+			el('option', { value: 'technical', text: t('Technical problem') })
+		]);
+		var reason = el('textarea', {
+			class: 'lrc-input', id: 'lrc-report-reason', rows: '4',
+			placeholder: t('What is wrong with this question?')
+		});
+		var err = el('p', { class: 'lrc-field-error', role: 'alert', hidden: 'hidden', text: t('Please describe the problem in a short sentence.') });
+		var body = el('div', { class: 'lrc-report-form' }, [
+			el('p', { class: 'lrc-hint', text: contextParts.join(' · ') }),
+			el('label', { class: 'lrc-label', for: 'lrc-report-category', text: t('What is the problem?') }),
+			category,
+			el('label', { class: 'lrc-label', for: 'lrc-report-reason', text: t('Describe the problem') }),
+			reason,
+			err
+		]);
+		LRC.openDialog({
 			title: t('Report question'),
-			label: t('Reason (optional)'),
-			placeholder: t('What is wrong with this question?'),
+			body: body,
 			submitLabel: t('Send report'),
-			onSubmit: function (val) {
-				var payload = { question_id: q.question_id, reason: val || '' };
+			onSubmit: function () {
+				var val = text(reason.value).trim();
+				if (val === '') {
+					err.hidden = false;
+					reason.focus();
+					return false;
+				}
+				var payload = { question_id: q.question_id, reason: val, category: category.value };
 				LRC.api('/questions/' + q.question_id + '/report', { method: 'POST', json: payload })
 					.then(function () {
 						q._flagged = true;
@@ -514,6 +588,7 @@
 						LRC.toast(t('Report sent. Thank you!'), 'success');
 					})
 					.catch(LRC.handleError);
+				return true;
 			}
 		});
 	}
@@ -556,9 +631,86 @@
 		var correct = responseCorrect(q.response);
 		if (!q.response) return el('span', { class: 'lrc-badge lrc-badge--info', text: t('No answer') });
 		if (correct === true) return el('span', { class: 'lrc-badge lrc-badge--success', text: t('Correct') });
-		if (correct === false) return el('span', { class: 'lrc-badge lrc-badge--warning', text: t('Not quite') });
+		// FM-02/MH-04: partial multi-selects keep "Not quite"; fully-wrong
+		// answers say "Incorrect". Server sends response.partial; older
+		// payloads without it fall back to a client-side set check.
+		if (correct === false) {
+			var partial = q.response.partial === true || isPartialAnswer(q, responseAnswer(q.response));
+			return el('span', { class: 'lrc-badge lrc-badge--warning', text: partial ? t('Not quite') : t('Incorrect') });
+		}
 		if (q.response.needs_review) return el('span', { class: 'lrc-badge lrc-badge--info', text: t('Under review') });
 		return el('span', { class: 'lrc-badge lrc-badge--info', text: t('Answered') });
+	}
+
+	// Client fallback for partial detection on payloads that predate the
+	// server response.partial field (FM-02). Multi-select only.
+	function isPartialAnswer(q, answer) {
+		if (!q || q.type !== 'multi') return false;
+		var correct = correctAnswerValue(q);
+		if (!Array.isArray(correct) || !correct.length) return false;
+		var picked = pickedIds(answer).map(String);
+		if (!picked.length) return false;
+		var correctIds = correct.map(String);
+		var hits = picked.filter(function (id) { return correctIds.indexOf(id) !== -1; });
+		if (!hits.length) return false;
+		var a = picked.slice().sort().join('|');
+		var b = correctIds.slice().sort().join('|');
+		return a !== b;
+	}
+
+	function pickedIds(answer) {
+		if (answer === null || answer === undefined || answer === '') return [];
+		if (Array.isArray(answer)) {
+			return answer.map(function (a) {
+				if (a && typeof a === 'object') return a.id !== undefined ? a.id : (a.option_id !== undefined ? a.option_id : a.value);
+				return a;
+			});
+		}
+		if (typeof answer === 'object') {
+			if (answer.option_id !== undefined) return [answer.option_id];
+			if (answer.value !== undefined) return [answer.value];
+			if (answer.text !== undefined) return [answer.text];
+		}
+		return [answer];
+	}
+
+	// FM-03/AC-3.4: per-option verdict rows for choice questions. Each
+	// option gets its own row with pick marker + verdict — never a
+	// comma-joined "correct answer" string in which the learner's wrong
+	// pick is indistinguishable from the correct ones.
+	function verdictList(q) {
+		var correct = correctAnswerValue(q);
+		if (correct === null || correct === undefined) return null;
+		var picked = pickedIds(responseAnswer(q.response)).map(String);
+		var rows = [];
+		if (q.type === 'truefalse') {
+			rows = [
+				{ id: 'true', label: t('True') },
+				{ id: 'false', label: t('False') }
+			];
+			var correctIds = [String(correct === true || String(correct) === 'true')];
+		} else if (q.type === 'single' || q.type === 'multi') {
+			var opts = (q.payload && q.payload.options) || [];
+			if (!opts.length) return null;
+			rows = opts.map(function (o) { return { id: String(o.id), label: text(o.text || o.id) }; });
+			var correctIds = (Array.isArray(correct) ? correct : [correct]).map(String);
+		} else {
+			return null;
+		}
+		var ul = el('ul', { class: 'lrc-verdict-list' });
+		rows.forEach(function (row) {
+			var isCorrect = correctIds.indexOf(row.id) !== -1;
+			var isPicked = picked.indexOf(row.id) !== -1;
+			var li = el('li', { class: 'lrc-verdict-row' + (isCorrect ? ' lrc-verdict-row--correct' : '') });
+			li.appendChild(el('span', { class: 'lrc-verdict-row__text', text: row.label }));
+			if (isPicked) li.appendChild(el('span', { class: 'lrc-verdict-row__picked lrc-hint', text: '· ' + t('Your answer') }));
+			li.appendChild(el('span', {
+				class: 'lrc-verdict-row__state ' + (isCorrect ? 'lrc-verdict-row__state--correct' : 'lrc-verdict-row__state--incorrect'),
+				text: isCorrect ? t('Correct') : t('Incorrect')
+			}));
+			ul.appendChild(li);
+		});
+		return ul;
 	}
 
 	function textNode(s) {
@@ -584,9 +736,14 @@
 		card.appendChild(el('p', { class: 'lrc-result-card__stem', text: q.stem }));
 		card.appendChild(el('p', { class: 'lrc-result-card__answer', text: t('Your answer') + ': ' + fmtAnswer(q, responseAnswer(q.response)) }));
 		card.appendChild(resultBadge(q));
-		var correctText = fmtCorrect(q);
-		if (correctText !== '') {
-			card.appendChild(el('p', { class: 'lrc-hint', text: t('Correct answer') + ': ' + correctText }));
+		var verdicts = verdictList(q);
+		if (verdicts) {
+			card.appendChild(verdicts);
+		} else {
+			var correctText = fmtCorrect(q);
+			if (correctText !== '') {
+				card.appendChild(el('p', { class: 'lrc-hint', text: t('Correct answer') + ': ' + correctText }));
+			}
 		}
 		if (q.explanation) card.appendChild(el('p', { class: 'lrc-hint', text: q.explanation }));
 		var fb = selectedOptionFeedback(q);
@@ -597,10 +754,16 @@
 
 	function learningDebriefView(debrief) {
 		if (!debrief) return null;
+		// FM-03/NN-04: a debrief with no weak objectives, no calibration
+		// signal and no next action must render NOTHING — previously this
+		// returned an empty bordered card (the "mystery box" in tester
+		// screenshot 10). Track real content and bail out at the end.
+		var hasContent = false;
 		var body = el('div', { class: 'lrc-debrief-body' });
 		var rows = Array.isArray(debrief.objective_results) ? debrief.objective_results : [];
 		var weakRows = rows.filter(function (row) { return (row.incorrect || 0) > 0; });
 		if (weakRows.length) {
+			hasContent = true;
 			body.appendChild(el('h3', { class: 'lrc-debrief-title', text: t('Areas to review') }));
 			weakRows.forEach(function (row) {
 				var item = el('div', { class: 'lrc-debrief__objective', 'data-objective-id': String(row.objective_id || '') });
@@ -613,6 +776,7 @@
 			});
 		}
 		if (debrief.calibration && (debrief.calibration.confidence_answered || 0) > 0) {
+			hasContent = true;
 			body.appendChild(el('p', { class: 'lrc-hint', text: t('Confidence signals recorded for %s answers.', [String(debrief.calibration.confidence_answered)]) }));
 		}
 		var action = debrief.next_action || null;
@@ -623,6 +787,7 @@
 				review_deferred_feedback: t('Review feedback'),
 				continue_course: t('Continue the course')
 			};
+			hasContent = true;
 			body.appendChild(el('h3', { class: 'lrc-debrief-title', text: t('Next step') }));
 			body.appendChild(el('div', { class: 'lrc-actions' }, [el('a', {
 				class: 'lrc-btn lrc-btn--primary',
@@ -634,17 +799,20 @@
 		// Backward-compatible rendering for the original weak_spots/next_steps
 		// projection while old cached clients or tests exercise it.
 		if (!weakRows.length && debrief.weak_spots && debrief.weak_spots.length) {
+			hasContent = true;
 			body.appendChild(el('h3', { class: 'lrc-debrief-title', text: t('Areas to review') }));
 			debrief.weak_spots.forEach(function (ws) {
 				body.appendChild(el('p', { class: 'lrc-hint', text: ws }));
 			});
 		}
 		if ((!action || !action.deeplink) && debrief.next_steps && debrief.next_steps.length) {
+			hasContent = true;
 			body.appendChild(el('h3', { class: 'lrc-debrief-title', text: t('Next steps') }));
 			debrief.next_steps.forEach(function (ns) {
 				body.appendChild(el('p', { class: 'lrc-hint', text: ns }));
 			});
 		}
+		if (!hasContent) return null;
 		return el('section', { class: 'lrc-card lrc-learning-debrief', 'aria-label': t('Learning debrief') }, [body]);
 	}
 
@@ -657,9 +825,14 @@
 		var passed = a.passed ? t('Passed') : t('Not passed');
 		var summary = el('div', { class: 'lrc-result-summary' }, [
 			el('h2', { text: t('Session complete') }),
-			el('p', { class: 'lrc-result-score', text: t('Accuracy') + ': ' + String(score) + '% — ' + passed + ' · ' + String(total) + ' ' + t('questions') }),
+			el('p', { class: 'lrc-result-score', text: t('Accuracy') + ': ' + fmtPct(score) + ' — ' + passed + ' · ' + String(total) + ' ' + t('questions') }),
 			el('p', { class: 'lrc-hint', text: t('Time') + ': ' + LRC.fmtDateTime(a.submitted_at || a.finished_at || a.completed_at) })
 		]);
+		// FM-03/MH-06/NN-05: a verdict never stands without its threshold.
+		// pass_percent comes from the attempt config (null = not carried,
+		// 0 = practice courses without a pass mark by design).
+		var passLine = passMarkLine(a);
+		if (passLine) summary.appendChild(el('p', { class: 'lrc-hint', text: passLine }));
 		res.appendChild(summary);
 		if (a.session_capped === true) {
 			res.appendChild(el('section', { class: 'lrc-result-card', 'data-session-break': 'true', role: 'status', 'aria-live': 'polite' }, [
@@ -675,6 +848,18 @@
 		res.appendChild(list);
 		var db = learningDebriefView(learningDebrief);
 		if (db) res.appendChild(db);
+		// FM-03/AC-3.5: a result always ends with one primary next action.
+		// The debrief deeplink is preferred; without one, fall back to the
+		// course (or library) instead of a dead-end answer list.
+		if (!res.querySelector('[data-next-action]')) {
+			var backHref = a.course_id ? LRC.appBase() + '/course/' + a.course_id : LRC.appBase() + '/library';
+			res.appendChild(el('div', { class: 'lrc-actions' }, [el('a', {
+				class: 'lrc-btn lrc-btn--primary',
+				href: backHref,
+				'data-next-action': 'continue_course',
+				text: t('Continue the course')
+			})]));
+		}
 		res.focus && res.focus();
 	}
 
@@ -723,11 +908,49 @@
 		state.timerIv = setInterval(tick, 1000);
 	}
 
+	function courseHref(a) {
+		return a && a.course_id ? LRC.appBase() + '/course/' + a.course_id : LRC.appBase() + '/library';
+	}
+
+	// FM-01: first paint of a session names the course, the activity kind,
+	// the question count and the pass mark BEFORE question 1 — and offers
+	// the same leave-and-keep exit the running session chrome carries.
+	// Leaving keeps the attempt server-side; starting the module again
+	// resumes the open attempt (AttemptService::start findInProgress).
+	function renderIntro() {
+		var a = state.attempt || {};
+		var qHost = document.getElementById('lrc-session-question');
+		var nav = document.getElementById('lrc-session-nav');
+		var status = document.getElementById('lrc-session-status');
+		var kindLabel = a.kind === 'exam' ? t('Exam') : t('Practice');
+		var title = a.course_title ? a.course_title + ' · ' + kindLabel : t('Session');
+		status.textContent = title;
+		qHost.hidden = false; nav.hidden = false;
+		qHost.textContent = ''; nav.textContent = '';
+		var card = el('div', { class: 'lrc-card lrc-session-intro' });
+		card.appendChild(el('h2', { class: 'lrc-session-intro__title', text: title }));
+		card.appendChild(el('p', { class: 'lrc-hint', text: String(state.questions.length) + ' ' + t('questions') }));
+		var passLine = passMarkLine(a);
+		if (passLine) card.appendChild(el('p', { class: 'lrc-hint', text: passLine }));
+		if (a.deadline_at) card.appendChild(el('p', { class: 'lrc-hint', text: t('Time') + ': ' + LRC.fmtDateTime(a.deadline_at) }));
+		card.appendChild(el('p', { class: 'lrc-hint', text: t('Your progress is saved. You can continue later.') }));
+		var start = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Start session') });
+		start.addEventListener('click', function () {
+			state.introDone = true;
+			render();
+		});
+		var leave = el('a', { class: 'lrc-btn lrc-btn--ghost', href: courseHref(a), text: t('Leave session') });
+		card.appendChild(el('div', { class: 'lrc-actions' }, [start, leave]));
+		qHost.appendChild(card);
+		setTimeout(function () { start.focus(); }, 0);
+	}
+
 	function load() {
 		var err = document.getElementById('lrc-session-error');
 		if (err) err.hidden = true;
 		LRC.api('/attempts/' + attemptId).then(function (r) {
 			var a = r.attempt || {};
+			state.attempt = a;
 			state.questions = a.questions || [];
 			state.confidenceEnabled = a.confidence_enabled === true;
 			state.confidence = null;
@@ -740,6 +963,10 @@
 				return;
 			}
 			state.questionStartedAt = Date.now();
+			if (state.questions.length && !state.introDone) {
+				renderIntro();
+				return;
+			}
 			render();
 		}).catch(function (e) {
 			var box = document.getElementById('lrc-session-error');

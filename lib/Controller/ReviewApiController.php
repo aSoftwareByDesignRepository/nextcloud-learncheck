@@ -86,7 +86,15 @@ class ReviewApiController extends ApiController
 		$flag = new Qflag();
 		$flag->setQuestionId($questionId);
 		$flag->setUserId($this->uid());
-		$flag->setReason(substr($this->strParam('reason'), 0, 2000));
+		// First-run usability FM-06 (additive, no schema change): an
+		// allowlisted category rides as a reason prefix so the review
+		// queue can triage without a new column. Unknown values drop.
+		$category = $this->strParam('category');
+		$reason = substr($this->strParam('reason'), 0, 2000);
+		if (in_array($category, ['unclear', 'wrong', 'technical'], true)) {
+			$reason = substr($category . ': ' . $reason, 0, 2000);
+		}
+		$flag->setReason($reason);
 		$flag->setStatus('open');
 		$flag->setCreatedAt(new \DateTime());
 		$flag = $this->qflags->insert($flag);

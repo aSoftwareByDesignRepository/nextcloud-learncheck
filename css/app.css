@@ -1676,6 +1676,73 @@
 	font-weight: 600;
 }
 
+/* FM-03: per-option verdict rows on the result screen */
+.lrc-verdict-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-1, 4px);
+	width: 100%;
+}
+
+.lrc-verdict-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--lrc-space-2, 8px);
+	padding: var(--lrc-space-2, 8px) var(--lrc-space-3, 12px);
+	border: 1px solid var(--lrc-border, var(--color-border));
+	border-radius: var(--lrc-radius-md, 12px);
+}
+
+.lrc-verdict-row__text {
+	flex: 1 1 auto;
+	min-width: 12rem;
+	overflow-wrap: anywhere;
+}
+
+.lrc-verdict-row__state {
+	font-weight: 700;
+	font-size: var(--lrc-fs-sm, 0.875rem);
+}
+
+.lrc-verdict-row__state--correct {
+	color: var(--color-success-text, var(--color-success));
+}
+
+.lrc-verdict-row__state--incorrect {
+	color: var(--lrc-danger-fill, var(--color-error));
+}
+
+/* FM-02: correct-answer line inside immediate feedback */
+.lrc-feedback-correct {
+	margin: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+/* FM-01: session intro card */
+.lrc-session-intro {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--lrc-space-2, 8px);
+}
+
+.lrc-session-intro__title {
+	margin: 0;
+	font-size: var(--lrc-fs-xl, 1.375rem);
+}
+
+/* FM-06: report-question dialog form */
+.lrc-report-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--lrc-space-2, 8px);
+}
+
 .lrc-debrief-body {
 	display: flex;
 	flex-direction: column;

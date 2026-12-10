@@ -95,8 +95,8 @@
 
 	function transcriptActions() {
 		return el('p', { class: 'lrc-btn-row lrc-report-dynamic' }, [
-			exportLink('/me/transcript.pdf', t('Download transcript (PDF)'), true),
-			exportLink('/me/transcript.csv', t('Download transcript (CSV)')),
+			exportLink('/me/transcript.pdf', t('Download your answers (PDF)'), true),
+			exportLink('/me/transcript.csv', t('Download your answers (CSV)')),
 			exportLink('/me/export.zip', t('Download personal data export (ZIP)'))
 		]);
 	}
@@ -212,7 +212,7 @@
 		}).catch(function (e) {
 			if (spin) spin.hidden = true;
 			host.appendChild(el('div', { class: 'lrc-report-dynamic' }, [
-				stateBox('error', t('Transcript could not be loaded'), errorMessage(e), loadTranscript)
+				stateBox('error', t('Learning record could not be loaded'), errorMessage(e), loadTranscript)
 			]));
 		});
 	}

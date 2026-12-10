@@ -150,6 +150,56 @@ final class ScoringServiceTest extends TestCase
 		$this->assertFalse($this->s->score('multi', $payload, null)['correct']);
 	}
 
+	// ── isPartial (first-run usability FM-02 badge truth) ──────────
+
+	public function testIsPartialSubsetSelection(): void
+	{
+		$payload = ['options' => [
+			['id' => 'a', 'correct' => true],
+			['id' => 'b', 'correct' => false],
+			['id' => 'c', 'correct' => true],
+		]];
+		$this->assertTrue($this->s->isPartial('multi', $payload, ['a']));
+	}
+
+	public function testIsPartialSupersetSelection(): void
+	{
+		$payload = ['options' => [
+			['id' => 'a', 'correct' => true],
+			['id' => 'b', 'correct' => false],
+		]];
+		$this->assertTrue($this->s->isPartial('multi', $payload, ['a', 'b']));
+	}
+
+	public function testIsPartialExactSetIsNotPartial(): void
+	{
+		$payload = ['options' => [
+			['id' => 'a', 'correct' => true],
+			['id' => 'b', 'correct' => false],
+			['id' => 'c', 'correct' => true],
+		]];
+		$this->assertFalse($this->s->isPartial('multi', $payload, ['c', 'a']));
+	}
+
+	public function testIsPartialNoOverlapIsNotPartial(): void
+	{
+		$payload = ['options' => [
+			['id' => 'a', 'correct' => true],
+			['id' => 'b', 'correct' => false],
+		]];
+		$this->assertFalse($this->s->isPartial('multi', $payload, ['b']));
+		$this->assertFalse($this->s->isPartial('multi', $payload, []));
+		$this->assertFalse($this->s->isPartial('multi', $payload, null));
+	}
+
+	public function testIsPartialNeverForBinaryTypes(): void
+	{
+		$single = ['options' => [['id' => 'a', 'correct' => true], ['id' => 'b', 'correct' => false]]];
+		$this->assertFalse($this->s->isPartial('single', $single, 'b'));
+		$this->assertFalse($this->s->isPartial('truefalse', ['correct' => true], false));
+		$this->assertFalse($this->s->isPartial('ordering', ['items' => ['x', 'y']], ['y', 'x']));
+	}
+
 	// ── truefalse ─────────────────────────────────────────────────
 
 	public function testTrueFalse(): void

@@ -251,13 +251,23 @@ class LearningService
 				throw new ValidationException(['answers' => 'unknown question']);
 			}
 			$answer = $answers[$qid] ?? $answers[(string)$qid];
-			$result = $this->scoring->score($q->getType(), json_decode($q->getPayload(), true) ?: [], $answer);
+			$dailyPayload = json_decode($q->getPayload(), true) ?: [];
+			$result = $this->scoring->score($q->getType(), $dailyPayload, $answer);
 			if ($result['correct'] === null) {
 				throw new DomainException('review_not_supported', 'Daily challenge questions must be auto-scoreable', 409);
 			}
 			$total++;
 			$correct += $result['correct'] ? 1 : 0;
-			$results[] = ['question_id' => $qid, 'correct' => (bool)$result['correct']];
+			// First-run usability FM-04 (additive): per-question verdicts so
+			// both clients can show right/wrong + the correct answer instead
+			// of only the daily count. Post-submit only — same NN-01 rule as
+			// the session immediate-feedback branch.
+			$results[] = [
+				'question_id' => $qid,
+				'correct' => (bool)$result['correct'],
+				'partial' => $this->scoring->isPartial($q->getType(), $dailyPayload, $answer),
+				'correct_answer' => $this->scoring->correctAnswer($q->getType(), $dailyPayload),
+			];
 		}
 		$day = $this->clock->dayFor($uid);
 		$claim = $this->dailyClaimKey($uid, $courseId, $day);

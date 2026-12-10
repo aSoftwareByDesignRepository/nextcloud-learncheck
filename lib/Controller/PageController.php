@@ -36,6 +36,9 @@ class PageController extends Controller
 		private readonly IInitialState $initialState,
 		private readonly IL10N $l,
 		private readonly \OCA\LearnCheck\Service\DemoSeedService $demoSeed,
+		private readonly \OCA\LearnCheck\Service\AttemptService $attempts,
+		private readonly \OCA\LearnCheck\Service\ModuleService $modules,
+		private readonly \OCA\LearnCheck\Service\CourseService $courses,
 		private readonly \OCA\LearnCheck\Service\SettingsService $settings,
 		private readonly \OCA\LearnCheck\Service\PreferenceService $preferences,
 		private readonly LicenseService $licenseService,
@@ -138,7 +141,29 @@ class PageController extends Controller
 	#[NoCSRFRequired]
 	public function session(int $attemptId): TemplateResponse
 	{
-		return $this->page('session', $this->l->t('Session'), 'session', 'play', '', ['attemptId' => $attemptId]);
+		// First-run usability FM-01: the page title names the course and the
+		// activity kind ("IREB Foundation · Übung") instead of the bare
+		// system noun "Session" — the tester could not tell which training
+		// they were in. Visibility is enforced by requireVisibleAttempt;
+		// any failure falls back to the generic title and the API layer
+		// still uniform-404s the attempt itself.
+		$title = $this->l->t('Session');
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		if ($uid !== '') {
+			try {
+				$attempt = $this->attempts->requireVisibleAttempt($uid, $attemptId);
+				if ($attempt->getModuleId() !== null) {
+					$courseId = (int)$this->modules->requireModule($uid, (int)$attempt->getModuleId())->getCourseId();
+					$courseTitle = $this->courses->get($courseId)?->getTitle();
+					if (is_string($courseTitle) && $courseTitle !== '') {
+						$title = $courseTitle . ' · ' . $this->l->t($attempt->getQuizKind() === 'exam' ? 'Exam' : 'Practice');
+					}
+				}
+			} catch (\Throwable) {
+				$title = $this->l->t('Session');
+			}
+		}
+		return $this->page('session', $title, 'session', 'play', '', ['attemptId' => $attemptId]);
 	}
 
 	#[NoAdminRequired]

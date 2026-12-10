@@ -241,6 +241,42 @@ final class ScoringService
 		};
 	}
 
+	/**
+	 * Partial credit shape for display only (scoring stays all-or-nothing):
+	 * a multi-select answer that includes at least one correct option but
+	 * does not equal the correct set. Drives the "Not quite" badge so a
+	 * fully-wrong answer can honestly say "Incorrect" (first-run usability
+	 * spec FM-02). Never true for single/truefalse (binary by nature).
+	 */
+	public function isPartial(string $type, array $payload, mixed $answer): bool
+	{
+		if ($type !== 'multi') {
+			return false;
+		}
+		$selected = [];
+		foreach ((array)$answer as $a) {
+			$selected[] = is_array($a) ? (string)($a['id'] ?? $a['option_id'] ?? '') : (string)$a;
+		}
+		$correctSet = [];
+		foreach ((array)($payload['options'] ?? []) as $opt) {
+			if (is_array($opt) && ($opt['correct'] ?? false) === true) {
+				$correctSet[] = (string)($opt['id'] ?? '');
+			}
+		}
+		if ($correctSet === [] || $selected === []) {
+			return false;
+		}
+		$hits = array_intersect($selected, $correctSet);
+		if ($hits === []) {
+			return false;
+		}
+		$sortedSelected = $selected;
+		$sortedCorrect = $correctSet;
+		sort($sortedSelected);
+		sort($sortedCorrect);
+		return $sortedSelected !== $sortedCorrect;
+	}
+
 	/** @param list<mixed> $items @return list<mixed> */
 	private function seededShuffle(array $items, string $seed): array
 	{

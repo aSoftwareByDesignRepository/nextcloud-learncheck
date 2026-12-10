@@ -664,6 +664,10 @@ class AttemptService
 					$row['response'] = [
 						'id' => (int)$response->getId(),
 						'payload' => json_decode($response->getPayload(), true),
+						// First-run usability FM-02/FM-03 (additive): drives the
+						// partial ("Not quite") vs incorrect ("Incorrect")
+						// badge on the result screen — server-owned verdict.
+						'partial' => $this->scoring->isPartial((string)($row['type'] ?? ''), (array)($row['payload'] ?? []), json_decode($response->getPayload(), true)),
 						'correct' => $response->getCorrect(),
 						'needs_review' => $response->getNeedsReview() === 1,
 						'confidence' => $response->getConfidence(),

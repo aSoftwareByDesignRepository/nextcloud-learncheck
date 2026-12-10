@@ -806,6 +806,73 @@ final class LearningServiceTest extends TestCase
 		$this->assertSame(5, $result['correct']);
 	}
 
+	public function testSubmitDailyCarriesPerQuestionVerdicts(): void
+	{
+		// First-run usability FM-04: results[] must carry correct_answer +
+		// partial per question so both clients render right/wrong feedback,
+		// not only the daily count.
+		$this->seedSubmittedChallenge();
+		$this->gamification->method('hasClientEntry')->willReturn(false);
+		$this->gamification->method('awardClaimed')->willReturn(true);
+		$this->cards->method('applyResult')->willReturn(new \OCA\LearnCheck\Db\Cardstate());
+		$answers = $this->answersFor([1, 2, 3, 4, 5], ['a', 'b', 'a', 'b', 'a']);
+		$result = $this->s->submitDailyChallenge('u1', self::COURSE, $answers);
+		$this->assertCount(5, $result['results']);
+		$byId = [];
+		foreach ($result['results'] as $row) {
+			$byId[(int)$row['question_id']] = $row;
+		}
+		$this->assertTrue($byId[1]['correct']);
+		$this->assertSame('a', $byId[1]['correct_answer']);
+		$this->assertFalse($byId[1]['partial']);
+		$this->assertFalse($byId[2]['correct']);
+		$this->assertSame('a', $byId[2]['correct_answer']);
+		$this->assertFalse($byId[2]['partial']);
+	}
+
+	public function testSubmitDailyMultiPartialSelectionIsFlagged(): void
+	{
+		$payload = json_encode(['options' => [
+			['id' => 'a', 'correct' => true],
+			['id' => 'b'],
+			['id' => 'c', 'correct' => true],
+		]]);
+		$questions = [];
+		for ($i = 1; $i <= 5; $i++) {
+			$questions[] = $this->question($i, 'multi', 1, $payload);
+		}
+		$this->seedPool($questions);
+		$byId = [];
+		foreach ($questions as $q) {
+			$byId[$q->getId()] = $q;
+		}
+		$this->questions->method('findByIds')->willReturnCallback(fn (array $ids) => array_values(array_intersect_key($byId, array_flip($ids))));
+		$this->questions->method('findById')->willReturnCallback(fn (int $id) => $byId[$id] ?? null);
+		$daily = new Daily();
+		$daily->setCourseId(self::COURSE);
+		$daily->setDay((new \DateTimeImmutable('today', new \DateTimeZone('UTC')))->format('Y-m-d'));
+		$daily->setQuestionIds(json_encode([1, 2, 3, 4, 5]));
+		$daily->setSeed('seed-x');
+		$this->dailies->method('findForCourseDay')->willReturn($daily);
+		$this->gamification->method('hasClientEntry')->willReturn(false);
+		$this->gamification->method('awardClaimed')->willReturn(true);
+		$this->cards->method('applyResult')->willReturn(new \OCA\LearnCheck\Db\Cardstate());
+
+		$answers = [1 => ['a'], 2 => ['a', 'c'], 3 => ['b'], 4 => ['c', 'a'], 5 => ['a', 'b', 'c']];
+		$result = $this->s->submitDailyChallenge('u1', self::COURSE, $answers);
+		$byIdResult = [];
+		foreach ($result['results'] as $row) {
+			$byIdResult[(int)$row['question_id']] = $row;
+		}
+		$this->assertTrue($byIdResult[1]['partial']);
+		$this->assertSame(['a', 'c'], $byIdResult[1]['correct_answer']);
+		$this->assertTrue($byIdResult[2]['correct']);
+		$this->assertFalse($byIdResult[2]['partial']);
+		$this->assertFalse($byIdResult[3]['partial']);
+		$this->assertFalse($byIdResult[4]['partial']);
+		$this->assertTrue($byIdResult[5]['partial']);
+	}
+
 	public function testSubmitRejectsNonScoreableQuestions(): void
 	{
 		// freetext without a matching accepted answer → correct null → the
