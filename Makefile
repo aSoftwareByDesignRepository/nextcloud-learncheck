@@ -40,6 +40,7 @@ release: clean
 		rm -rf "$$staging"
 	@$(MAKE) --no-print-directory verify-release
 	@echo "Created $(archive_path)"
+	@bash ../../../scripts/add-app-tree-manifest.sh . $(archive_path)
 
 verify-release:
 	@test -f $(archive_path) || (echo "Error: Run 'make release' first"; exit 1)

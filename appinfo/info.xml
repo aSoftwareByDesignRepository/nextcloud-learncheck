@@ -98,6 +98,7 @@ Etwas holprig, etwas fehlt? Öffnen Sie ein GitHub Issue (https://github.com/aSo
 	</background-jobs>
 	<repair-steps>
 		<pre-migration>
+			<step>OCA\LearnCheck\Repair\VerifyDeployedTree</step>
 			<step>OCA\LearnCheck\Repair\BackupBeforeUpdate</step>
 		</pre-migration>
 		<post-migration>
