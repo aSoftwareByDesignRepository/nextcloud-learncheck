@@ -156,19 +156,59 @@
 @media (forced-colors: active) {
 	.lrc-choice-card { border-color: ButtonBorder; }
 	.lrc-choice-card:has(> input[type="radio"]:checked) { outline: 2px solid Highlight; }
+	.lrc-transfer-dropzone { border-color: ButtonBorder; }
+	.lrc-transfer-dropzone:hover, .lrc-transfer-dropzone.is-dragover { border-color: Highlight; }
 }
-/* NC core pins input[type=file] to width:auto (inputs.css, 0-1-1) — the
-   intrinsic ~320px min-size overflows narrow sheets. check-shell
-   form-controls.css re-pins it at #content.app-* #app-content level (2-2-1)
-   which loads AFTER this file, so the extra .lrc-form-row class hop (2-3-1)
-   is needed for the 100% column width to land regardless of sheet order. */
-#content #app-content .lrc-form-row input[type="file"].lrc-file-input {
-	min-height: 44px;
-	padding: var(--lrc-space-2, 8px);
-	border: 1px dashed var(--lrc-form-border, var(--color-border-maxcontrast, var(--color-border, #c8c8c8)));
+/* Upload affordance: the native file picker chrome reads as an unfinished
+   widget (native_file_input_unstyled), so the visible control is a
+   click/drop zone per the family upload recipe (ticketcheck
+   helpdesk-upload-dropzone). The real input stays in the DOM
+   visually-hidden — label-for and .click() still open the picker and
+   the API layer reads input.files unchanged. */
+#content #app-content .lrc-form-row .lrc-transfer-dropzone {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--lrc-space-1, 4px);
+	min-height: 96px;
+	padding: var(--lrc-space-3, 12px) var(--lrc-space-4, 16px);
+	border: 2px dashed var(--lrc-form-border, var(--color-border-maxcontrast, var(--color-border, #c8c8c8)));
 	border-radius: var(--lrc-radius-md, 8px);
-	width: 100%;
-	box-sizing: border-box;
+	background: var(--color-main-background);
+	color: var(--color-main-text);
+	text-align: center;
+	cursor: pointer;
+	transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out;
+}
+
+#content #app-content .lrc-form-row .lrc-transfer-dropzone:hover,
+#content #app-content .lrc-form-row .lrc-transfer-dropzone.is-dragover {
+	border-color: var(--color-primary-element);
+	background-color: var(--color-background-hover);
+}
+
+#content #app-content .lrc-form-row .lrc-transfer-dropzone:focus-visible {
+	outline: var(--lrc-focus, 3px solid var(--color-primary-element));
+	outline-offset: var(--lrc-focus-offset, 2px);
+}
+
+.lrc-transfer-dropzone__icon {
+	color: var(--color-primary-element);
+}
+
+.lrc-transfer-dropzone__title {
+	font-weight: 600;
+}
+
+.lrc-transfer-dropzone__subtitle {
+	font-size: var(--lrc-fs-sm, 0.875rem);
+	color: var(--color-text-maxcontrast);
+}
+
+.lrc-transfer-dropzone__subtitle--has-file {
+	color: var(--color-main-text);
+	font-weight: 600;
 }
 .lrc-dialog {
 	border: 1px solid var(--color-border, #c8c8c8);
