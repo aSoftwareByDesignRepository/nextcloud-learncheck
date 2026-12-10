@@ -1026,6 +1026,7 @@
 
 	#app-content.lrc-app .table.lrc-table--responsive tbody td .lrc-badge {
 		flex: 0 1 auto;
+		min-width: min-content;
 		white-space: normal;
 		overflow-wrap: break-word;
 	}

@@ -322,20 +322,21 @@ class PageController extends Controller
 
 		$settingsNav = [];
 		if ($role === 'admin') {
-			foreach (['general', 'access', 'gamification', 'ai', 'privacy', 'integrations', 'transfer'] as $s) {
-				$labels = [
-					'general' => $this->l->t('General'),
-					'access' => $this->l->t('Access'),
-					'gamification' => $this->l->t('Gamification'),
-					'ai' => $this->l->t('AI'),
-					'privacy' => $this->l->t('Privacy'),
-					'integrations' => $this->l->t('Integrations'),
-					'transfer' => $this->l->t('Transfer'),
-				];
+			$sections = [
+				'general' => [$this->l->t('General'), 'settings'],
+				'access' => [$this->l->t('Access'), 'lock'],
+				'gamification' => [$this->l->t('Gamification'), 'trophy'],
+				'ai' => [$this->l->t('AI'), 'sparkles'],
+				'privacy' => [$this->l->t('Privacy'), 'shield'],
+				'integrations' => [$this->l->t('Integrations'), 'blocks'],
+				'transfer' => [$this->l->t('Transfer'), 'repeat'],
+			];
+			foreach ($sections as $s => [$label, $icon]) {
 				$settingsNav[] = [
 					'id' => 'settings-' . $s,
-					'label' => $labels[$s] ?? $this->l->t('Settings'),
+					'label' => $label,
 					'href' => $this->urlGenerator->linkToRoute('learncheck.page.settings', ['section' => $s]),
+					'icon' => $icon,
 					'active' => $pageId === 'settings' && ($boot['section'] ?? 'general') === $s,
 				];
 			}
@@ -343,6 +344,7 @@ class PageController extends Controller
 				'id' => 'license',
 				'label' => $this->l->t('License'),
 				'href' => $this->urlGenerator->linkToRoute('learncheck.page.license'),
+				'icon' => 'license',
 				'active' => $pageId === 'license',
 			];
 		}

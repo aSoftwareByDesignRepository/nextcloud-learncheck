@@ -59,6 +59,19 @@ $renderItems = static function (array $items) use ($l): void {
 			<span class="lrc-badge lrc-badge--neutral"><?php p($roleLabel); ?></span>
 		</div>
 	</div>
+	<style nonce="<?php p($_['cspNonce'] ?? ''); ?>">
+	html.lrc-nav-scroll-pending #app-navigation .lrc-nav__body { visibility: hidden; }
+	</style>
+	<script nonce="<?php p($_['cspNonce'] ?? ''); ?>">
+	(function () {
+		try {
+			var saved = Number(sessionStorage.getItem('lrc-nav-menu-scroll'));
+			if (Number.isFinite(saved) && saved > 0) {
+				document.documentElement.classList.add('lrc-nav-scroll-pending');
+			}
+		} catch (e) {}
+	})();
+	</script>
 	<div class="lrc-nav__body">
 		<?php foreach ($navGroups as $i => $group): ?>
 			<?php if ($i > 0): ?><hr class="lrc-nav__divider" role="separator" /><?php endif; ?>
@@ -75,6 +88,64 @@ $renderItems = static function (array $items) use ($l): void {
 			</section>
 		<?php endif; ?>
 	</div>
+	<script nonce="<?php p($_['cspNonce'] ?? ''); ?>">
+	(function () {
+		var KEY = 'lrc-nav-menu-scroll';
+		var root = document.getElementById('app-navigation');
+		var menu = root && root.querySelector('.lrc-nav__body');
+		if (root && menu) {
+			root.addEventListener('click', function (e) {
+				var link = e.target && e.target.closest ? e.target.closest('a') : null;
+				if (!link || !link.closest('.lrc-nav__body')) {
+					return;
+				}
+				try {
+					sessionStorage.setItem(KEY, String(menu.scrollTop || 0));
+				} catch (err) {}
+			}, true);
+		}
+		if (!menu) {
+			document.documentElement.classList.remove('lrc-nav-scroll-pending');
+			return;
+		}
+		var saved = 0;
+		try {
+			saved = Number(sessionStorage.getItem(KEY));
+		} catch (e) {
+			saved = 0;
+		}
+		if (Number.isFinite(saved) && saved > 0) {
+			menu.scrollTop = saved;
+		}
+		// The list has no real height until the shell has finished layout.
+		// Measuring here scrolls the highlighted entry the wrong way.
+		function reveal() {
+			if (menu.dataset.lrcNavScrollReady === '1') {
+				document.documentElement.classList.remove('lrc-nav-scroll-pending');
+				return;
+			}
+			var current = menu.querySelector('a[aria-current="page"]');
+			if (current && typeof current.getBoundingClientRect === 'function') {
+				var view = menu.getBoundingClientRect();
+				var item = current.getBoundingClientRect();
+				if (view && item && view.height > 0 && menu.clientHeight > 0) {
+					if (item.top < view.top) {
+						menu.scrollTop -= (view.top - item.top);
+					} else if (item.bottom > view.bottom) {
+						menu.scrollTop += (item.bottom - view.bottom);
+					}
+				}
+			}
+			menu.dataset.lrcNavScrollReady = '1';
+			document.documentElement.classList.remove('lrc-nav-scroll-pending');
+		}
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', reveal);
+		} else {
+			reveal();
+		}
+	})();
+	</script>
 	<?php if (!empty($_['footerPartial'])): ?>
 		<?php include $_['footerPartial']; ?>
 	<?php endif; ?>
