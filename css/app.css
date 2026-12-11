@@ -1703,6 +1703,12 @@
 	overflow-wrap: anywhere;
 }
 
+.lrc-verdict-row__picked {
+	flex: 0 1 auto;
+	font-size: var(--lrc-fs-sm, 0.875rem);
+	overflow-wrap: anywhere;
+}
+
 .lrc-verdict-row__state {
 	font-weight: 700;
 	font-size: var(--lrc-fs-sm, 0.875rem);
@@ -1716,10 +1722,15 @@
 	color: var(--lrc-danger-fill, var(--color-error));
 }
 
-/* FM-02: correct-answer line inside immediate feedback */
+/* FM-02: correct-answer and own-pick lines inside immediate feedback */
 .lrc-feedback-correct {
 	margin: 0;
 	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.lrc-feedback-picked {
+	margin: 0;
 	overflow-wrap: anywhere;
 }
 

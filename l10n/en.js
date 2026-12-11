@@ -1593,6 +1593,8 @@ OC.L10N.register(
 	"Your role or license does not include this page. Contact your administrator if you believe this is a mistake." : "Your role or license does not include this page. Contact your administrator if you believe this is a mistake.",
 	"Your routine" : "Your routine",
 	"Your wallet" : "Your wallet",
-	"YYYY-MM-DD, today through +2 years" : "YYYY-MM-DD, today through +2 years"
+	"YYYY-MM-DD, today through +2 years" : "YYYY-MM-DD, today through +2 years",
+	"Click to choose a transfer file" : "Click to choose a transfer file",
+	"or drag and drop the .nctransfer file here" : "or drag and drop the .nctransfer file here"
 	}
 );
