@@ -106,7 +106,7 @@
 			el('dl', { class: 'lrc-review-facts' }, [
 				el('div', {}, [el('dt', { text: t('Reported by') }), el('dd', { text: flag.reporter_uid || t('Unknown learner') })]),
 				created ? el('div', {}, [el('dt', { text: t('Reported') }), el('dd', { text: created })]) : null,
-				el('div', { class: 'lrc-review-facts__answer' }, [el('dt', { text: t('Problem') }), el('dd', { text: flag.reason || t('No reason given') })])
+				el('div', { class: 'lrc-review-facts__answer' }, [el('dt', { text: t('Problem') }), el('dd', { text: flag.comment || flag.reason || t('No reason given') })])
 			]),
 			el('div', { class: 'lrc-actions lrc-review-card__actions' }, [edit, resolve])
 		]);

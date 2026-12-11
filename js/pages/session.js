@@ -11,6 +11,9 @@
 		questionStartedAt: Date.now(), loadError: null,
 		confidence: null, confidenceEnabled: false,
 		recall: null, recallRevealed: false,
+		// Learner's just-submitted answer (AC-2.1/AC-6.1: feedback and the
+		// report context line name the pick explicitly).
+		lastAnswer: null,
 		// First-run usability FM-01: attempt projection (course/pass/intro
 		// data) and whether the session intro card was dismissed.
 		attempt: null, introDone: false
@@ -31,7 +34,11 @@
 	}
 
 	function passMarkLine(a) {
-		if (!a || a.pass_percent === null || a.pass_percent === undefined) return null;
+		if (!a) return null;
+		// FM-03 failure mode: a legacy attempt whose config carries no
+		// pass_percent (null/undefined) still renders the no-threshold
+		// sentence next to any verdict — never a bare verdict, and never
+		// a fabricated number. Number(null/undefined) coerces to 0 below.
 		var pass = Number(a.pass_percent) || 0;
 		if (pass > 0) return t('Pass mark: %s', [fmtPct(pass)]);
 		return t('No pass mark set for this course');
@@ -65,6 +72,12 @@
 		}
 		if (q.type === 'ordering') {
 			return (Array.isArray(answer) ? answer : [answer]).map(text).join(' → ');
+		}
+		// freetext/numeric answers travel as {text: "…"} — never render the
+		// object itself ("[object Object]") as the learner's answer.
+		if (answer && typeof answer === 'object' && !Array.isArray(answer)) {
+			if (answer.text !== undefined) return text(answer.text);
+			if (answer.value !== undefined) return text(answer.value);
 		}
 		return text(answer);
 	}
@@ -290,6 +303,12 @@
 			var correctText = fmtCorrectValue(curQ, r.correct_answer);
 			if (correctText !== '') box.appendChild(el('p', { class: 'lrc-feedback-correct', text: t('Correct answer') + ': ' + correctText }));
 		}
+		// AC-2.1: on a wrong/partial answer the learner's own pick is named
+		// in the callout itself, not only by a ticked control above it.
+		if (!r.feedback_deferred && r.correct === false && curQ && state.lastAnswer !== null && state.lastAnswer !== undefined) {
+			var pickedText = fmtAnswer(curQ, state.lastAnswer);
+			if (pickedText !== '') box.appendChild(el('p', { class: 'lrc-feedback-picked', text: t('Your answer') + ': ' + pickedText }));
+		}
 		if (r.mnemonic) box.appendChild(el('p', { class: 'lrc-hint', text: r.mnemonic }));
 		var optionFeedback = optionFeedbackList(r.option_feedback);
 		if (optionFeedback) box.appendChild(optionFeedback);
@@ -470,7 +489,7 @@
 				if (last) finish();
 				else {
 					state.idx++; state.answered = false; state.feedback = null; state.questionStartedAt = Date.now();
-					state.confidence = null; state.recall = null; state.recallRevealed = false;
+					state.confidence = null; state.recall = null; state.recallRevealed = false; state.lastAnswer = null;
 					lastSelected = null;
 					render();
 				}
@@ -532,6 +551,7 @@
 			state.answering = false;
 			state.answered = true;
 			state.feedback = r || {};
+			state.lastAnswer = collected.answer;
 			render();
 		}).catch(function (e) {
 			state.answering = false;
@@ -543,20 +563,29 @@
 	// FM-06: reporting happens in context — the dialog names the course and
 	// the question, asks for a category, and requires a short description.
 	// The entry lands in the existing review queue via the flag endpoint
-	// (category rides along as a reason prefix; no new table/endpoint).
+	// (category stored as the flag reason token, description as comment).
 	function reportQuestion(q, btn) {
 		var stem = text(q.stem);
 		if (stem.length > 140) stem = stem.slice(0, 140) + '…';
 		var contextParts = [];
 		if (state.attempt && state.attempt.course_title) contextParts.push(state.attempt.course_title);
 		contextParts.push(stem);
+		// AC-6.1: the context line the learner sees names course, question
+		// and (once answered) their own pick — no ID typing anywhere.
+		if (state.answered && state.lastAnswer !== null && state.lastAnswer !== undefined) {
+			var picked = fmtAnswer(q, state.lastAnswer);
+			if (picked.length > 140) picked = picked.slice(0, 140) + '…';
+			if (picked !== '') contextParts.push(t('Your answer') + ': ' + picked);
+		}
 		var category = el('select', { class: 'lrc-input', id: 'lrc-report-category' }, [
 			el('option', { value: 'unclear', text: t('Question is unclear') }),
 			el('option', { value: 'wrong', text: t('Answer is wrong') }),
 			el('option', { value: 'technical', text: t('Technical problem') })
 		]);
 		var reason = el('textarea', {
-			class: 'lrc-input', id: 'lrc-report-reason', rows: '4',
+			// name="reason" so server field errors inline-mark this textarea
+			// (shared renderer selects [name=reason] / [data-field=reason]).
+			class: 'lrc-input', id: 'lrc-report-reason', name: 'reason', rows: '4',
 			placeholder: t('What is wrong with this question?')
 		});
 		var err = el('p', { class: 'lrc-field-error', role: 'alert', hidden: 'hidden', text: t('Please describe the problem in a short sentence.') });
@@ -580,15 +609,20 @@
 					return false;
 				}
 				var payload = { question_id: q.question_id, reason: val, category: category.value };
-				LRC.api('/questions/' + q.question_id + '/report', { method: 'POST', json: payload })
+				// Return the promise: openDialog keeps the dialog (and the
+				// typed text) open on rejection and routes the error itself
+				// — closing first would silently lose the report text on a
+				// failed submit (FM-06 failure mode).
+				// NOTE: the flag endpoint is /flag (reviewApi#flag) — a
+				// /report sibling never existed; the old call 404'd and
+				// every learner report was silently lost (found 2026-12-11).
+				return LRC.api('/questions/' + q.question_id + '/flag', { method: 'POST', json: payload })
 					.then(function () {
 						q._flagged = true;
 						btn.disabled = true;
 						btn.textContent = t('Question reported');
-						LRC.toast(t('Report sent. Thank you!'), 'success');
-					})
-					.catch(LRC.handleError);
-				return true;
+						LRC.toast(t('Report sent. Thank you! Your question is saved for review.'), 'success');
+					});
 			}
 		});
 	}
@@ -825,7 +859,7 @@
 		var passed = a.passed ? t('Passed') : t('Not passed');
 		var summary = el('div', { class: 'lrc-result-summary' }, [
 			el('h2', { text: t('Session complete') }),
-			el('p', { class: 'lrc-result-score', text: t('Accuracy') + ': ' + fmtPct(score) + ' — ' + passed + ' · ' + String(total) + ' ' + t('questions') }),
+			el('p', { class: 'lrc-result-score', text: t('Accuracy') + ': ' + fmtPct(score) + ' — ' + passed + ' · ' + String(total) + ' ' + (total === 1 ? t('question') : t('questions')) }),
 			el('p', { class: 'lrc-hint', text: t('Time') + ': ' + LRC.fmtDateTime(a.submitted_at || a.finished_at || a.completed_at) })
 		]);
 		// FM-03/MH-06/NN-05: a verdict never stands without its threshold.
@@ -929,7 +963,7 @@
 		qHost.textContent = ''; nav.textContent = '';
 		var card = el('div', { class: 'lrc-card lrc-session-intro' });
 		card.appendChild(el('h2', { class: 'lrc-session-intro__title', text: title }));
-		card.appendChild(el('p', { class: 'lrc-hint', text: String(state.questions.length) + ' ' + t('questions') }));
+		card.appendChild(el('p', { class: 'lrc-hint', text: String(state.questions.length) + ' ' + (state.questions.length === 1 ? t('question') : t('questions')) }));
 		var passLine = passMarkLine(a);
 		if (passLine) card.appendChild(el('p', { class: 'lrc-hint', text: passLine }));
 		if (a.deadline_at) card.appendChild(el('p', { class: 'lrc-hint', text: t('Time') + ': ' + LRC.fmtDateTime(a.deadline_at) }));

@@ -45,6 +45,15 @@ class QflagMapper extends LrcMapper
 		}
 	}
 
+	public function countRecentByUser(string $uid, \DateTimeInterface $since): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('id'))->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($uid)))
+			->andWhere($qb->expr()->gt('created_at', $qb->createNamedParameter($since->format('Y-m-d H:i:s'))));
+		return (int)$qb->executeQuery()->fetchOne();
+	}
+
 	public function countByPool(int $poolId): int
 	{
 		$qb = $this->db->getQueryBuilder();

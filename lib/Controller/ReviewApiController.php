@@ -23,6 +23,10 @@ use OCP\IUserSession;
  */
 class ReviewApiController extends ApiController
 {
+	/** Minimal flag throttle (spec A-04): 10 new flags per user per hour. */
+	private const FLAG_RATE_LIMIT = 10;
+	private const FLAG_RATE_WINDOW_SECONDS = 3600;
+
 	public function __construct(
 		IRequest $request,
 		IUserSession $userSession,
@@ -83,18 +87,33 @@ class ReviewApiController extends ApiController
 		if ($existing !== null) {
 			return $this->json(['ok' => true, 'flag_id' => $existing->getId()]);
 		}
+		$since = (new \DateTime())->modify('-' . self::FLAG_RATE_WINDOW_SECONDS . ' seconds');
+		if ($this->qflags->countRecentByUser($this->uid(), $since) >= self::FLAG_RATE_LIMIT) {
+			throw new \OCA\LearnCheck\Exception\RateLimitedException('rate_limited', 'Too many reports — please wait a moment and try again.');
+		}
+		// FM-06: the free text is required — an empty/whitespace-only
+		// report must never enter the review queue (server-side, not only
+		// the web dialog's client-side check). Checked after the
+		// idempotent re-flag return above, so re-flagging stays harmless.
+		$rawReason = trim($this->strParam('reason'));
+		if ($rawReason === '') {
+			throw new \OCA\LearnCheck\Exception\ValidationException(['reason' => 'Please describe the problem in a short sentence.']);
+		}
 		$flag = new Qflag();
 		$flag->setQuestionId($questionId);
 		$flag->setUserId($this->uid());
-		// First-run usability FM-06 (additive, no schema change): an
-		// allowlisted category rides as a reason prefix so the review
-		// queue can triage without a new column. Unknown values drop.
+		// First-run usability FM-06 (additive, no schema change): the
+		// allowlisted category is the short `reason` token (VARCHAR 32 —
+		// the column was sized for a token, not free text; stuffing the
+		// 2000-char text in there 500'd every report insert) and the
+		// learner's free text goes to the existing TEXT `comment` column
+		// the schema always carried for it. Unknown categories drop to
+		// the neutral 'report' token.
 		$category = $this->strParam('category');
-		$reason = substr($this->strParam('reason'), 0, 2000);
-		if (in_array($category, ['unclear', 'wrong', 'technical'], true)) {
-			$reason = substr($category . ': ' . $reason, 0, 2000);
-		}
-		$flag->setReason($reason);
+		$flag->setReason(
+			in_array($category, ['unclear', 'wrong', 'technical'], true) ? $category : 'report'
+		);
+		$flag->setComment(mb_substr($rawReason, 0, 2000));
 		$flag->setStatus('open');
 		$flag->setCreatedAt(new \DateTime());
 		$flag = $this->qflags->insert($flag);
@@ -115,6 +134,7 @@ class ReviewApiController extends ApiController
 				'question_type' => $question?->getType(),
 				'reporter_uid' => $f->getUserId(),
 				'reason' => $f->getReason(),
+				'comment' => $f->getComment(),
 				'status' => $f->getStatus(),
 				'created_at' => $f->getCreatedAt()?->format(\DateTime::ATOM),
 			];

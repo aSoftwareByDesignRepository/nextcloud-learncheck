@@ -18,8 +18,17 @@
 - Circle and guest assignment targeting plus obligation escalation, tasks and completion activity
 - Configuration transfer packs for test-to-production migration
 
+### Added — first-run usability
+
+- First-run usability pass: honest feedback states, orientation cues and plain-language copy across the learner's first session, on web and companion
+- Content-flagging endpoint is now rate-limited per user (429 via the family throttle), closing the A-04 gap
+- Session results always show their pass-mark sentence (including "no pass mark set" for legacy attempts); feedback names your own answer next to the correct one; companion sessions start with an intro card and never score stripped online payloads locally
+
 ### Fixed
 
+- Web content-flagging now reaches the real report endpoint (the first-run
+  wiring called a route that did not exist and failed with 404), and over-long
+  flag reasons are validated instead of overflowing the storage column (500)
 - Session-plan/blueprint/mastery endpoints NFR breaches at 5k-question scale
   (shared course-structure scan, lean row reads, removed O(links×questions) mapping)
 - Structured logs for validation failures and mastery rebuild start/finish
@@ -27,6 +36,7 @@
 - Offline sync access is enforced before consuming companion events
 - Streak accounting uses user-local activity days, goal completion and timezone-safe team reads
 - Completion proofs are never issued for courses without required work
+- Web "Report question" now reaches the review queue: it called a nonexistent endpoint (404) and stored free text in a 32-char column (500); failed submits keep the dialog and typed text, and empty reports are rejected
 
 ### Security / validation
 
