@@ -1602,5 +1602,6 @@
 		"Your routine": "Your routine",
 		"Your wallet": "Your wallet",
 		"YYYY-MM-DD, today through +2 years": "YYYY-MM-DD, today through +2 years"
-	}
+	},
+	"pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -1587,5 +1587,5 @@
 		"Your wallet": "A sua carteira",
 		"YYYY-MM-DD, today through +2 years": "AAAA-MM-DD, de hoje a +2 anos"
 	},
-	"pluralForm": "nplurals=2; plural=(n > 1);"
+	"pluralForm": "nplurals=2; plural=(n != 1);"
 }
