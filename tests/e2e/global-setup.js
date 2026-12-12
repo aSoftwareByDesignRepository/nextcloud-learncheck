@@ -89,8 +89,8 @@ module.exports = async function globalSetup() {
 		// input events settle; clicking before the enabled flip retries forever.
 		await submitButton.waitFor({ state: 'visible', timeout: 15000 });
 		await page.waitForFunction(
-			(el) => el && !el.disabled,
-			await submitButton.elementHandle(),
+			() => Array.from(document.querySelectorAll('button[type="submit"], input[type="submit"]')).some((el) => !el.disabled),
+			undefined,
 			{ timeout: 15000 },
 		);
 		await submitButton.click();

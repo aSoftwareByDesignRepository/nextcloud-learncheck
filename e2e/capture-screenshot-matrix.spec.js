@@ -78,9 +78,14 @@ async function loginAs(browser, credentials) {
 	await page.locator('input#password, input[name="password"]').first().fill(credentials.password);
 	const submit = page.locator('button[type="submit"], input[type="submit"]').first();
 	await submit.waitFor({ state: 'visible', timeout: 15_000 });
-	await page.waitForFunction((el) => el && !el.disabled, await submit.elementHandle(), { timeout: 15_000 });
+	await page.waitForFunction(
+		() => Array.from(document.querySelectorAll('button[type="submit"], input[type="submit"]')).some((el) => !el.disabled),
+		undefined,
+		{ timeout: 15_000 },
+	);
+	await page.waitForTimeout(500);
 	await submit.click();
-	await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 30_000 });
+	await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 90_000 });
 	await page.evaluate(async () => {
 		const token = (typeof window.OC !== 'undefined' && window.OC.requestToken)
 			|| document.querySelector('head[data-requesttoken]')?.getAttribute('data-requesttoken')
@@ -169,7 +174,7 @@ const settleSelectors = {
 	'settings-integrations': ['.lrc-settings form', '.lrc-settings input', '.lrc-settings select'],
 	'settings-transfer': ['#lrc-transfer-file', '#lrc-transfer-export-card'],
 	'license': ['.lrc-license', '.lrc-license-section', '#lrc-main-content'],
-	'session': ['#lrc-session-form', '#lrc-session-question .lrc-question', '#lrc-session-result'],
+	'session': ['#lrc-session-form', '#lrc-session-question .lrc-session-intro', '#lrc-session-question .lrc-question', '#lrc-session-result'],
 	'flashcards': ['#lrc-fc-card .lrc-flashcard', '#lrc-fc-card > *', '#lrc-fc-done'],
 	'public-share': ['#lrc-ps-question .lrc-question', '#lrc-ps-question > *', '#lrc-ps-result'],
 	'verify-invalid': ['.lrc-verify .lrc-card'],
@@ -206,6 +211,13 @@ async function captureCell(browser, surface, state, viewport, dark) {
 		}
 		const selector = await waitForFirstVisible(page, settleSelectors[surface.id] || ['#lrc-main-content', 'main']);
 		expect(selector, `${surface.id} did not render a known surface marker`).toBeTruthy();
+		if (surface.id === 'session') {
+			const introStart = page.locator('.lrc-session-intro .lrc-btn--primary').first();
+			if (await introStart.isVisible().catch(() => false)) {
+				await introStart.click();
+				await expect(page.locator('#lrc-session-form')).toBeVisible({ timeout: 10_000 });
+			}
+		}
 		if (['course', 'practice', 'learn'].includes(surface.id)) {
 			await expect(page.locator('#lrc-course-summary')).toContainText(seed.mark);
 		}
@@ -334,6 +346,42 @@ for (const surface of manifest.surfaces) {
 	}
 }
 
+test('field error render proof desktop', async ({ browser }) => {
+	test.setTimeout(MATRIX_TIMEOUT);
+	const context = await browser.newContext({ storageState: seed.storageState, viewport: { width: 1280, height: 800 } });
+	const page = await context.newPage();
+	try {
+		await page.goto(`${APP}/author`, { waitUntil: 'domcontentloaded' });
+		await expect(page.locator('.lrc-author')).toBeVisible({ timeout: 20_000 });
+		await page.locator('#lrc-new-course').click();
+		await expect(page.locator('#lrc-new-title-error')).toBeVisible();
+		await expect(page.locator('#lrc-new-title')).toHaveAttribute('aria-invalid', 'true');
+		await page.screenshot({ path: path.join(OUT, 'lrc-field-error-author-empty-title-desktop.png'), fullPage: false });
+	} finally {
+		await context.close().catch(() => {});
+	}
+});
+
+test('open dialog render proof desktop', async ({ browser }) => {
+	test.setTimeout(MATRIX_TIMEOUT);
+	const context = await browser.newContext({ storageState: seed.storageState, viewport: { width: 1280, height: 800 } });
+	const page = await context.newPage();
+	try {
+		await page.goto(`${APP}/author/course/${seed.courseId}`, { waitUntil: 'domcontentloaded' });
+		await expect(page.locator('.lrc-author-course')).toBeVisible({ timeout: 20_000 });
+		await expect(page.locator(`[data-pool-id="${seed.poolId}"]`)).toBeVisible({ timeout: 20_000 });
+		await page.locator(`[data-pool-id="${seed.poolId}"] [data-action="edit-pool"]`).click();
+		const dialog = page.locator('dialog.lrc-dialog').last();
+		await expect(dialog).toBeVisible();
+		await expect(dialog.locator('input[name="title"]')).toBeVisible();
+		await page.screenshot({ path: path.join(OUT, 'lrc-dialog-pool-edit-open-desktop.png'), fullPage: false });
+		await page.keyboard.press('Escape');
+		await expect(dialog).toBeHidden();
+	} finally {
+		await context.close().catch(() => {});
+	}
+});
+
 for (const width of [320, 1280]) {
 	test(`native file input rendered proof ${width}`, async ({ browser }) => {
 		test.setTimeout(MATRIX_TIMEOUT);
@@ -342,56 +390,85 @@ for (const width of [320, 1280]) {
 		try {
 			await page.goto(`${APP}/settings/transfer`, { waitUntil: 'domcontentloaded' });
 			const input = page.locator('#lrc-transfer-file');
-			await expect(input).toBeVisible({ timeout: 20_000 });
-			await input.scrollIntoViewIfNeeded();
+			const zone = page.locator('#lrc-transfer-dropzone');
+			await expect(input).toBeAttached({ timeout: 20_000 });
+			await expect(zone).toBeVisible({ timeout: 20_000 });
+			await zone.scrollIntoViewIfNeeded();
 			await page.waitForTimeout(250);
-			const metrics = await input.evaluate((el) => {
+			const metrics = await zone.evaluate((el) => {
+				const inputEl = document.querySelector('#lrc-transfer-file');
+				const inputCs = inputEl ? getComputedStyle(inputEl) : null;
+				const inputRect = inputEl ? inputEl.getBoundingClientRect() : null;
 				const cs = getComputedStyle(el);
-				const pseudo = getComputedStyle(el, '::file-selector-button');
 				const row = el.closest('.lrc-form-row');
 				const rowCs = row ? getComputedStyle(row) : null;
 				const r = el.getBoundingClientRect();
 				const rowRect = row.getBoundingClientRect();
 				return {
-					input: { x: r.x, width: r.width, height: r.height, bottom: r.bottom },
-					rowWidth: rowRect.width,
+					input: inputEl && inputRect ? {
+						width: inputRect.width,
+						height: inputRect.height,
+						position: inputCs.position,
+						clip: inputCs.clip,
+						overflow: inputCs.overflow,
+						className: inputEl.className,
+					} : null,
+					zone: { x: r.x, width: r.width, height: r.height, bottom: r.bottom },
 					rowContentWidth: rowRect.width - parseFloat(rowCs.paddingLeft) - parseFloat(rowCs.paddingRight),
 					rowX: rowRect.x,
 					display: cs.display,
-					alignItems: cs.alignItems,
-					boxSizing: cs.boxSizing,
+					minHeight: parseFloat(cs.minHeight),
 					borderStyle: cs.borderStyle,
-					pseudo: {
-						minHeight: parseFloat(pseudo.minHeight),
-						paddingInlineStart: parseFloat(pseudo.paddingInlineStart),
-						borderWidth: parseFloat(pseudo.borderWidth),
-						borderRadius: parseFloat(pseudo.borderTopLeftRadius),
-						fontWeight: Number(pseudo.fontWeight),
-						cursor: pseudo.cursor,
-					},
+					borderWidth: parseFloat(cs.borderWidth),
+					cursor: cs.cursor,
+					role: el.getAttribute('role'),
+					tabIndex: el.tabIndex,
+					ariaLabelledby: el.getAttribute('aria-labelledby'),
+					ariaDescribedby: el.getAttribute('aria-describedby'),
+					labelFor: document.querySelector('#lrc-transfer-file-label')?.getAttribute('for'),
+					liveRegion: document.querySelector('#lrc-transfer-file-name')?.getAttribute('aria-live'),
 					viewportOverflow: document.documentElement.scrollWidth - window.innerWidth,
 				};
 			});
-			expect(metrics.display).toBe('inline-flex');
-			expect(metrics.alignItems).toBe('center');
-			expect(metrics.boxSizing).toBe('border-box');
-			expect(metrics.borderStyle).not.toBe('none');
-			expect(metrics.input.height).toBeGreaterThanOrEqual(44);
-			expect(metrics.input.height).toBeLessThanOrEqual(64);
-			expect(metrics.input.width).toBeGreaterThan(metrics.rowContentWidth - 3);
-			expect(metrics.input.width).toBeLessThanOrEqual(metrics.rowContentWidth + 3);
-			expect(metrics.input.x).toBeGreaterThanOrEqual(metrics.rowX - 1);
-			expect(metrics.input.x + metrics.input.width).toBeLessThanOrEqual(width + 1);
+			expect(metrics.input).toBeTruthy();
+			expect(metrics.input.className).toContain('lrc-visually-hidden');
+			expect(metrics.input.position).toBe('absolute');
+			expect(metrics.input.width).toBeLessThanOrEqual(2);
+			expect(metrics.input.clip).not.toBe('auto');
+			expect(['hidden', 'clip']).toContain(metrics.input.overflow);
+			expect(metrics.display).toBe('flex');
+			expect(metrics.minHeight).toBeGreaterThanOrEqual(44);
+			expect(metrics.borderStyle).toContain('dashed');
+			expect(metrics.borderWidth).toBeGreaterThanOrEqual(1);
+			expect(metrics.cursor).toBe('pointer');
+			expect(metrics.role).toBe('button');
+			expect(metrics.tabIndex).toBe(0);
+			expect(metrics.labelFor).toBe('lrc-transfer-file');
+			expect(metrics.ariaLabelledby).toBe('lrc-transfer-file-label');
+			expect(metrics.ariaDescribedby).toBe('lrc-transfer-file-name');
+			expect(metrics.liveRegion).toBe('polite');
+			expect(metrics.zone.width).toBeGreaterThan(metrics.rowContentWidth - 3);
+			expect(metrics.zone.width).toBeLessThanOrEqual(metrics.rowContentWidth + 3);
+			expect(metrics.zone.x).toBeGreaterThanOrEqual(metrics.rowX - 1);
+			expect(metrics.zone.x + metrics.zone.width).toBeLessThanOrEqual(width + 1);
 			expect(metrics.viewportOverflow).toBeLessThanOrEqual(1);
-			expect(metrics.pseudo.minHeight).toBeGreaterThanOrEqual(44);
-			expect(metrics.pseudo.paddingInlineStart).toBeGreaterThanOrEqual(10);
-			expect(metrics.pseudo.borderWidth).toBeGreaterThanOrEqual(1);
-			expect(metrics.pseudo.borderRadius).toBeGreaterThanOrEqual(4);
-			expect(metrics.pseudo.fontWeight).toBeGreaterThanOrEqual(600);
-			expect(metrics.pseudo.cursor).toBe('pointer');
 			const below = await page.locator('#lrc-transfer-import-passphrase').boundingBox();
 			expect(below).toBeTruthy();
-			expect(metrics.input.bottom).toBeLessThanOrEqual(below.y + 1);
+			expect(metrics.zone.bottom).toBeLessThanOrEqual(below.y + 1);
+			await input.evaluate((el) => {
+				el.__lrcMatrixClicks = 0;
+				el.click = () => { el.__lrcMatrixClicks += 1; };
+			});
+			await zone.click();
+			await zone.press('Enter');
+			expect(await input.evaluate((el) => el.__lrcMatrixClicks)).toBe(2);
+			await input.setInputFiles({
+				name: 'matrix-proof.nctransfer',
+				mimeType: 'application/json',
+				buffer: Buffer.from('{"ok":true}', 'utf8'),
+			});
+			await expect(page.locator('#lrc-transfer-file-name')).toContainText('matrix-proof.nctransfer');
+			await expect(page.locator('#lrc-transfer-file-name')).toHaveClass(/lrc-transfer-dropzone__subtitle--has-file/);
 			await page.screenshot({ path: path.join(OUT, `lrc-native-file-input-rendered-${width}.png`), fullPage: false });
 		} finally {
 			await context.close().catch(() => {});
