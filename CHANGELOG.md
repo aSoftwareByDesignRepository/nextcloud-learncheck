@@ -23,6 +23,7 @@
 - First-run usability pass: honest feedback states, orientation cues and plain-language copy across the learner's first session, on web and companion
 - Content-flagging endpoint is now rate-limited per user (429 via the family throttle), closing the A-04 gap
 - Session results always show their pass-mark sentence (including "no pass mark set" for legacy attempts); feedback names your own answer next to the correct one; companion sessions start with an intro card and never score stripped online payloads locally
+- Course name stays visible mid-session: the web question status line and result heading carry "Course · Question x / n" / "Course · Session complete", and companion Exam/Result headers name their entity instead of bare system words
 
 ### Fixed
 

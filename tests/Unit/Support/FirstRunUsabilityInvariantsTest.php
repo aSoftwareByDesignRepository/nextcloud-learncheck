@@ -38,6 +38,17 @@ final class FirstRunUsabilityInvariantsTest extends TestCase
 
 		$session = $this->src('js/pages/session.js');
 		self::assertStringContainsString("a.course_title ? a.course_title + ' · '", $session);
+		// Mid-session the status line still names the course (return-after-break
+		// orientation, tester follow-up 2026-12-12) and the result heading
+		// keeps it too — never a bare "Question x / n" / "Session complete".
+		self::assertStringContainsString("(courseTitle ? courseTitle + ' · ' : '')", $session);
+		self::assertStringContainsString("a.course_title ? a.course_title + ' · ' + t('Session complete')", $session);
+
+		$navigator = $this->src('../../../mobile/learncheck/src/navigation/RootNavigator.tsx');
+		// Companion parity: every session-family screen header names its
+		// entity (Session: course, Exam: module, Result: course).
+		self::assertStringContainsString("route.params.courseTitle", $navigator);
+		self::assertStringContainsString("route.params.title", $navigator);
 	}
 
 	/** (b) No rendered control from the first-run fix set lacks a handler/effect. */

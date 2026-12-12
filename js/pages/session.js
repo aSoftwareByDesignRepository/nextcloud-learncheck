@@ -431,7 +431,8 @@
 			]));
 			return;
 		}
-		status.textContent = t('Question') + ' ' + (state.idx + 1) + ' / ' + state.questions.length;
+		var courseTitle = (state.attempt && state.attempt.course_title) ? state.attempt.course_title : null;
+		status.textContent = (courseTitle ? courseTitle + ' · ' : '') + t('Question') + ' ' + (state.idx + 1) + ' / ' + state.questions.length;
 		var heading = el('h2', { class: 'lrc-question__stem', text: q.stem, tabindex: '-1' });
 		qHost.appendChild(heading);
 		var recallGate = q.recall_first === true && !state.recallRevealed && !state.answered;
@@ -858,7 +859,7 @@
 		var total = questions.length;
 		var passed = a.passed ? t('Passed') : t('Not passed');
 		var summary = el('div', { class: 'lrc-result-summary' }, [
-			el('h2', { text: t('Session complete') }),
+			el('h2', { text: a.course_title ? a.course_title + ' · ' + t('Session complete') : t('Session complete') }),
 			el('p', { class: 'lrc-result-score', text: t('Accuracy') + ': ' + fmtPct(score) + ' — ' + passed + ' · ' + String(total) + ' ' + (total === 1 ? t('question') : t('questions')) }),
 			el('p', { class: 'lrc-hint', text: t('Time') + ': ' + LRC.fmtDateTime(a.submitted_at || a.finished_at || a.completed_at) })
 		]);
