@@ -14,6 +14,7 @@ use OCA\LearnCheck\Db\Pool;
 use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\ResponseMapper;
 use OCA\LearnCheck\Db\SynceventMapper;
+use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Service\AccessControlService;
 use OCA\LearnCheck\Service\AttemptService;
 use OCA\LearnCheck\Service\CardStateService;
@@ -410,6 +411,55 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertCount(2, $data['questions']);
 		$this->assertSame(2, $data['pack_policy']['max_questions']);
 		$this->assertTrue($data['pack_policy']['truncated']);
+	}
+
+	public function testOfflineDisabledPackAndSyncUseCapabilityDenialNotLicenseContract(): void
+	{
+		$request = $this->createMock(IRequest::class);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('learner1');
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+		$settings = $this->createMock(SettingsService::class);
+		$settings->method('isOfflineSyncAllowed')->willReturn(false);
+
+		$controller = new CompanionApiController(
+			$request,
+			$session,
+			$this->createMock(AccessControlService::class),
+			$this->createMock(CourseService::class),
+			$this->createMock(QuestionService::class),
+			$this->createMock(CardStateService::class),
+			$this->createMock(AttemptService::class),
+			$this->createMock(GamificationService::class),
+			$this->createMock(ObligationService::class),
+			$this->createMock(ModuleService::class),
+			$this->createMock(LicenseService::class),
+			$settings,
+			$this->createMock(SynceventMapper::class),
+			$this->createMock(ResponseMapper::class),
+			$this->createMock(PreferenceService::class),
+			$this->createMock(IDBConnection::class),
+			$this->createMock(MediaMapper::class),
+			$this->createMock(ObjectiveService::class),
+			$this->createMock(MasteryProjectionService::class),
+			$this->createMock(SessionPlanService::class),
+		);
+
+		foreach ([
+			static fn () => $controller->pack(7),
+			static fn () => $controller->packVersion(7),
+			static fn () => $controller->sync(),
+		] as $call) {
+			try {
+				$call();
+				$this->fail('expected offline_disabled DomainException');
+			} catch (DomainException $e) {
+				$this->assertSame(DomainException::class, get_class($e));
+				$this->assertSame('offline_disabled', $e->getErrorCode());
+				$this->assertSame(403, $e->getHttpStatus());
+			}
+		}
 	}
 
 

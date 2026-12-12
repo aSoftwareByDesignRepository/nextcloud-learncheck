@@ -148,8 +148,13 @@ final class LicenseServiceTest extends TestCase
 	public function testCompanionGateThrowsWithoutLicense(): void
 	{
 		$this->settings->method('get')->willReturn('');
-		$this->expectException(LicenseException::class);
-		$this->service()->assertCompanionAccess();
+		try {
+			$this->service()->assertCompanionAccess();
+			self::fail('expected LicenseException');
+		} catch (LicenseException $e) {
+			self::assertSame('license_required', $e->getErrorCode());
+			self::assertSame(402, $e->getHttpStatus());
+		}
 	}
 
 	public function testCompanionGateThrowsOnExpired(): void
@@ -160,6 +165,7 @@ final class LicenseServiceTest extends TestCase
 			self::fail('expected LicenseException');
 		} catch (LicenseException $e) {
 			self::assertSame('license_expired', $e->getErrorCode());
+			self::assertSame(402, $e->getHttpStatus());
 		}
 	}
 

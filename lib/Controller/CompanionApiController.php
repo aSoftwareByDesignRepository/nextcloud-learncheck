@@ -25,7 +25,7 @@ use OCA\LearnCheck\Service\QuestionService;
 use OCA\LearnCheck\Service\SessionPlanService;
 use OCA\LearnCheck\Service\SettingsService;
 use OCA\LearnCheck\Exception\CompanionUnauthorizedException;
-use OCA\LearnCheck\Exception\LicenseException;
+use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Support\RecallMetadata;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -133,7 +133,7 @@ class CompanionApiController extends Controller
 	private function requireOfflinePackAccess(): void
 	{
 		if (!$this->settings->isOfflineSyncAllowed()) {
-			throw new LicenseException('offline_disabled', 'Offline sync disabled on this instance', 403);
+			throw new DomainException('offline_disabled', 'Offline sync disabled on this instance', 403);
 		}
 	}
 
