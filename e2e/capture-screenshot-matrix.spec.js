@@ -230,6 +230,11 @@ async function captureCell(browser, surface, state, viewport, dark) {
 			const textCenter = optionText.y + optionText.height / 2;
 			expect(Math.abs(correctCenter - textCenter), 'desktop option correctness control aligns with its answer input').toBeLessThanOrEqual(8);
 		}
+		if (surface.id === 'author') {
+			const stateProof = page.locator(state === 'empty' ? '#lrc-author-empty' : '#lrc-author-list .lrc-author-course-card').first();
+			await expect(stateProof).toBeVisible({ timeout: 10_000 });
+			await stateProof.scrollIntoViewIfNeeded();
+		}
 		await page.waitForTimeout(650);
 		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 		expect(overflow, `${surface.id} ${state} ${viewport.name} has horizontal overflow`).toBeLessThanOrEqual(1);
