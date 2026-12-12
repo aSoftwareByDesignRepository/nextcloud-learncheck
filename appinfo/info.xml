@@ -16,13 +16,13 @@ Run learning and mandatory training inside your own Nextcloud: authors build cou
 
 ## Why teams install it
 
-- **Real training paths**: courses with ordered modules — lessons, quiz checkpoints and exam gates — including sequential unlocking and minimum dwell time for compliance lessons
+- **Real training paths**: courses with ordered modules, lessons, quiz checkpoints and exam gates, including sequential unlocking and minimum dwell time for compliance lessons
 - **Certificates that verify**: passed exams issue signed certificates with QR code, public verify link, validity periods and digital acknowledgement of the training content
 - **Assignments with teeth**: target users, groups, circles or teams, set availability windows and annual recurrence, get reminded before due dates and an escalation trail after them
-- **Compliance matrix + reports**: who is done, in progress or overdue — exportable, plus pool health for authors and a personal learning transcript for every learner
+- **Compliance matrix + reports**: who is done, in progress or overdue, exportable, plus pool health for authors and a personal learning transcript for every learner
 - **Learning that sticks**: flashcards with spaced repetition, practice quizzes with explanations, a readiness score and weak-spot sessions
-- **Fun as a switch**: streaks, XP, badges and opt-in pseudonym leaderboards — every gamification element can be switched off per instance, course or user
-- **AI assists authors, never learners**: optional question drafting and review assist through your instance's own AI provider — off by default, role- and license-gated, drafts only
+- **Fun as a switch**: streaks, XP, badges and opt-in pseudonym leaderboards, every gamification element can be switched off per instance, course or user
+- **AI assists authors, never learners**: optional question drafting and review assist through your instance's own AI provider, off by default, role- and license-gated, drafts only
 - **Privacy by construction**: public practice links store zero identity, analytics carry a cohort floor, German and English interface included
 
 ## Clear limits
@@ -49,13 +49,13 @@ Lernen und Pflichtschulungen laufen in Ihrer eigenen Nextcloud: Autorinnen und A
 
 ## Warum Teams es einsetzen
 
-- **Echte Schulungspfade**: Kurse mit geordneten Modulen — Lektionen, Quiz-Stationen und Prüfungstore — inklusive sequenzieller Freischaltung und Mindestverweildauer für Pflichtlektionen
+- **Echte Schulungspfade**: Kurse mit geordneten Modulen, Lektionen, Quiz-Stationen und Prüfungstore, inklusive sequenzieller Freischaltung und Mindestverweildauer für Pflichtlektionen
 - **Zertifikate, die sich prüfen lassen**: bestandene Prüfungen stellen signierte Zertifikate mit QR-Code, öffentlichem Verifizierungslink, Gültigkeitsdauer und digitaler Kenntnisnahme aus
 - **Zuweisungen mit Nachdruck**: Personen, Gruppen, Kreise oder Teams anvisieren, Verfügbarkeitsfenster und jährliche Wiederholung setzen, Erinnerungen vor Frist und Eskalation danach
-- **Compliance-Matrix + Berichte**: wer fertig, in Arbeit oder überfällig ist — exportierbar, dazu Pool-Gesundheit für Autoren und ein persönliches Lerntranskript für jeden Lernenden
+- **Compliance-Matrix + Berichte**: wer fertig, in Arbeit oder überfällig ist, exportierbar, dazu Pool-Gesundheit für Autoren und ein persönliches Lerntranskript für jeden Lernenden
 - **Lernen, das hängen bleibt**: Karteikarten mit Spaced Repetition, Übungsquiz mit Erklärungen, Bereitschaftswert und Schwachstellen-Training
-- **Spaß als Schalter**: Serien, XP, Abzeichen und pseudonyme Ranglisten mit Opt-in — jedes Gamification-Element lässt sich pro Instanz, Kurs oder Person abschalten
-- **KI hilft Autoren, nie Lernenden**: optionale Fragenerstellung und Prüfungsassistenz über den eigenen KI-Anbieter der Instanz — standardmäßig aus, rollen- und lizenzgebunden, nur Entwürfe
+- **Spaß als Schalter**: Serien, XP, Abzeichen und pseudonyme Ranglisten mit Opt-in, jedes Gamification-Element lässt sich pro Instanz, Kurs oder Person abschalten
+- **KI hilft Autoren, nie Lernenden**: optionale Fragenerstellung und Prüfungsassistenz über den eigenen KI-Anbieter der Instanz, standardmäßig aus, rollen- und lizenzgebunden, nur Entwürfe
 - **Privatsphäre by Design**: öffentliche Übungslinks speichern keine Identität, Auswertungen haben eine Kohortenuntergrenze, Oberfläche auf Deutsch und Englisch
 
 ## Klare Grenzen
