@@ -291,6 +291,7 @@ OC.L10N.register(
 	"Clear" : "Clear",
 	"Clear all" : "Clear all",
 	"Clear filters" : "Clear filters",
+	"Click to choose a transfer file" : "Click to choose a transfer file",
 	"client_uuid must be 8-64 chars" : "client_uuid must be 8-64 chars",
 	"client_uuid required" : "client_uuid required",
 	"Close" : "Close",
@@ -960,6 +961,7 @@ OC.L10N.register(
 	"Optional — skip if you prefer." : "Optional — skip if you prefer.",
 	"Optional: type your recall attempt" : "Optional: type your recall attempt",
 	"Options revealed" : "Options revealed",
+	"or drag and drop the .nctransfer file here" : "or drag and drop the .nctransfer file here",
 	"Ordering" : "Ordering",
 	"Ordering item" : "Ordering item",
 	"ordering needs at least two items" : "ordering needs at least two items",
@@ -1593,8 +1595,6 @@ OC.L10N.register(
 	"Your role or license does not include this page. Contact your administrator if you believe this is a mistake." : "Your role or license does not include this page. Contact your administrator if you believe this is a mistake.",
 	"Your routine" : "Your routine",
 	"Your wallet" : "Your wallet",
-	"YYYY-MM-DD, today through +2 years" : "YYYY-MM-DD, today through +2 years",
-	"Click to choose a transfer file" : "Click to choose a transfer file",
-	"or drag and drop the .nctransfer file here" : "or drag and drop the .nctransfer file here"
+	"YYYY-MM-DD, today through +2 years" : "YYYY-MM-DD, today through +2 years"
 	}
 );

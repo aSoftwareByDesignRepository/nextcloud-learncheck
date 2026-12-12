@@ -291,6 +291,7 @@ OC.L10N.register(
 	"Clear" : "Leeren",
 	"Clear all" : "Alle entfernen",
 	"Clear filters" : "Filter zurücksetzen",
+	"Click to choose a transfer file" : "Klicken Sie, um eine Transferdatei auszuwählen",
 	"client_uuid must be 8-64 chars" : "client_uuid muss 8–64 Zeichen lang sein",
 	"client_uuid required" : "client_uuid erforderlich",
 	"Close" : "Schließen",
@@ -960,6 +961,7 @@ OC.L10N.register(
 	"Optional — skip if you prefer." : "Optional — überspringen, wenn du möchtest.",
 	"Optional: type your recall attempt" : "Optional: Erinnerungsversuch eintippen",
 	"Options revealed" : "Optionen eingeblendet",
+	"or drag and drop the .nctransfer file here" : "oder ziehen Sie die .nctransfer-Datei hierher",
 	"Ordering" : "Bestellung",
 	"Ordering item" : "Bestellartikel",
 	"ordering needs at least two items" : "Für die Bestellung sind mindestens zwei Artikel erforderlich",
@@ -1593,8 +1595,6 @@ OC.L10N.register(
 	"Your role or license does not include this page. Contact your administrator if you believe this is a mistake." : "Ihre Rolle oder Lizenz umfasst diese Seite nicht. Wenden Sie sich an Ihre Administration, wenn Sie glauben, dass dies ein Fehler ist.",
 	"Your routine" : "Deine Routine",
 	"Your wallet" : "Portemonnaie",
-	"YYYY-MM-DD, today through +2 years" : "JJJJ-MM-TT, heute bis +2 Jahre",
-	"Click to choose a transfer file" : "Klicken Sie, um eine Transferdatei auszuwählen",
-	"or drag and drop the .nctransfer file here" : "oder ziehen Sie die .nctransfer-Datei hierher"
+	"YYYY-MM-DD, today through +2 years" : "JJJJ-MM-TT, heute bis +2 Jahre"
 	}
 );
