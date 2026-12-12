@@ -1,10 +1,7 @@
 // @ts-check
 /** §10.9e dual-mode lesson editor browser contracts. */
 const { test, expect } = require('@playwright/test');
-const path = require('path');
-const { execFileSync } = require('child_process');
-
-const COMPOSE_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
+const { createFixtureUser, deleteFixtureUser, loginAs } = require('./fixture-user');
 
 const BASE = (process.env.E2E_BASE || process.env.BASE_URL || 'http://localhost:8081').replace(/\/$/, '');
 const API_ROOT = `${BASE}/index.php/apps/learncheck/api/v1`;
@@ -103,48 +100,12 @@ async function deleteDavQuietly(page, path) {
 	await page.evaluate((url) => fetch(url, { method: 'DELETE', credentials: 'same-origin', headers: { requesttoken: window.OC?.requestToken || '' } }).catch((err) => console.warn('learncheck editor DAV cleanup failed', err)), url);
 }
 
-function occ(args) {
-	return execFileSync('docker', ['compose', 'exec', '-T', ...args], {
-		cwd: COMPOSE_ROOT,
-		env: process.env,
-		encoding: 'utf8',
-		stdio: ['ignore', 'pipe', 'pipe'],
-		timeout: 60_000,
-	});
-}
-
 function createUserFixture(kind) {
-	const uid = `${MARK}_${kind}`.toLowerCase().replace(/[^a-z0-9_.@-]/g, '').slice(0, 60);
-	const password = `LrcEditor!${Math.random().toString(36).slice(2, 10)}9`;
-	occ(['-e', `OC_PASS=${password}`, '-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:add', '--password-from-env', '--display-name', `Atlas ${uid}`, uid]);
-	return { uid, password };
+	return createFixtureUser(MARK, kind);
 }
 
 function createAdminFixture() {
-	const uid = `${MARK}_admin`.toLowerCase().replace(/[^a-z0-9_.@-]/g, '').slice(0, 60);
-	const password = `LrcEditor!${Math.random().toString(36).slice(2, 10)}9`;
-	occ(['-e', `OC_PASS=${password}`, '-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:add', '--password-from-env', '--display-name', `Atlas ${uid}`, uid]);
-	try { occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'group:add', 'lrc_admins']); } catch (_) {}
-	occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'group:adduser', 'lrc_admins', uid]);
-	return { uid, password };
-}
-
-function deleteFixtureUser(uid) {
-	try { occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'user:delete', uid]); } catch (_) {}
-}
-
-async function loginAs(browser, credentials) {
-	const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-	const page = await context.newPage();
-	await page.goto('/index.php/login', { waitUntil: 'domcontentloaded' });
-	await page.locator('input#user, input[name="user"]').first().fill(credentials.uid);
-	await page.locator('input#password, input[name="password"]').first().fill(credentials.password);
-	const submit = page.locator('button[type="submit"], input[type="submit"]').first();
-	await submit.waitFor({ state: 'visible', timeout: 15_000 });
-	await page.waitForFunction((el) => el && !el.disabled, await submit.elementHandle(), { timeout: 15_000 });
-	await submit.click();
-	await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 30_000 });
-	return { context, page };
+	return createFixtureUser(MARK, 'admin', ['lrc_admins']);
 }
 
 async function openEditor(page, courseId) {

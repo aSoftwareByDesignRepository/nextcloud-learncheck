@@ -5,7 +5,7 @@
  * through the real browser controls. Selectors are structural/locale-safe.
  */
 const { test, expect } = require('@playwright/test');
-const { createFixtureUser, deleteFixtureUser, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
+const { createFixtureUser, beginSessionFromIntro, deleteFixtureUser, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
 // shared-state-safe: transfer preview writes are dry-run/pending-id scoped; fixture users use unique random UIDs, and assertions never depend on instance-global counts.
 const fs = require('fs');
 function marker(prefix) {
@@ -141,13 +141,14 @@ test.describe('ATLAS happy-path journeys', () => {
 			await expect(page.locator('#lrc-module-list [data-start]')).toHaveCount(1);
 			await page.locator('#lrc-module-list [data-start]').first().click();
 			await page.waitForURL(/\/apps\/learncheck\/session\/\d+$/);
+			await beginSessionFromIntro(page);
 			const attemptId = Number((page.url().match(/(\d+)$/) || [])[1]);
 			await expect(page.locator('#lrc-session-form')).toBeVisible();
 			await page.locator('#lrc-session-form input[type="radio"]').first().check();
 			await expect(page.locator('#lrc-session-nav .lrc-btn--primary')).toBeVisible();
 			await page.locator('#lrc-session-nav .lrc-btn--primary').click();
 			await expect(page.locator('#lrc-session-result')).toBeVisible();
-			await expect(page.locator('#lrc-session-result .lrc-card').first()).toBeVisible();
+			await expect(page.locator('#lrc-session-result .lrc-result-card').first()).toBeVisible();
 			const reread = await api(page, 'GET', `/attempts/${attemptId}`);
 			expect(['submitted', 'expired']).toContain(reread.attempt.state);
 			expect(reread.attempt.questions[0].response).toBeTruthy();

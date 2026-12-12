@@ -69,6 +69,13 @@ function deleteFixtureUser(uid) {
 	occ(['-u', 'www-data', COMPOSE_SERVICE, 'php', 'occ', 'user:delete', uid]);
 }
 
+async function beginSessionFromIntro(page) {
+	const start = page.locator('.lrc-session-intro .lrc-btn--primary');
+	await start.waitFor({ state: 'visible', timeout: 10000 });
+	await start.click();
+	await page.locator('.lrc-session-intro').waitFor({ state: 'detached', timeout: 10000 });
+}
+
 async function loginAs(browser, credentials) {
 	const baseURL = (process.env.E2E_BASE || process.env.BASE_URL || 'http://localhost:8081').replace(/\/$/, '');
 	const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
@@ -150,7 +157,9 @@ async function teardownFixtureActorCourse({ api, adminPage, actorPage, actorSess
 }
 
 module.exports = {
+	occ,
 	createFixtureUser,
+	beginSessionFromIntro,
 	createAppPassword,
 	readAppConfig,
 	deleteFixtureUser,

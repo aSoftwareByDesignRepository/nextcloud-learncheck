@@ -6,7 +6,7 @@
  * action hierarchy. Fixture strings are data, never selector keys.
  */
 const { test, expect } = require('@playwright/test');
-const { createFixtureUser, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
+const { createFixtureUser, beginSessionFromIntro, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
 
 async function api(page, method, path, body) {
 	return page.evaluate(async ({ method, path, body }) => {
@@ -100,6 +100,7 @@ async function startFirstModule(page, courseId) {
 	await expect(page.locator('.lrc-course')).toBeVisible();
 	await page.locator('#lrc-module-list [data-start]').first().click();
 	await page.waitForURL(/\/apps\/learncheck\/session\/\d+$/);
+	await beginSessionFromIntro(page);
 }
 
 async function tabTo(page, locator, maxPresses = 160) {
@@ -158,6 +159,11 @@ test.describe('Bachus release contracts', () => {
 			await tabTo(page, page.locator('#lrc-module-list [data-start]').first());
 			await page.keyboard.press('Enter');
 			await page.waitForURL(/\/apps\/learncheck\/session\/\d+$/);
+			const introStart = page.locator('.lrc-session-intro .lrc-btn--primary');
+			await expect(introStart).toBeVisible();
+			await expect(introStart).toBeFocused();
+			await page.keyboard.press('Enter');
+			await expect(page.locator('.lrc-session-intro')).toHaveCount(0);
 			await expect(page.locator('#lrc-session-form input[type="radio"]').first()).toBeVisible();
 
 			await page.emulateMedia({ forcedColors: 'active' });

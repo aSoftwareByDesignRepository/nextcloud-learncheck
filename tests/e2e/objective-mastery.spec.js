@@ -5,7 +5,7 @@
  * while the course surface proves honest uncertainty/readiness copy.
  */
 const { test, expect } = require('@playwright/test');
-const { createFixtureUser, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
+const { createFixtureUser, beginSessionFromIntro, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
 
 function marker(prefix) {
 	return `${prefix}${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
@@ -95,6 +95,7 @@ test.describe('objective mastery learner surface', () => {
 
 			await page.locator(`#lrc-module-list [data-start]`).first().click();
 			await page.waitForURL(/\/apps\/learncheck\/session\/\d+$/);
+			await beginSessionFromIntro(page);
 			const attemptId = Number((page.url().match(/(\d+)$/) || [])[1]);
 			await expect(page.locator('#lrc-session-form')).toBeVisible();
 			await page.locator('#lrc-session-form input[type="radio"]').first().check();

@@ -196,7 +196,7 @@ test.describe('dashboard user experience', () => {
 			if (moduleId) {
 				const row = page.locator(`#lrc-module-${String(moduleId).replace(/[^0-9a-zA-Z_-]/g, "")}`);
 				await expect(row).toBeVisible();
-				if (/lesson/i.test(label)) {
+				if (await row.locator('[data-open]').count()) {
 					await expect(row.locator('.lrc-lesson')).toBeVisible();
 					await expect(row.locator('[data-open]')).toHaveAttribute('aria-expanded', 'true');
 				} else {
@@ -346,7 +346,8 @@ test.describe('dashboard user experience', () => {
 		await openDashboard(page);
 		const initialFetches = statsRequests;
 		expect(initialFetches).toBeGreaterThanOrEqual(1);
-		await expect(page.locator('[data-stat="streak"] .lrc-progress-strip__value')).toHaveText('0');
+		await expect(page.locator('[data-stat="tasks-due"] .lrc-progress-strip__value')).toHaveText('0');
+		await expect(page.locator('[data-stat="streak"]')).toHaveCount(0);
 
 		const daily = page.locator('#lrc-daily-challenge');
 		await expect(daily).toBeVisible();

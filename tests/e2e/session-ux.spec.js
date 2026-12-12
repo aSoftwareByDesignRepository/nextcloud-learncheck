@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { createFixtureUser, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
+const { createFixtureUser, beginSessionFromIntro, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
 
 async function api(page, method, path, body) {
 	return page.evaluate(async ({ method, path, body }) => {
@@ -73,6 +73,7 @@ async function startSession(page, courseId) {
 	await expect(page.locator('.lrc-course')).toBeVisible();
 	await page.locator('#lrc-module-list [data-start]').first().click();
 	await page.waitForURL(/\/apps\/learncheck\/session\/\d+$/);
+	await beginSessionFromIntro(page);
 }
 
 

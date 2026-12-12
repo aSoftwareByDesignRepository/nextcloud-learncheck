@@ -5,11 +5,9 @@
  * author-course select. Assertions use structural ids/roles (locale-safe).
  */
 const { test, expect } = require('@playwright/test');
-const { createFixtureUser, deleteFixtureUser, loginAs } = require('./fixture-user');
-const path = require('path');
-const { execFileSync } = require('child_process');
+const { createFixtureUser, deleteFixtureUser, loginAs, occ } = require('./fixture-user');
 
-const COMPOSE_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
+const COMPOSE_SERVICE = process.env.LRC_E2E_COMPOSE_SERVICE || 'nextcloud';
 
 async function api(page, method, path, body) {
 	return page.evaluate(async ({ method, path, body }) => {
@@ -32,18 +30,8 @@ async function apiFailure(page, method, path, body) {
 	}, { method, path, body });
 }
 
-function occ(args, env = {}) {
-	return execFileSync('docker', ['compose', 'exec', '-T', ...args], {
-		cwd: COMPOSE_ROOT,
-		env: { ...process.env, ...env },
-		encoding: 'utf8',
-		stdio: ['ignore', 'pipe', 'pipe'],
-		timeout: 60_000,
-	});
-}
-
 function createCircle(ownerUid, name) {
-	const raw = occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'circles:manage:create', '--type', 'user', '--output=json', ownerUid, name]);
+	const raw = occ(['-u', 'www-data', COMPOSE_SERVICE, 'php', 'occ', 'circles:manage:create', '--type', 'user', '--output=json', ownerUid, name]);
 	const parsed = JSON.parse(raw);
 	if (!parsed.id) throw new Error('circle create output lacked id');
 	return String(parsed.id);
@@ -51,7 +39,7 @@ function createCircle(ownerUid, name) {
 
 function destroyCircle(circleId) {
 	if (!circleId) return;
-	occ(['-u', 'www-data', 'nextcloud', 'php', 'occ', 'circles:manage:destroy', circleId]);
+	occ(['-u', 'www-data', COMPOSE_SERVICE, 'php', 'occ', 'circles:manage:destroy', circleId]);
 }
 
 test.describe('study team card', () => {

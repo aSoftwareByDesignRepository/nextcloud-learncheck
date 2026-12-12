@@ -903,6 +903,10 @@
 	padding: 0 var(--lrc-space-4, 16px) var(--lrc-space-4, 16px);
 }
 
+#app-content.lrc-app .lrc-daily-details:not([open]) .lrc-daily-details__body {
+	display: none;
+}
+
 #app-content.lrc-app .lrc-daily-form {
 	display: flex;
 	flex-direction: column;

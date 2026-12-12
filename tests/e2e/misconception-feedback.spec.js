@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { createFixtureUser, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
+const { createFixtureUser, beginSessionFromIntro, loginAs, teardownFixtureActorCourse } = require('./fixture-user');
 
 async function api(page, method, path, body) {
 	return page.evaluate(async ({ method, path, body }) => {
@@ -142,6 +142,7 @@ test.describe('misconception-aware feedback', () => {
 			attemptId = attempt.attempt.id;
 			await page.goto(`/apps/learncheck/session/${attemptId}`);
 			await expect(page.locator('.lrc-session')).toBeVisible();
+			await beginSessionFromIntro(page);
 			await page.locator('input[value="b"]').check();
 
 			const optionFeedback = page.locator('.lrc-option-feedback__item').first();
@@ -170,6 +171,7 @@ test.describe('misconception-aware feedback', () => {
 			await expect(page).toHaveURL(/\/apps\/learncheck\/session\/\d+/);
 			expect(page.url()).not.toContain(`/session/${attemptId}`);
 			followupAttemptId = parseInt(page.url().match(/\/session\/(\d+)/)[1], 10);
+			await beginSessionFromIntro(page);
 			await expect(page.locator('#lrc-session-form')).toBeVisible();
 		} finally {
 			await teardownFixtureActorCourse({ api, adminPage, actorPage: actorSession && actorSession.page, actorSession, actor, courseId });
