@@ -362,9 +362,27 @@ class CompanionApiController extends Controller
 		$deduped = 0;
 		$skipped = 0;
 		$consumed = [];
+		$rejected = [];
+		$consumeEvent = function (?string $uuid) use (&$consumed): void {
+			if (is_string($uuid) && $uuid !== '' && !in_array($uuid, $consumed, true)) {
+				$consumed[] = $uuid;
+			}
+		};
+		$rejectEvent = function (string $reason, ?string $uuid) use (&$skipped, &$rejected, $consumeEvent): void {
+			$skipped++;
+			$rejected[] = [
+				'client_uuid' => $uuid !== '' ? $uuid : null,
+				'reason' => $reason,
+				// Sync events are immutable facts. Every validation/policy branch
+				// below is terminal for that exact payload; transient storage/API
+				// failures throw before any acknowledgement instead of being skipped.
+				'retryable' => false,
+			];
+			$consumeEvent($uuid);
+		};
 		foreach ($events as $ev) {
 			if (!is_array($ev)) {
-				$skipped++;
+				$rejectEvent('invalid_event', null);
 				continue;
 			}
 			$qid = isset($ev['question_id']) ? (int)$ev['question_id'] : 0;
@@ -372,13 +390,13 @@ class CompanionApiController extends Controller
 			$correct = !empty($ev['correct']);
 			$confidence = array_key_exists('confidence', $ev) ? (int)$ev['confidence'] : null;
 			if ($confidence !== null && ($confidence < 0 || $confidence > 2)) {
-				$skipped++;
+				$rejectEvent('invalid_confidence', $uuid);
 				continue;
 			}
 			$answer = array_key_exists('answer', $ev) ? $ev['answer'] : null;
 			$answerJson = json_encode($answer, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 			if ($answerJson === false || strlen($answerJson) > 16000) {
-				$skipped++;
+				$rejectEvent('invalid_answer', $uuid);
 				continue;
 			}
 			$occurredAt = null;
@@ -386,27 +404,27 @@ class CompanionApiController extends Controller
 				try {
 					$occurredAt = new \DateTimeImmutable((string)$ev['occurred_at']);
 					if ($occurredAt > (new \DateTimeImmutable())->modify('+10 minutes')) {
-						$skipped++;
+						$rejectEvent('invalid_occurred_at', $uuid);
 						continue;
 					}
 				} catch (\Throwable) {
-					$skipped++;
+					$rejectEvent('invalid_occurred_at', $uuid);
 					continue;
 				}
 			}
 			if ($qid < 1 || $uuid === '') {
-				$skipped++;
+				$rejectEvent('invalid_identity', $uuid);
 				continue;
 			}
 			// Every well-formed event is consumed exactly once — applied,
-			// deduped, or permanently dead (course gone). The client drops
+			// deduped, or permanently rejected below. The client drops only
 			// consumed uuids from its outbox; nothing retries silently.
-			$consumed[] = $uuid;
+			$consumeEvent($uuid);
 			$question = null;
 			try {
 				$question = $this->questions->requireQuestion($uid, $qid);
 			} catch (\Throwable) {
-				$skipped++;
+				$rejectEvent('question_unavailable', $uuid);
 				continue; // course no longer visible — event dies here, once
 			}
 			$pool = $this->questions->requirePool($uid, (int)$question->getPoolId());
@@ -414,7 +432,7 @@ class CompanionApiController extends Controller
 				// Historical or forged packs must not turn exam-bound questions into
 				// offline practice state. The event is consumed permanently: retrying
 				// it cannot make the prohibited mutation safe later.
-				$skipped++;
+				$rejectEvent('exam_bound', $uuid);
 				continue;
 			}
 			$recallRaw = array_key_exists('recall', $ev) ? $ev['recall'] : null;
@@ -425,7 +443,7 @@ class CompanionApiController extends Controller
 					throw new \OCA\LearnCheck\Exception\ValidationException(['recall' => 'recall-first metadata is required']);
 				}
 			} catch (\OCA\LearnCheck\Exception\ValidationException) {
-				$skipped++;
+				$rejectEvent('invalid_recall', $uuid);
 				continue;
 			}
 			// Idempotency: lrc_syncevent is the dedicated append-only claim and
@@ -440,7 +458,7 @@ class CompanionApiController extends Controller
 			], fn ($v) => $v !== null);
 			$eventJson = json_encode($eventPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 			if ($eventJson === false) {
-				$skipped++;
+				$rejectEvent('invalid_payload', $uuid);
 				continue;
 			}
 			$this->db->beginTransaction();
@@ -506,6 +524,7 @@ class CompanionApiController extends Controller
 			'deduped' => $deduped,
 			'skipped' => $skipped,
 			'consumed' => $consumed,
+			'rejected' => $rejected,
 		]);
 	}
 

@@ -202,6 +202,10 @@ final class CompanionApiControllerTest extends TestCase
 		$data = $controller->sync()->getData();
 		$this->assertSame(0, $data['applied']);
 		$this->assertSame(1, $data['skipped']);
+		$this->assertSame(['cu-companion-exam'], $data['consumed']);
+		$this->assertSame('exam_bound', $data['rejected'][0]['reason']);
+		$this->assertSame('cu-companion-exam', $data['rejected'][0]['client_uuid']);
+		$this->assertFalse($data['rejected'][0]['retryable']);
 	}
 	public function testPackCarriesPracticeFeedbackPacingAndMnemonicContract(): void
 	{
