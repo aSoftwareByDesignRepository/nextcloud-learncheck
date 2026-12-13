@@ -1238,7 +1238,6 @@ OC.L10N.register(
 	"Secure" : "Secure",
 	"Security-relevant changes" : "Security-relevant changes",
 	"segment type must be worked_example, guided_example, common_mistake, reflection or checkpoint" : "segment type must be worked_example, guided_example, common_mistake, reflection or checkpoint",
-	"segment type must be worked_example|guided_example|common_mistake|reflection|checkpoint" : "segment type must be worked_example|guided_example|common_mistake|reflection|checkpoint",
 	"Select at least one person." : "Select at least one person.",
 	"Select entries from the directory. This prevents typing mistakes and exposes only valid users or groups." : "Select entries from the directory. This prevents typing mistakes and exposes only valid users or groups.",
 	"Select entries from the directory. This prevents typing mistakes and exposes only valid users, groups, guests, or Circles." : "Select entries from the directory. This prevents typing mistakes and exposes only valid users, groups, guests, or Circles.",

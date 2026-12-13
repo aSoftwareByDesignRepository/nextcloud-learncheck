@@ -1238,7 +1238,6 @@ OC.L10N.register(
 	"Secure" : "Gefestigt",
 	"Security-relevant changes" : "Sicherheitsrelevante Änderungen",
 	"segment type must be worked_example, guided_example, common_mistake, reflection or checkpoint" : "Segmenttyp muss worked_example, guided_example, common_mistake, reflection oder checkpoint sein",
-	"segment type must be worked_example|guided_example|common_mistake|reflection|checkpoint" : "Der Abschnittstyp muss ein gültiger Lernabschnittstyp sein.",
 	"Select at least one person." : "Bitte mindestens eine Person auswählen.",
 	"Select entries from the directory. This prevents typing mistakes and exposes only valid users or groups." : "Wählen Sie Einträge aus dem Verzeichnis aus. Dies verhindert Tippfehler und zeigt nur gültige Benutzer oder Gruppen.",
 	"Select entries from the directory. This prevents typing mistakes and exposes only valid users, groups, guests, or Circles." : "Wählen Sie Einträge aus dem Verzeichnis aus. Dies verhindert Tippfehler und zeigt nur gültige Benutzer, Gruppen, Gäste oder Circles.",
