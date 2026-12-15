@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\LearnCheck\Tests\Unit\Service;
 
 use OCA\LearnCheck\Exception\UpgradeBackupException;
+use OCA\LearnCheck\Migration\LearnCheckTableCatalog;
 use OCA\LearnCheck\Service\UpgradeBackupCatalog;
 use OCA\LearnCheck\Service\UpgradeBackupIntegrity;
 use PHPUnit\Framework\TestCase;
