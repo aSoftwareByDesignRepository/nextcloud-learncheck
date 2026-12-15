@@ -6,6 +6,7 @@ namespace OCA\LearnCheck\Controller;
 
 use OCA\LearnCheck\AppInfo\Application;
 use OCA\LearnCheck\Service\CompletionService;
+use OCA\LearnCheck\Support\AssetRegistrar;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\AnonRateLimit;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -34,6 +35,7 @@ class VerifyController extends Controller
 	#[AnonRateLimit(limit: 30, period: 60)]
 	public function page(string $certId): TemplateResponse
 	{
+		AssetRegistrar::registerStyles();
 		return new TemplateResponse(Application::APP_ID, 'verify', [
 			'cert_id' => $certId,
 			'result' => $this->completions->verify($certId),

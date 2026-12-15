@@ -562,7 +562,7 @@
 	margin: var(--lrc-space-2, 8px) 0 var(--lrc-space-3, 12px);
 }
 
-.lrc-pubshare__intro .lrc-page-title {
+:is(.lrc-pubshare__intro, .lrc-verify) .lrc-page-title {
 	margin-block: 0 var(--lrc-space-2, 8px);
 }
 
