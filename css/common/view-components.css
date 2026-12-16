@@ -308,3 +308,45 @@ button.lrc-stat-tile:hover, button.lrc-stat-tile:focus-visible {
 	.lrc-table--cards td[colspan] { display: block; text-align: center; }
 	.lrc-table--cards td[colspan]::before { content: none; }
 }
+
+/* ── UX-02 row-action kebab (sync: app prefixes lrc = kzc …) ── */
+/* Discovery without permanent chrome: hidden on pointer:fine until the
+   row is hovered or focused-within; always visible on touch (hover:none)
+   and forced-colors. Esc/click-outside handled by CheckViewComponents.kebabMenu. */
+.lrc-kebab__host { position: relative; display: inline-flex; }
+.lrc-kebab {
+	width: 44px; height: 44px; min-width: 44px;
+	display: inline-flex; align-items: center; justify-content: center;
+	font-size: var(--lrc-fs-lg, 1.125rem); line-height: 1;
+	color: var(--lrc-muted, var(--color-text-maxcontrast));
+	background: transparent; border: 0; border-radius: var(--lrc-radius-md, 8px);
+	cursor: pointer; padding: 0;
+	opacity: 0;
+	transition: opacity .12s ease;
+}
+.lrc-kebab:focus-visible { opacity: 1; outline: 2px solid var(--lrc-primary, var(--color-primary-element)); outline-offset: -2px; }
+.lrc-kebab[aria-expanded="true"] { opacity: 1; background: var(--color-background-hover); }
+@media (hover: none) { .lrc-kebab { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lrc-kebab { transition: none; } }
+.lrc-kebab-menu {
+	position: absolute; inset-inline-end: 0; top: 100%; z-index: 30;
+	min-width: 160px;
+	display: flex; flex-direction: column; gap: 2px;
+	padding: var(--lrc-space-1, 4px);
+	background: var(--lrc-card, var(--color-main-background));
+	border: 1px solid var(--lrc-border, var(--color-border));
+	border-radius: var(--lrc-radius-md, 8px);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, .18);
+}
+.lrc-kebab-menu__item {
+	display: block; width: 100%; min-height: 40px; text-align: start;
+	padding: var(--lrc-space-2, 8px) var(--lrc-space-3, 12px);
+	font: inherit; color: inherit; background: transparent; border: 0;
+	border-radius: var(--lrc-radius-sm, 6px); cursor: pointer;
+}
+.lrc-kebab-menu__item:hover, .lrc-kebab-menu__item:focus-visible { background: var(--color-background-hover); outline: none; }
+.lrc-kebab-menu__item--danger { color: var(--lrc-danger, var(--color-error)); }
+@media (forced-colors: active) {
+	.lrc-kebab { opacity: 1; }
+	.lrc-kebab-menu { border: 1px solid ButtonText; box-shadow: none; }
+}
