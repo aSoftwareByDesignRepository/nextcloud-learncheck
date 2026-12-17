@@ -7,20 +7,20 @@
 	<id>learncheck</id>
 	<name>LearnCheck</name>
 	<summary>Provable training for teams and schools: question pools, flashcards, timed exams, assignments and certificates on your Nextcloud</summary>
-	<summary lang="pt">Formação comprovável para equipas e escolas: bancos de perguntas, cartões de estudo, exames cronometrados, atribuições e certificados no seu Nextcloud.</summary>
-	<summary lang="fr">Une formation prouvable pour équipes et écoles : banques de questions, cartes mémoire, examens minutés, affectations et certificats sur votre Nextcloud.</summary>
+	<summary lang="pt">Formação comprovável para equipas e escolas: perguntas, cartões, exames cronometrados e certificados no Nextcloud.</summary>
+	<summary lang="fr">Formation prouvable pour équipes et écoles : questions, cartes mémoire, examens minutés et certificats sur Nextcloud.</summary>
 	<summary lang="zh-hans">可证明的团队和学校培训：题库、抽认卡、限时考试、指派和证书，就在您的 Nextcloud 上</summary>
 	<summary lang="de">Nachweisbare Unterweisung für Teams und Schulen mit Fragenpools, Karteikarten, Prüfungen und Zertifikaten</summary>
 	<summary lang="nl">Aantoonbare training voor teams en scholen met vraagpools, flashcards, getimede examens en certificaten.</summary>
 	<summary lang="da">Dokumentérbar undervisning til teams og skoler med spørgsmålspuljer, flashcards, eksamener og certifikater</summary>
-	<summary lang="nb">Etterprøvbar opplæring for team og skoler: spørsmålspools, flashkort, tidsbegrensede eksamener, oppgaver og sertifikater i din Nextcloud.</summary>
+	<summary lang="nb">Etterprøvbar opplæring for team og skoler: spørsmål, flashkort, eksamener, oppgaver og sertifikater i Nextcloud.</summary>
 	<summary lang="ru">Доказуемое обучение для команд и школ: пулы вопросов, карточки, экзамены с таймером, назначения и сертификаты в вашем Nextcloud</summary>
 	<summary lang="it">Formazione comprovabile per team e scuole in Nextcloud: pool di domande, flashcard, esami a tempo, assegnazioni e certificati.</summary>
 	<summary lang="pl">Szkolenia z dowodami dla zespołów i szkół w Nextcloud: pule pytań, fiszki, egzaminy z limitem czasu, zadania i certyfikaty.</summary>
-	<summary lang="es">Formación verificable para equipos y escuelas: bancos de preguntas, tarjetas de memoria, exámenes cronometrados, asignaciones y certificados en su Nextcloud.</summary>
+	<summary lang="es">Formación verificable para equipos y escuelas: preguntas, tarjetas, exámenes cronometrados y certificados en Nextcloud.</summary>
 	<summary lang="zh-hant">在您的 Nextcloud 提供可驗證的團隊與學校訓練：題庫、閃卡、限時考試、指派與證書。</summary>
 	<summary lang="sv">Bevisbar utbildning för team och skolor: frågepooler, flashkort, tidsbegränsade prov, uppgifter och intyg i din Nextcloud.</summary>
-	<summary lang="tr">Ekipler ve okullar için kanıtlanabilir eğitim: soru havuzları, bilgi kartları, süreli sınavlar, ödevler ve sertifikalar Nextcloud'unuzda</summary>
+	<summary lang="tr">Ekipler ve okullar için kanıtlanabilir eğitim: sorular, kartlar, süreli sınavlar, ödevler, sertifikalar.</summary>
 	<description><![CDATA[# LearnCheck: provable training where your data lives
 
 Run learning and mandatory training inside your own Nextcloud. Authors build courses with question pools in six question types, with media from Nextcloud Files. Learners practise with flashcards and spaced repetition. Managers assign training with due dates, recurrence and a compliance matrix an auditor can read.
