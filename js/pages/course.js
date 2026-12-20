@@ -66,7 +66,12 @@
 			in_progress: ['warn', t('In progress')],
 			not_started: ['neutral', t('Not started')]
 		};
-		var status = m.progress && m.progress.status ? m.progress.status : 'not_started';
+		// FM-02: an open quiz/exam attempt is "in progress" even though
+		// Modprog is only stamped for lessons — the projection's open key is
+		// the truth source, not the progress row. A recorded "done" still wins.
+		var status = 'not_started';
+		if (m.progress && m.progress.status === 'done') status = 'done';
+		else if (m.open_attempt_id || (m.progress && m.progress.status === 'in_progress')) status = 'in_progress';
 		var b = map[status] || map.not_started;
 		return el('span', { class: 'lrc-badge lrc-badge--' + b[0] }, [
 			el('span', { class: 'lrc-badge__dot', 'aria-hidden': 'true' }),
@@ -124,6 +129,17 @@
 				class: 'lrc-btn lrc-btn--primary lrc-module__action', type: 'button', text: t('I acknowledge'),
 				'data-ack': m.id, 'data-ack-version': m.ack_text_version || '',
 				'aria-label': t('Acknowledge') + ': ' + m.title
+			});
+		}
+		if (m.open_attempt_id) {
+			// FM-02: an open attempt exists — the honest CTA is "Continue"
+			// into that session, never "Start" (which would only replay the
+			// same attempt anyway via findInProgress).
+			return el('a', {
+				class: 'lrc-btn lrc-btn--primary lrc-module__action',
+				href: LRC.appBase() + '/session/' + m.open_attempt_id,
+				text: t('Continue'),
+				'aria-label': t('Continue') + ': ' + m.title
 			});
 		}
 		return el('button', {

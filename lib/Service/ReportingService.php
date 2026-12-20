@@ -145,7 +145,7 @@ class ReportingService
 			'SELECT a.id, a.quiz_kind, a.pool_id, a.module_id, ap.state, ap.score, ap.passed, a.started_at, ap.submitted_at'
 			. ' FROM *PREFIX*lrc_attempt a'
 			. ' JOIN *PREFIX*lrc_attempt_proj ap ON ap.attempt_id = a.id'
-			. ' WHERE a.user_id = ? ORDER BY a.started_at',
+			. ' WHERE a.user_id = ? AND ap.state != \'abandoned\' ORDER BY a.started_at',
 			[$uid]
 		);
 		$completions = $this->query(

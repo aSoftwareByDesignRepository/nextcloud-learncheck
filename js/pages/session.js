@@ -27,6 +27,16 @@
 		return (v === null || v === undefined) ? '' : String(v);
 	}
 
+	// FM-03: resume position = first unanswered snapshot. All answered but
+	// unsubmitted lands on the last question so the Finish affordance stays
+	// reachable (AS-01). Exposed for behavioural tests.
+	function resumeIndexFor(questions) {
+		var idx = (questions || []).findIndex(function (q) { return q.answered !== true; });
+		if (idx === -1) return Math.max(0, (questions || []).length - 1);
+		return idx;
+	}
+	window.LRCSessionResumeIndex = resumeIndexFor;
+
 	// FM-03: pass thresholds/scores are floats (60.0) — render "60", not "60.0".
 	function fmtPct(v) {
 		var n = Math.round((Number(v) || 0) * 10) / 10;
@@ -958,24 +968,61 @@
 		var nav = document.getElementById('lrc-session-nav');
 		var status = document.getElementById('lrc-session-status');
 		var kindLabel = a.kind === 'exam' ? t('Exam') : t('Practice');
-		var title = a.course_title ? a.course_title + ' · ' + kindLabel : t('Session');
+		var resuming = (a.answered_count || 0) > 0;
+		var title = resuming
+			? (a.course_title ? a.course_title + ' · ' + t('Continue') : t('Continue'))
+			: (a.course_title ? a.course_title + ' · ' + kindLabel : t('Session'));
 		status.textContent = title;
 		qHost.hidden = false; nav.hidden = false;
 		qHost.textContent = ''; nav.textContent = '';
 		var card = el('div', { class: 'lrc-card lrc-session-intro' });
 		card.appendChild(el('h2', { class: 'lrc-session-intro__title', text: title }));
 		card.appendChild(el('p', { class: 'lrc-hint', text: String(state.questions.length) + ' ' + (state.questions.length === 1 ? t('question') : t('questions')) }));
+		if (resuming) {
+			// FM-03: honest resume copy — the learner is told exactly how much
+			// of this attempt is already done and where it will continue.
+			card.appendChild(el('p', { class: 'lrc-hint', text: t('%s of %s questions answered', [String(a.answered_count), String(state.questions.length)]) }));
+		}
 		var passLine = passMarkLine(a);
 		if (passLine) card.appendChild(el('p', { class: 'lrc-hint', text: passLine }));
 		if (a.deadline_at) card.appendChild(el('p', { class: 'lrc-hint', text: t('Time') + ': ' + LRC.fmtDateTime(a.deadline_at) }));
 		card.appendChild(el('p', { class: 'lrc-hint', text: t('Your progress is saved. You can continue later.') }));
-		var start = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: t('Start session') });
+		var start = el('button', { class: 'lrc-btn lrc-btn--primary', type: 'button', text: resuming ? t('Continue') : t('Start session') });
 		start.addEventListener('click', function () {
 			state.introDone = true;
 			render();
+			announceTimer('lrc-session-timer-announce', t('Resuming at question %s', [String(state.idx + 1)]));
 		});
 		var leave = el('a', { class: 'lrc-btn lrc-btn--ghost', href: courseHref(a), text: t('Leave session') });
-		card.appendChild(el('div', { class: 'lrc-actions' }, [start, leave]));
+		var actions = [start];
+		if (resuming && a.kind !== 'exam' && a.module_id) {
+			// FM-03b "Neu beginnen": explicit, honest restart — the only place
+			// progress destruction is offered, behind a named-loss dialog.
+			// Exams never get it (server answers 409 restart_not_allowed).
+			var restart = el('button', { class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('Start over') });
+			restart.addEventListener('click', function () {
+				LRC.confirmDialog(
+					t('Start over?'),
+					t('%s answered questions will be lost. Start over?', [String(a.answered_count)]),
+					{ confirmLabel: t('Start over'), danger: true }
+				).then(function (ok) {
+					if (!ok) return;
+					restart.disabled = true;
+					LRC.api('/modules/' + a.module_id + '/attempts', {
+						method: 'POST',
+						json: { request_id: 'restart-' + Date.now() + '-' + a.module_id, restart: true }
+					}).then(function (r) {
+						location.href = LRC.appBase() + '/session/' + r.attempt.id;
+					}).catch(function (e) {
+						restart.disabled = false;
+						LRC.handleError(e);
+					});
+				});
+			});
+			actions.push(restart);
+		}
+		actions.push(leave);
+		card.appendChild(el('div', { class: 'lrc-actions' }, actions));
 		qHost.appendChild(card);
 		setTimeout(function () { start.focus(); }, 0);
 	}
@@ -998,6 +1045,7 @@
 				return;
 			}
 			state.questionStartedAt = Date.now();
+			state.idx = resumeIndexFor(state.questions);
 			if (state.questions.length && !state.introDone) {
 				renderIntro();
 				return;

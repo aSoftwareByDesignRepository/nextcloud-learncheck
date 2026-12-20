@@ -62,6 +62,7 @@ final class CourseApiControllerReadTest extends TestCase
 			$this->createMock(ObjectiveService::class),
 			$this->createMock(ResponseMapper::class),
 			$this->createMock(QuestionMapper::class),
+			$this->createMock(\OCA\LearnCheck\Db\AttemptProjectionMapper::class),
 		);
 
 		$data = $controller->getPool(10)->getData();

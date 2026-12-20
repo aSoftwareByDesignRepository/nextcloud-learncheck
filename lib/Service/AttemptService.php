@@ -73,7 +73,7 @@ class AttemptService
 		return array_map('intval', array_keys($out));
 	}
 
-	public function start(string $uid, int $moduleId, string $requestId): Attempt
+	public function start(string $uid, int $moduleId, string $requestId, bool $restart = false): Attempt
 	{
 		$module = $this->moduleService->requireModule($uid, $moduleId);
 		$payload = json_decode((string)$module->getPayloadJson(), true) ?: [];
@@ -90,12 +90,38 @@ class AttemptService
 		if ($requestId !== '') {
 			$existing = $this->attempts->findByRequestId($uid, $requestId);
 			if ($existing !== null) {
+				// request_id dedupe wins over restart handling — a retried
+				// restart replays to the new attempt it already produced.
 				return $existing;
 			}
 		}
 		$open = $this->attempts->findInProgress($uid, $moduleId);
-		if ($open !== null) {
+		$abandonAttempt = null;
+		if ($open !== null && !$restart) {
 			return $open; // concurrent tabs must not double-spawn (edge 31)
+		}
+		if ($open !== null && $restart) {
+			if ($module->getKind() === 'exam') {
+				// NN-07: resetting a timed exam would farm the deadline.
+				throw new DomainException('restart_not_allowed', 'Exams cannot be restarted', 409);
+			}
+			// Deadline edge: past the grace deadline the attempt expired on its
+			// own — record 'expired' (never 'abandoned') via the existing lazy
+			// finalize and do not charge the restart cap. Practice attempts
+			// carry no expires_at, so this path is defensive only.
+			$openDeadline = $this->graceDeadline($open);
+			if ($openDeadline !== null && new \DateTime() > $openDeadline) {
+				$this->submit($uid, (int)$open->getId());
+			} else {
+				// Restart cap: max 3 explicit abandons per module per rolling
+				// 24h. Un-capped restart re-samples the pool each time — an
+				// oracle for checkpoint pools and unbounded row spam (NN-09).
+				$since = (new \DateTime())->modify('-24 hours');
+				if ($this->events->countKindForUserModuleSince($uid, $moduleId, 'abandoned', $since) >= 3) {
+					throw new DomainException('restart_limit', 'Restart limit reached — try again tomorrow', 429);
+				}
+				$abandonAttempt = (int)$open->getId();
+			}
 		}
 
 		if ($checkpointIds !== []) {
@@ -212,6 +238,23 @@ class AttemptService
 		}
 		$this->db->beginTransaction();
 		try {
+			if ($abandonAttempt !== null) {
+				// Restart lifecycle inside the new-attempt transaction: the
+				// projection lock serializes against a concurrent submit, and
+				// the CAS is the witness — a race loser skips the abandon
+				// event. If the fresh insert then collides on the open
+				// (user,module) key, the whole transaction — abandon included —
+				// rolls back, so a stolen restart never orphans an abandoned
+				// attempt that a parallel restart still owns.
+				$this->projections->lockForAttempt($abandonAttempt);
+				$closedAt = new \DateTime();
+				if ($this->projections->abandonIfOpen($abandonAttempt, $closedAt) === 1) {
+					$this->insertAttemptEvent($abandonAttempt, 'abandoned', [
+						'reason' => 'restart',
+						'abandoned_at' => $closedAt->format('c'),
+					], $closedAt);
+				}
+			}
 			$attempt = $this->attempts->insert($attempt);
 			$pos = 0;
 			foreach ($sampled as $q) {
@@ -265,7 +308,10 @@ class AttemptService
 	public function respond(string $uid, int $attemptId, int $questionId, mixed $answer, ?string $clientUuid = null, ?int $confidence = null, ?int $elapsedMs = null, ?array $recall = null): Response
 	{
 		$attempt = $this->requireOwn($uid, $attemptId);
-		if ($attempt->getSubmittedAt() !== null) {
+		if ($attempt->getState() !== 'in_progress' || $attempt->getSubmittedAt() !== null) {
+			// NN-08: abandoned is dead, not closed-ish — state is the first
+			// discriminator; submitted_at stays the backstop for rows whose
+			// projection hydration failed closed to a non-open state.
 			throw new DomainException('attempt_closed', 'Attempt already submitted', 409);
 		}
 		if ($confidence !== null && ($confidence < 0 || $confidence > 2)) {
@@ -329,7 +375,8 @@ class AttemptService
 			// completed submit receives the same attempt_closed contract as before.
 			$this->projections->lockForAttempt($attemptId);
 			$projection = $this->projections->findByAttemptId($attemptId);
-			if (($projection?->getSubmittedAt() ?? $attempt->getSubmittedAt()) !== null) {
+			if (($projection?->getState() ?? $attempt->getState()) !== 'in_progress'
+				|| ($projection?->getSubmittedAt() ?? $attempt->getSubmittedAt()) !== null) {
 				throw new DomainException('attempt_closed', 'Attempt already submitted', 409);
 			}
 			$response = $this->responses->insert($response);
@@ -565,6 +612,13 @@ class AttemptService
 		$out = [];
 		$isPractice = $attempt->getQuizKind() === 'practice';
 		$poolRecallCache = [];
+		// FM-03 resume position (test-v2 slice): any recorded response row —
+		// including a pending-review free-text answer — marks the question as
+		// answered. One query per attempt load, no N+1.
+		$answered = [];
+		foreach ($this->responses->findByAttempt((int)$attempt->getId()) as $response) {
+			$answered[(int)$response->getQuestionId()] = true;
+		}
 		foreach ($this->snaps->findByAttempt((int)$attempt->getId()) as $snap) {
 			$data = json_decode($snap->getSnapshotJson(), true) ?: [];
 			$type = (string)($data['type'] ?? '');
@@ -584,6 +638,7 @@ class AttemptService
 				'stem' => $data['stem'] ?? null,
 				'payload' => $payload,
 				'recall_first' => $recallFirst,
+				'answered' => isset($answered[(int)$snap->getQuestionId()]),
 			];
 		}
 		return $out;

@@ -138,7 +138,7 @@ class AttemptMapper extends LrcMapper
 				$qb->expr()->eq('m.course_id', $qb->createNamedParameter($courseId, IQueryBuilder::PARAM_INT)),
 				$qb->expr()->eq('p.course_id', $qb->createNamedParameter($courseId, IQueryBuilder::PARAM_INT))
 			))
-			->andWhere($qb->expr()->isNotNull('ap.submitted_at'));
+			->andWhere($qb->expr()->in('ap.state', $qb->createNamedParameter(['submitted', 'expired'], IQueryBuilder::PARAM_STR_ARRAY)));
 		return (int)$qb->executeQuery()->fetchOne();
 	}
 

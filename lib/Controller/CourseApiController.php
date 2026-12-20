@@ -43,6 +43,7 @@ class CourseApiController extends ApiController
 		private readonly ObjectiveService $objectiveService,
 		private readonly ResponseMapper $responseMapper,
 		private readonly QuestionMapper $questionMapper,
+		private readonly \OCA\LearnCheck\Db\AttemptProjectionMapper $attemptProjections,
 	) {
 		parent::__construct($request, $userSession, $access);
 	}
@@ -254,10 +255,16 @@ class CourseApiController extends ApiController
 		$edit = $this->boolParam('author');
 		$modules = $this->modules->listFor($this->uid(), $courseId, $edit);
 		$progress = $this->modules->progressMap($this->uid(), $courseId);
+		// FM-02: one projection-indexed query for the whole module set — never
+		// a per-module findInProgress loop (NFR: p95 delta <10ms).
+		$openAttempts = $this->attemptProjections->findOpenForCourse(
+			$this->uid(),
+			array_map(fn ($m) => (int)$m->getId(), $modules)
+		);
 		$out = [];
 		foreach ($modules as $m) {
 			$p = $progress[(int)$m->getId()] ?? null;
-			$out[] = $this->moduleOut($m, $p, $this->modules->isUnlocked($this->uid(), $m));
+			$out[] = $this->moduleOut($m, $p, $this->modules->isUnlocked($this->uid(), $m), $openAttempts[(int)$m->getId()] ?? null);
 		}
 		return $this->json(['modules' => $out]);
 	}
@@ -495,7 +502,7 @@ class CourseApiController extends ApiController
 		];
 	}
 
-	private function moduleOut($m, $p, bool $unlocked): array
+	private function moduleOut($m, $p, bool $unlocked, ?int $openAttemptId = null): array
 	{
 		$payload = json_decode($m->getPayloadJson() ?: '{}', true) ?: [];
 		$ackStatement = (string)($payload['statement'] ?? '');
@@ -515,6 +522,7 @@ class CourseApiController extends ApiController
 				? \OCA\LearnCheck\Service\CompletionService::ackTextVersion($ackStatement)
 				: null,
 			'unlocked' => $unlocked,
+			'open_attempt_id' => $openAttemptId,
 			'progress' => $p === null ? null : [
 				'status' => $p->getStatus(),
 				'dwell_seconds' => $p->getDwellSeconds(),

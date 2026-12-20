@@ -55,7 +55,7 @@ class LearnApiController extends ApiController
 	#[NoAdminRequired]
 	public function startAttempt(int $moduleId): JSONResponse
 	{
-		$a = $this->attempts->start($this->uid(), $moduleId, $this->strParam('request_id'));
+		$a = $this->attempts->start($this->uid(), $moduleId, $this->strParam('request_id'), $this->boolParam('restart'));
 		return $this->json(['attempt' => $this->attemptOut($a)], 201);
 	}
 
@@ -415,6 +415,11 @@ class LearnApiController extends ApiController
 
 	private function attemptOut($a, bool $withQuestions = false): array
 	{
+		// submitted_at is now also the abandon close timestamp (FM-03): only
+		// scored terminal states count as "submitted" for clients and for the
+		// review gate — an abandoned attempt must neither claim submission nor
+		// unlock correct answers (NN-10).
+		$closed = in_array($a->getState(), ['submitted', 'expired'], true);
 		$out = [
 			'id' => $a->getId(),
 			'kind' => $a->getQuizKind(),
@@ -423,7 +428,7 @@ class LearnApiController extends ApiController
 			'state' => $a->getState(),
 			'score_percent' => $a->getScore(),
 			'passed' => $a->getPassed() === null ? null : $a->getPassed() === 1,
-			'submitted' => $a->getSubmittedAt() !== null,
+			'submitted' => $closed,
 			'submitted_at' => $a->getSubmittedAt()?->format('c'),
 			'deadline_at' => $a->getExpiresAt()?->format('c'),
 			'recall_first' => $a->getQuizKind() === 'practice' && $this->attempts->recallFirstFor($a),
@@ -453,10 +458,15 @@ class LearnApiController extends ApiController
 			$out['session_capped'] = (bool)($config['session_capped'] ?? false);
 		}
 		if ($withQuestions) {
-			$out['questions'] = $a->getSubmittedAt() === null
-				? $this->attempts->snapshots($a)
-				: $this->attempts->reviewSnapshots($a);
-			$out['review_mode'] = $a->getSubmittedAt() !== null;
+			$questions = $closed ? $this->attempts->reviewSnapshots($a) : $this->attempts->snapshots($a);
+			$out['questions'] = $questions;
+			$out['review_mode'] = $closed;
+			$out['answered_count'] = 0;
+			foreach ($questions as $row) {
+				if (!empty($row['answered']) || (is_array($row['response'] ?? null))) {
+					$out['answered_count']++;
+				}
+			}
 		}
 		return $out;
 	}

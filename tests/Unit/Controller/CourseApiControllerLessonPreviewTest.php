@@ -42,6 +42,7 @@ final class CourseApiControllerLessonPreviewTest extends TestCase
 			$this->createMock(\OCA\LearnCheck\Service\ObjectiveService::class),
 			$this->createMock(\OCA\LearnCheck\Db\ResponseMapper::class),
 			$this->createMock(\OCA\LearnCheck\Db\QuestionMapper::class),
+			$this->createMock(\OCA\LearnCheck\Db\AttemptProjectionMapper::class),
 		);
 	}
 
