@@ -185,7 +185,9 @@ final class TransferHooks implements ConfigTransferHooks
 	public function createSafetySnapshot(string $reason): ?string
 	{
 		try {
-			$result = $this->backups->createSnapshot($reason);
+			// TransferService holds UpgradeBackupService::LOCK_KEY shared for
+			// the whole apply; re-acquiring it exclusively would deadlock.
+			$result = $this->backups->createSnapshotWithoutLock($reason);
 			return (string)($result['id'] ?? '');
 		} catch (\Throwable) {
 			if ($this->backups->hasDataToBackup()) {

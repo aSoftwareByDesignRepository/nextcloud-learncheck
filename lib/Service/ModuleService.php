@@ -262,20 +262,41 @@ class ModuleService
 		if ($seconds < 0 || $seconds > 15) {
 			throw new ValidationException(['seconds' => '0..15 per heartbeat']);
 		}
-		$prog = $this->progress->findForUserModule($uid, $moduleId)
-			?? $this->newProgress($uid, $moduleId);
 		// Heartbeats are server-capped so a forged client cannot inflate dwell.
 		// Total dwell is capped at min(2h, 4×required dwell); zero-required
 		// lessons still cap at 2h. Completion itself requires the explicit
 		// learner confirmation in CompletionService::acknowledge().
 		$threshold = max(0, (int)$module->getMinDwellSeconds());
 		$cap = $threshold > 0 ? min(7200, $threshold * 4) : 7200;
-		$prog->setDwellSeconds(min($cap, $prog->getDwellSeconds() + $seconds));
-		if ($prog->getStatus() === 'locked' || $prog->getStatus() === 'open') {
-			$prog->setStatus('in_progress');
+		// CAS loop: a heartbeat must never overwrite a concurrent `done`.
+		for ($try = 0; $try < 3; $try++) {
+			$prog = $this->progress->findForUserModule($uid, $moduleId);
+			if ($prog === null) {
+				$fresh = $this->newProgress($uid, $moduleId);
+				$fresh->setDwellSeconds(min($cap, $seconds));
+				$fresh->setStatus('in_progress');
+				$fresh->setUpdatedAt(new \DateTime());
+				try {
+					return $this->progress->insert($fresh);
+				} catch (\Throwable $e) {
+					if ($try === 2) {
+						throw $e;
+					}
+					continue; // another writer created the row; re-read and CAS
+				}
+			}
+			$oldDwell = (int)$prog->getDwellSeconds();
+			$oldStatus = (string)$prog->getStatus();
+			$newDwell = min($cap, $oldDwell + $seconds);
+			$newStatus = in_array($oldStatus, ['locked', 'open'], true) ? 'in_progress' : $oldStatus;
+			if ($this->progress->updateDwellCas((int)$prog->getId(), $oldDwell, $oldStatus, $newDwell, $newStatus) === 1) {
+				$prog->setDwellSeconds($newDwell);
+				$prog->setStatus($newStatus);
+				$prog->setUpdatedAt(new \DateTime());
+				return $prog;
+			}
 		}
-		$prog->setUpdatedAt(new \DateTime());
-		return $this->progress->save($prog);
+		throw new \RuntimeException('module progress dwell update kept losing the race');
 	}
 
 	/**
@@ -285,14 +306,26 @@ class ModuleService
 	 */
 	public function markDone(string $uid, int $moduleId): Modprog
 	{
-		$prog = $this->progress->findForUserModule($uid, $moduleId)
-			?? $this->newProgress($uid, $moduleId);
-		if ($prog->getStatus() !== 'done') {
-			$prog->setStatus('done');
-			$prog->setCompletedAt(new \DateTime());
-			$prog = $this->progress->save($prog);
+		$prog = $this->progress->findForUserModule($uid, $moduleId);
+		if ($prog === null) {
+			$fresh = $this->newProgress($uid, $moduleId);
+			$fresh->setStatus('done');
+			$fresh->setCompletedAt(new \DateTime());
+			$fresh->setUpdatedAt(new \DateTime());
+			try {
+				return $this->progress->insert($fresh);
+			} catch (\Throwable $e) {
+				$prog = $this->progress->findForUserModule($uid, $moduleId);
+				if ($prog === null) {
+					throw $e;
+				}
+			}
 		}
-		return $prog;
+		if ($prog->getStatus() !== 'done') {
+			// CAS: a concurrent done is a no-op, never a duplicate stamp.
+			$this->progress->markDoneCas((int)$prog->getId());
+		}
+		return $this->progress->findForUserModule($uid, $moduleId) ?? $prog;
 	}
 
 	/** @return array<int,Modprog> modprog by module id */

@@ -19,6 +19,7 @@ use OCA\LearnCheck\Service\TokenService;
 use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Lock\ILockingProvider;
 use OCP\Security\ISecureRandom;
 use Test\TestCase;
 
@@ -35,13 +36,13 @@ final class CompletionServiceTest extends TestCase
 		return $course;
 	}
 
-	private function service(CompletionMapper $completions, ModuleService $modules, CourseService $courses, IConfig $config, IUserManager $users, ?ActivityEventService $activity = null): CompletionService
+	private function service(CompletionMapper $completions, ModuleService $modules, CourseService $courses, IConfig $config, IUserManager $users, ?ActivityEventService $activity = null, ?ILockingProvider $locking = null): CompletionService
 	{
 		$random = $this->createMock(ISecureRandom::class);
 		$random->method('generate')->willReturnCallback(static fn (int $len): string => random_bytes($len));
 		$questionMapper = $this->createMock(QuestionMapper::class);
 		$questionMapper->method('findByPool')->willReturn([]);
-		return new CompletionService($completions, $modules, $courses, new TokenService($random), $config, $questionMapper, $users, $activity);
+		return new CompletionService($completions, $modules, $courses, new TokenService($random), $config, $questionMapper, $users, $activity, $locking);
 	}
 
 	public function testCompletionChainLinksRowsAndSurvivesIdentityErasure(): void
@@ -102,7 +103,10 @@ final class CompletionServiceTest extends TestCase
 			return true;
 		});
 
-		$s = $this->service($completions, $modules, $courses, $config, $users, $activity);
+		$locking = $this->createMock(ILockingProvider::class);
+		$locking->expects($this->exactly(2))->method('acquireLock')->with('learncheck-completion-issue', ILockingProvider::LOCK_EXCLUSIVE, 'completion issue');
+		$locking->expects($this->exactly(2))->method('releaseLock')->with('learncheck-completion-issue', ILockingProvider::LOCK_EXCLUSIVE);
+		$s = $this->service($completions, $modules, $courses, $config, $users, $activity, $locking);
 		$first = $s->evaluate('alice', 7);
 		$second = $s->evaluate('bob', 7);
 

@@ -62,10 +62,22 @@ class PreferenceService
 			$row->setValue($value);
 			$row->setUpdatedAt(new \DateTime());
 			if ($row->getId() === null) {
-				$this->prefs->insert($row);
-			} else {
-				$this->prefs->update($row);
+				try {
+					$this->prefs->insert($row);
+					continue;
+				} catch (\Throwable $e) {
+					// Two first writes race on lrc_pref_uq: the loser adopts
+					// the winner's row and updates it instead of failing.
+					$winner = $this->prefs->findForUserKey($uid, $key);
+					if ($winner === null) {
+						throw $e;
+					}
+					$winner->setValue($value);
+					$winner->setUpdatedAt(new \DateTime());
+					$row = $winner;
+				}
 			}
+			$this->prefs->update($row);
 		}
 		return $this->all($uid);
 	}

@@ -114,6 +114,22 @@ final class PreferenceServiceTest extends TestCase
 		$this->assertSame('markdown', $existing->getValue());
 	}
 
+	public function testConcurrentFirstWriteAdoptsTheWinnerRowInsteadOfFailing(): void
+	{
+		$winner = new Pref();
+		$winner->setId(9);
+		$winner->setUserId('u1');
+		$winner->setKey('editor_mode');
+		$winner->setValue('auto');
+		$this->prefs->method('findForUserKey')->willReturnOnConsecutiveCalls(null, $winner);
+		$this->prefs->method('insert')->willThrowException(new \RuntimeException('unique violation'));
+		$this->prefs->method('valuesForUser')->willReturn([]);
+		$this->prefs->expects($this->once())->method('update')->with($this->identicalTo($winner))->willReturnArgument(0);
+
+		$this->s->update('u1', ['editor_mode' => 'markdown']);
+		$this->assertSame('markdown', $winner->getValue());
+	}
+
 	public function testUpdateRejectsUnknownKeyBeforeTouchingStorage(): void
 	{
 		$this->prefs->expects($this->never())->method('insert');

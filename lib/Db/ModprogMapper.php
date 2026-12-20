@@ -60,4 +60,36 @@ class ModprogMapper extends LrcMapper
 	{
 		return $p->getId() === null ? $this->insert($p) : $this->update($p);
 	}
+
+	/**
+	 * CAS on the dwell heartbeat: only the writer that saw the same dwell and
+	 * status it is replacing wins. A concurrent `done` therefore can never be
+	 * overwritten back to `in_progress`.
+	 */
+	public function updateDwellCas(int $id, int $expectedDwell, string $expectedStatus, int $newDwell, string $newStatus): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('dwell_seconds', $qb->createNamedParameter($newDwell, IQueryBuilder::PARAM_INT))
+			->set('status', $qb->createNamedParameter($newStatus))
+			->set('updated_at', $qb->createNamedParameter(new \DateTime(), IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('dwell_seconds', $qb->createNamedParameter($expectedDwell, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter($expectedStatus)));
+		return $qb->executeStatement();
+	}
+
+	/** Mark done once; a second writer (or a retry) is a no-op. */
+	public function markDoneCas(int $id): int
+	{
+		$now = new \DateTime();
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('status', $qb->createNamedParameter('done'))
+			->set('completed_at', $qb->createNamedParameter($now, IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->set('updated_at', $qb->createNamedParameter($now, IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->neq('status', $qb->createNamedParameter('done')));
+		return $qb->executeStatement();
+	}
 }

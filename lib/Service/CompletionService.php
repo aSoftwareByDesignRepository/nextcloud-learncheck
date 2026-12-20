@@ -14,6 +14,7 @@ use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Exception\NotFoundException;
 use OCP\IConfig;
 use OCP\IUserManager;
+use OCP\Lock\ILockingProvider;
 
 /**
  * Completions + certificates (§10.6): append-only records, hash-chained
@@ -32,6 +33,7 @@ class CompletionService
 		private readonly QuestionMapper $questions,
 		private readonly ?IUserManager $userManager = null,
 		private readonly ?ActivityEventService $activity = null,
+		private readonly ?ILockingProvider $locking = null,
 	) {
 	}
 
@@ -76,6 +78,25 @@ class CompletionService
 		if ($course->getCertTrack() === 1 && $ackEvidence === null) {
 			return null;
 		}
+		if ($this->locking === null) {
+			return $this->issue($uid, $course, $ackEvidence);
+		}
+		// lrc_completion has no unique (user, course) key and the hash chain
+		// is global: unserialized check-then-insert can issue two certificates
+		// for one learner or fork the genesis link. Completions are rare, so
+		// one chain-wide lock is cheap and closes both races.
+		$lockKey = 'learncheck-completion-issue';
+		$this->locking->acquireLock($lockKey, ILockingProvider::LOCK_EXCLUSIVE, 'completion issue');
+		try {
+			return $this->issue($uid, $course, $ackEvidence);
+		} finally {
+			$this->locking->releaseLock($lockKey, ILockingProvider::LOCK_EXCLUSIVE);
+		}
+	}
+
+	private function issue(string $uid, Course $course, ?array $ackEvidence): Completion
+	{
+		$courseId = (int)$course->getId();
 		$existing = $this->completions->findForUserCourse($uid, $courseId);
 		if ($existing !== null) {
 			return $existing;
