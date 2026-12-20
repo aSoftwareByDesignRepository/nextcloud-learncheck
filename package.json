@@ -5,6 +5,7 @@
     "scripts": {
         "check:l10n": "php scripts/regenerate-l10n-js.php",
         "check:l10n-register": "php scripts/check-l10n-register.php",
+        "check:l10n-used": "php scripts/check-l10n-used-keys.php",
         "check:l10n-jargon": "php scripts/check-l10n-jargon.php",
         "e2e": "playwright test",
         "e2e:install": "playwright install chromium",

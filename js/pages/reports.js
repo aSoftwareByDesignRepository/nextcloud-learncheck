@@ -510,7 +510,7 @@
 		card.hidden = false;
 		var host = card.querySelector('.lrc-report-poolhealth__body');
 		if (!canTry) {
-			host.appendChild(permissionNote(t('author')));
+			host.appendChild(permissionNote(t('Author')));
 			return;
 		}
 		host.appendChild(coursePicker('/courses?author=1', t('Course'), function (body, courseId) {
@@ -590,7 +590,7 @@
 		card.hidden = false;
 		var host = card.querySelector('.lrc-report-compliance__body');
 		if (role !== 'manager' && role !== 'admin') {
-			host.appendChild(permissionNote(t('manager')));
+			host.appendChild(permissionNote(t('Manager')));
 			return;
 		}
 		function load() {
@@ -641,7 +641,7 @@
 		card.hidden = false;
 		var host = card.querySelector('.lrc-report-certificates__body');
 		if (role !== 'manager' && role !== 'admin') {
-			host.appendChild(permissionNote(t('manager')));
+			host.appendChild(permissionNote(t('Manager')));
 			return;
 		}
 		function load() {
@@ -690,7 +690,7 @@
 		card.hidden = false;
 		var host = card.querySelector('.lrc-report-usage__body');
 		if (role !== 'admin') {
-			host.appendChild(permissionNote(t('admin')));
+			host.appendChild(permissionNote(t('Admin')));
 			return;
 		}
 		function load() {
