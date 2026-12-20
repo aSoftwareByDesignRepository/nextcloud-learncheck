@@ -52,6 +52,11 @@ async function fixtureActor(browser, mark) {
 }
 
 test.describe('test-v2 feedback journeys', () => {
+	// These journeys drive a shared dev instance: setup + body + fixture
+	// teardown (course delete, user deletion) share one clock, and a busy
+	// instance easily exceeds the 30s default. The body itself completes in
+	// ~20s when idle; the budget is for the teardown tail, not for retries.
+	test.describe.configure({ timeout: 90_000 });
 	// FM-02 + FM-03 (T8/T9): leave mid-quiz -> honest "In progress" + Continue
 	// -> lands on the first unanswered question -> explicit "Start over"
 	// destroys progress behind a named-loss dialog.
@@ -153,9 +158,10 @@ test.describe('test-v2 feedback journeys', () => {
 			await page.locator('#lrc-library-enrollment').selectOption('all');
 			await expect(page.locator('.lrc-course-card', { hasText: `${mark} course` })).toBeVisible();
 
-			// Pref is server truth — reads back as csv on the user.
-			const prefs = await api(page, 'GET', '/me/preferences');
-			expect(String(prefs.preferences.hidden_course_ids || '')).toBe('');
+			// Pref is server truth — reads back as csv on the user. The PUT is
+			// async and the card re-renders only after it resolves; poll the
+			// server instead of asserting immediately (loaded instance).
+			await expect.poll(async () => String((await api(page, 'GET', '/me/preferences')).preferences.hidden_course_ids || ''), { timeout: 15_000 }).toBe('');
 		} finally {
 			await teardownFixtureActorCourse({
 				api, adminPage, actorPage: actorSession ? actorSession.page : null,
