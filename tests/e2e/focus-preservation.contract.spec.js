@@ -30,6 +30,19 @@ test.describe('FOCUS_PRESERVATION_CONTRACT', () => {
 		await page.goto('/apps/learncheck/dashboard');
 		await page.waitForSelector('#lrc-main-content');
 		await page.locator(FOCUSABLE).first().waitFor({ state: 'attached' });
+		// The dashboard paints asynchronously (stats/courses/prefs/transcript).
+		// Wait for the DOM to be stable across consecutive frames instead of a
+		// fixed delay, so the first focusable and the clone used by the surgery
+		// are the settled ones.
+		await page.waitForFunction(() => {
+			const root = document.querySelector('#lrc-main-content');
+			if (!root || root.querySelectorAll('*').length < 10) return false;
+			const w = /** @type {any} */ (window);
+			const len = root.querySelectorAll('*').length;
+			w.__lrcSettleN = w.__lrcSettleLen === len ? (w.__lrcSettleN || 0) + 1 : 0;
+			w.__lrcSettleLen = len;
+			return w.__lrcSettleN >= 10;
+		});
 	});
 
 	test('rebuild under focus rescues to rebuilt equivalent (never body)', async ({ page }) => {
