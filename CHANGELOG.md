@@ -2,6 +2,17 @@
 
 ## 1.1.4 — 2026-12-20
 
+### Added — test round V2 feedback (status/resume truthfulness, content language, enrollment-lite, preview)
+
+- Course page and companion show "In progress" plus a Continue action for an open quiz/exam attempt instead of "Not started", and the companion resumes that exact attempt by id
+- Resuming an attempt lands on the first unanswered question; the session intro names how many questions are already answered
+- Explicit "Start over" on web and companion behind a dialog that names the lost answers; exams cannot be restarted and restarts are capped at 3 per module per rolling 24h
+- True/false option labels follow the question's authored content language, including offline packs
+- Learners can hide and restore courses without affecting assigned mandatory courses (enrollment-lite)
+- Authors and instance admins can preview locked modules read-only, with no progress, dwell or attempt writes
+- The GDPR export card moved from Certificates to Settings → Privacy and stays reachable for every signed-in learner
+- Instance privacy runbook for user-enumeration settings (ops documentation)
+
 ### Added — learning objectives & adaptive practice
 
 - Course-scoped learning objectives with prerequisites, statements and mastery thresholds

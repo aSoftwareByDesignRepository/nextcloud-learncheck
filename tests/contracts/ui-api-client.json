@@ -1419,7 +1419,7 @@
   {
    "id": "attempt-restart",
    "param": "restart",
-   "description": "POST /modules/{id}/attempts accepts restart=true to abandon an open in-progress attempt and start fresh (FM-03). Exams return 409 restart_not_allowed; a 4th restart within 24h returns 429 restart_limit. Clients must surface an explicit 'start over' control only for restartable kinds. The companion has no restart control by design: its only attempt surface is exams, which the server refuses to restart.",
+   "description": "POST /modules/{id}/attempts accepts restart=true to abandon an open in-progress attempt and start fresh (FM-03). Exams return 409 restart_not_allowed; a 4th restart within 24h returns 429 restart_limit. Clients must surface an explicit 'start over' control only for restartable kinds: the web session intro, and the companion attempt screen when it resumes an open practice attempt (exams never offer it).",
    "errorCodes": [
     "validation_failed",
     "restart_not_allowed",
@@ -1462,6 +1462,13 @@
      "file": "src/api/client.ts",
      "needles": [
       "restart"
+     ]
+    },
+    {
+     "file": "src/screens/ExamScreen.tsx",
+     "needles": [
+      "session.startOver",
+      "startAttempt"
      ]
     }
    ]
