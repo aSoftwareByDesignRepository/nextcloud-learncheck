@@ -14,6 +14,7 @@ use OCA\LearnCheck\Db\Pool;
 use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\ResponseMapper;
 use OCA\LearnCheck\Db\SynceventMapper;
+use OCA\LearnCheck\Exception\AppAccessDeniedException;
 use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Service\AccessControlService;
 use OCA\LearnCheck\Service\AttemptService;
@@ -571,4 +572,39 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertSame('leitner', $controller->bootstrap()->getData()['capabilities']['srs_engine']);
 	}
 
+	public function testCompanionApiEnforcesTheAccessDoor(): void
+	{
+		$session = $this->createMock(IUserSession::class);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('restricted1');
+		$session->method('getUser')->willReturn($user);
+		$access = $this->createMock(AccessControlService::class);
+		$access->expects($this->once())->method('assertAccess')->with('restricted1')
+			->willThrowException(new AppAccessDeniedException());
+		$controller = new CompanionApiController(
+			$this->createMock(IRequest::class),
+			$session,
+			$access,
+			$this->createMock(CourseService::class),
+			$this->createMock(QuestionService::class),
+			$this->createMock(CardStateService::class),
+			$this->createMock(AttemptService::class),
+			$this->createMock(GamificationService::class),
+			$this->createMock(ObligationService::class),
+			$this->createMock(ModuleService::class),
+			$this->createMock(LicenseService::class),
+			$this->createMock(SettingsService::class),
+			$this->createMock(SynceventMapper::class),
+			$this->createMock(ResponseMapper::class),
+			$this->createMock(PreferenceService::class),
+			$this->createMock(IDBConnection::class),
+			$this->createMock(MediaMapper::class),
+			$this->createMock(ObjectiveService::class),
+			$this->createMock(MasteryProjectionService::class),
+			$this->createMock(SessionPlanService::class),
+		);
+		$this->expectException(AppAccessDeniedException::class);
+		$controller->stats();
+	}
 }
+

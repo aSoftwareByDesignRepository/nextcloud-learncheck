@@ -74,18 +74,16 @@ class PublicShareController extends Controller
 				continue;
 			}
 			$payload = json_decode($q->getPayload(), true) ?: [];
-			if (isset($payload['options']) && is_array($payload['options'])) {
-				foreach ($payload['options'] as &$opt) {
-					unset($opt['correct']);
-				}
-				unset($opt);
-			}
-			unset($payload['correct'], $payload['accepted'], $payload['value']);
+			// Same learner serializer as every other learner surface: strips
+			// answer keys/feedback and shuffles ordering items with the seed.
+			// The ad-hoc unset() this replaces leaked ordering answers and
+			// option-level explanations.
+			$seed = 'share:' . (int)$share->getId() . ':' . (int)$q->getId();
 			$out[] = [
 				'question_id' => $q->getId(),
 				'type' => $q->getType(),
 				'stem' => $q->getStem(),
-				'payload' => $payload,
+				'payload' => $this->scoring->learnerPayload($q->getType(), $payload, $seed),
 				'tf_labels' => $this->tfLabels?->forPayload($q->getType(), $payload),
 			];
 		}

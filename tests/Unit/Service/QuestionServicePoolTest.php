@@ -45,6 +45,14 @@ final class QuestionServicePoolTest extends TestCase
 		return $pool;
 	}
 
+	public function testListQuestionsRequiresEditAccessForAuthoringPayloads(): void
+	{
+		$this->pools->method('findById')->with(11)->willReturn($this->pool());
+		$this->courses->expects($this->once())->method('requireEditable')->with('author1', 7);
+		$this->questionMapper->expects($this->once())->method('findByPool')->with(11)->willReturn([]);
+		$this->assertSame([], $this->service->listQuestions('author1', 11, true));
+	}
+
 	public function testUpdatePoolPersistsEditableFields(): void
 	{
 		$pool = $this->pool();

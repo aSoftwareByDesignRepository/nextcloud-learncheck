@@ -195,7 +195,7 @@ class CourseApiController extends ApiController
 	#[NoAdminRequired]
 	public function listQuestions(int $poolId): JSONResponse
 	{
-		$out = array_map(fn ($q) => $this->questionOut($q), $this->questions->listQuestions($this->uid(), $poolId));
+		$out = array_map(fn ($q) => $this->questionOut($q), $this->questions->listQuestions($this->uid(), $poolId, true));
 		return $this->json(['questions' => $out]);
 	}
 
@@ -223,7 +223,7 @@ class CourseApiController extends ApiController
 			return $this->json(['report' => $report], 200);
 		}
 
-		$sourceHash = hash('sha256', $content);
+		$sourceHash = $this->imports->fingerprint($this->uid(), $content);
 		$existing = $this->imports->findBySourceHash($sourceHash);
 		if ($existing !== null && $existing->getSource() === 'csv-questions' && $existing->getDryRun() === 0) {
 			$decoded = json_decode((string)$existing->getReportJson(), true);
@@ -618,7 +618,11 @@ class CourseApiController extends ApiController
 	private function moduleOut($m, $p, bool $unlocked, ?int $openAttemptId = null, bool $previewable = false): array
 	{
 		$payload = json_decode($m->getPayloadJson() ?: '{}', true) ?: [];
-		$ackStatement = (string)($payload['statement'] ?? '');
+		// Locked content never leaves the server for a learner: the module
+		// body endpoint already gates on unlock, and the list must not be the
+		// bypass. Authors keep the payload for authoring/preview.
+		$includeContent = $unlocked || $previewable;
+		$ackStatement = $includeContent ? (string)($payload['statement'] ?? '') : '';
 		return [
 			'id' => $m->getId(),
 			'course_id' => $m->getCourseId(),
@@ -628,9 +632,9 @@ class CourseApiController extends ApiController
 			'required' => $m->getRequired() === 1,
 			'pretest' => $m->getPretest() === 1,
 			'min_dwell_seconds' => $m->getMinDwellSeconds(),
-			'ref_pool_id' => $m->getRefPoolId(),
+			'ref_pool_id' => $includeContent ? $m->getRefPoolId() : null,
 			'last_edited_mode' => $m->getLastEditedMode(),
-			'payload' => $payload,
+			'payload' => $includeContent ? $payload : [],
 			'ack_text_version' => $m->getKind() === 'ack' && trim($ackStatement) !== ''
 				? \OCA\LearnCheck\Service\CompletionService::ackTextVersion($ackStatement)
 				: null,

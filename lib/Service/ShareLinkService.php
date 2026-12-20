@@ -21,6 +21,7 @@ class ShareLinkService
 		private readonly TokenService $tokens,
 		private readonly QuestionService $questions,
 		private readonly SettingsService $settings,
+		private readonly ModuleService $modules,
 	) {
 	}
 
@@ -31,6 +32,11 @@ class ShareLinkService
 			throw new DomainException('public_shares_disabled', 'Public shares are disabled on this instance', 403);
 		}
 		$pool = $this->questions->requirePool($uid, $poolId, true);
+		if (in_array($poolId, $this->modules->examPoolIds((int)$pool->getCourseId()), true)) {
+			// Exam pools are an answer-key surface; public links are practice
+			// only (PRODUCT-SPEC §10.10). Uniform refusal, no pool detail.
+			throw new NotFoundException();
+		}
 		$token = $this->tokens->mint();
 		$share = new Pubshare();
 		$share->setPoolId($poolId);

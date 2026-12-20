@@ -556,6 +556,10 @@ class CompanionApiController extends Controller
 		if ($user === null) {
 			throw new CompanionUnauthorizedException();
 		}
-		return $user->getUID();
+		$uid = $user->getUID();
+		// The companion authenticates with an app password, which must not
+		// bypass an instance access restriction: same door as every web route.
+		$this->access->assertAccess($uid);
+		return $uid;
 	}
 }

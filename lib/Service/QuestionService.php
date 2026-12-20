@@ -236,9 +236,11 @@ class QuestionService
 	}
 
 	/** @return list<Question> */
-	public function listQuestions(string $uid, int $poolId): array
+	public function listQuestions(string $uid, int $poolId, bool $edit = false): array
 	{
-		$this->requirePool($uid, $poolId);
+		// Authoring surfaces must ask for edit: the raw payload carries answer
+		// keys and must never reach a learner who merely can view the course.
+		$this->requirePool($uid, $poolId, $edit);
 		return $this->questions->findByPool($poolId);
 	}
 

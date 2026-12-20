@@ -6,6 +6,7 @@ namespace OCA\LearnCheck\Controller;
 
 use OCA\LearnCheck\Service\AccessControlService;
 use OCA\LearnCheck\Service\AiAssistService;
+use OCA\LearnCheck\Service\CourseService;
 use OCA\LearnCheck\Exception\ValidationException;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\JSONResponse;
@@ -30,6 +31,7 @@ class AiApiController extends ApiController
 		IUserSession $userSession,
 		AccessControlService $access,
 		private readonly AiAssistService $ai,
+		private readonly CourseService $courses,
 	) {
 		parent::__construct($request, $userSession, $access);
 	}
@@ -80,6 +82,11 @@ class AiApiController extends ApiController
 		if ($courseId <= 0) {
 			throw new ValidationException(['course_id' => 'required']);
 		}
+		// Compliance aggregates are manager-only and course-scoped: never let
+		// an arbitrary id reach the summary prompt builder (uniform 404 for
+		// courses the caller cannot see).
+		$this->access->assertManager($uid);
+		$this->courses->requireVisible($uid, $courseId);
 		$job = $this->ai->submit($uid, 'summary', ['course_id' => $courseId]);
 		return $this->json(['job_id' => (int)$job->getId(), 'status' => $job->getStatus()], 202);
 	}

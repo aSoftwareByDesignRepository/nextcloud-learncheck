@@ -32,6 +32,16 @@ class ImportMapper extends LrcMapper
 		}
 	}
 
+	/**
+	 * Per-user dedupe fingerprint for CSV question imports. The same CSV
+	 * imported by a second author must not replay the first author's stored
+	 * report (cross-user leak) nor be refused by the global hash index.
+	 */
+	public function fingerprint(string $uid, string $content): string
+	{
+		return hash('sha256', 'csv:' . $uid . ':' . $content);
+	}
+
 	public function findBySourceHash(string $hash): ?Import
 	{
 		$qb = $this->db->getQueryBuilder();

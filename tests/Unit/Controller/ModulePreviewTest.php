@@ -121,7 +121,7 @@ final class ModulePreviewTest extends TestCase
 	public function testListModulesEmitsPreviewableForAuthorsOnly(): void
 	{
 		$modules = $this->createMock(ModuleService::class);
-		$modules->method('listFor')->willReturn([$this->module(1, 'lesson')]);
+		$modules->method('listFor')->willReturn([$this->module(1, 'lesson', json_encode(['body_markdown' => 'locked secret']))]);
 		$modules->method('progressMap')->willReturn([]);
 		$modules->method('isUnlocked')->willReturn(false);
 
@@ -159,6 +159,7 @@ final class ModulePreviewTest extends TestCase
 
 		$row = $controller->listModules(7)->getData()['modules'][0];
 		$this->assertTrue($row['previewable']);
+		$this->assertSame('locked secret', $row['payload']['body_markdown'], 'author keeps the payload');
 
 		$courses2 = $this->createMock(CourseService::class);
 		$courses2->method('get')->willReturn($this->course());
@@ -185,6 +186,7 @@ final class ModulePreviewTest extends TestCase
 		$request->method('getParam')->willReturnCallback(static fn (string $k, $d = null) => $d);
 		$row2 = $controller2->listModules(7)->getData()['modules'][0];
 		$this->assertFalse($row2['previewable']);
+		$this->assertSame([], $row2['payload'], 'locked module payload never reaches a learner');
 	}
 
 	public function testPreviewBodyUniform404ForNonAuthor(): void
