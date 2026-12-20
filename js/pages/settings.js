@@ -3,9 +3,31 @@
 	if (!window.LRC) return;
 	var el = LRC.el, t = LRC.t;
 	var settingsSurface = document.querySelector('.lrc-settings');
-	var root = document.getElementById('lrc-settings-root');
-	if (!settingsSurface || !root) return;
+	if (!settingsSurface) return;
 	var section = settingsSurface.dataset.section;
+
+	/* GDPR export card — rendered for every signed-in user on the privacy
+	   section (FM-05); identical endpoints to the old certificates card. */
+	function wireDownload(btnId, path, filename) {
+		var btn = document.getElementById(btnId);
+		if (!btn) return;
+		btn.addEventListener('click', function () {
+			btn.disabled = true;
+			LRC.download(path).then(function (blob) {
+				LRC.saveBlob(blob, filename);
+				LRC.toast(t('Download started'));
+			}).catch(function (e) {
+				LRC.handleError(e);
+			}).then(function () {
+				btn.disabled = false;
+			});
+		});
+	}
+	wireDownload('lrc-privacy-transcript-csv', '/me/transcript.csv', 'learncheck-transcript.csv');
+	wireDownload('lrc-privacy-gdpr-export', '/me/export', 'learncheck-gdpr-export.json');
+
+	var root = document.getElementById('lrc-settings-root');
+	if (!root) return;
 
 	var sectionCopy = {
 		general: [t('General'), t('Choose which learner-facing features are available on this instance.')],

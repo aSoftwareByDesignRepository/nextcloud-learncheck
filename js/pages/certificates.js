@@ -6,26 +6,6 @@
 	var wallet = document.getElementById('lrc-cert-wallet');
 	if (!wallet) return;
 
-	/* ---------- export actions (transcript CSV + GDPR JSON) ---------- */
-
-	function wireDownload(btnId, path, filename) {
-		var btn = document.getElementById(btnId);
-		if (!btn) return;
-		btn.addEventListener('click', function () {
-			btn.disabled = true;
-			LRC.download(path).then(function (blob) {
-				LRC.saveBlob(blob, filename);
-				LRC.toast(t('Download started'));
-			}).catch(function (e) {
-				LRC.handleError(e);
-			}).then(function () {
-				btn.disabled = false;
-			});
-		});
-	}
-	wireDownload('lrc-cert-transcript-csv', '/me/transcript.csv', 'learncheck-transcript.csv');
-	wireDownload('lrc-cert-gdpr-export', '/me/export', 'learncheck-gdpr-export.json');
-
 	/* ---------- copy helper ---------- */
 
 	function copyText(text, done) {

@@ -151,6 +151,7 @@ function surfaceFor(string $rel): string {
 		'js/pages/learn.js', 'js/pages/library.js', 'js/pages/preferences.js', 'js/pages/public-share.js', 'js/pages/session.js',
 		'templates/certificates.php', 'templates/course.php', 'templates/dashboard.php', 'templates/flashcards.php',
 		'templates/learn.php', 'templates/library.php', 'templates/preferences.php', 'templates/public-share.php', 'templates/session.php',
+		'templates/parts/gdpr-export-card.php',
 		'lib/Service/DemoSeedService.php',
 	]);
 	if (isset($learnerExact[$rel]) || str_starts_with($rel, 'lib/Dashboard/')) {

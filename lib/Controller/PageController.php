@@ -206,7 +206,9 @@ class PageController extends Controller
 	#[NoCSRFRequired]
 	public function certificates(): TemplateResponse
 	{
-		return $this->page('certificates', $this->l->t('Certificates'), 'certificates', 'graduation-cap');
+		return $this->page('certificates', $this->l->t('Certificates'), 'certificates', 'graduation-cap', '', [], [
+			'privacySettingsUrl' => $this->urlGenerator->linkToRoute('learncheck.page.settings', ['section' => 'privacy']),
+		]);
 	}
 
 	#[NoAdminRequired]
@@ -225,18 +227,23 @@ class PageController extends Controller
 	public function settings(string $section = 'general'): TemplateResponse|RedirectResponse
 	{
 		$uid = $this->userSession->getUser()?->getUID() ?? '';
-		if ($uid === '' || !$this->access->isAppAdmin($uid)) {
+		$isAdmin = $uid !== '' && $this->access->isAppAdmin($uid);
+		// The privacy section doubles as the learner-facing GDPR export
+		// surface (FM-05): non-admins get the export card only, every other
+		// section stays admin-gated.
+		if ($uid === '' || (!$isAdmin && $section !== 'privacy')) {
 			return new RedirectResponse($this->urlGenerator->linkToRoute('learncheck.page.denied'));
 		}
 		$sections = ['general', 'access', 'gamification', 'ai', 'privacy', 'integrations', 'transfer'];
 		if (!in_array($section, $sections, true)) {
 			$section = 'general';
 		}
-		$templateParams = [];
+		$templateParams = ['privacyAdmin' => $isAdmin];
 		if ($section === 'transfer') {
 			$templateParams['transferLastReceipt'] = $this->transferReceipts->lastReceipt();
 		}
-		return $this->page('settings', $this->l->t('Settings'), 'settings-' . $section, 'settings', '', ['section' => $section], $templateParams);
+		$title = (!$isAdmin && $section === 'privacy') ? $this->l->t('Privacy') : $this->l->t('Settings');
+		return $this->page('settings', $title, 'settings-' . $section, 'settings', '', ['section' => $section], $templateParams);
 	}
 
 	#[NoAdminRequired]
@@ -381,7 +388,7 @@ class PageController extends Controller
 			'pageHelp' => $help,
 			'pageIcon' => $icon,
 			'roleLabel' => $this->roleLabel($role),
-			'brandIcon' => 'shield',
+			'brandIcon' => 'graduation-cap',
 			'brandTitle' => $this->l->t('LearnCheck'),
 			'brandSubtitle' => $this->l->t('Learn. Check. Grow.'),
 			'navGroups' => $navGroups,
