@@ -203,9 +203,53 @@
 				]),
 				el('span', { class: 'lrc-home-course-row__chevron', 'aria-hidden': 'true', text: '›' })
 			]);
-			list.appendChild(el('li', {}, [link]));
+			var enroll = enrollToggle(course);
+			list.appendChild(el('li', {}, [
+				enroll ? el('span', { class: 'lrc-home-course-row-wrap' }, [link, enroll]) : link
+			]));
 		});
 		coursesHost.appendChild(list);
+	}
+
+	// FM-07: compact un-enroll on dashboard rows; obligated courses get a
+	// disabled toggle with the reason (server drops obligated ids anyway).
+	function enrollToggle(course) {
+		if (course.obligated === true) {
+			return el('button', {
+				type: 'button',
+				class: 'lrc-btn lrc-btn--ghost lrc-course-card__enroll',
+				text: t('Unenroll'),
+				disabled: 'disabled',
+				title: t('This course is assigned to you — it cannot be hidden.'),
+				'aria-label': t('Unenroll') + ': ' + course.title
+			});
+		}
+		var btn = el('button', {
+			type: 'button',
+			class: 'lrc-btn lrc-btn--ghost lrc-course-card__enroll',
+			text: t('Unenroll'),
+			'aria-label': t('Unenroll') + ': ' + course.title
+		});
+		btn.addEventListener('click', function () {
+			btn.disabled = true;
+			// Full-set write: merge with the stored ids, never overwrite them.
+			LRC.api('/me/preferences').then(function (r) {
+				var stored = String(((r || {}).preferences || {}).hidden_course_ids || '')
+					.split(',').filter(function (s) { return s !== ''; });
+				if (stored.indexOf(String(course.id)) === -1) stored.push(String(course.id));
+				return LRC.api('/me/preferences', {
+					method: 'PUT',
+					json: { preferences: { hidden_course_ids: stored.join(',') } }
+				});
+			}).then(function () {
+				LRC.toast(t('Course hidden. Find it again in the library under Hidden.'), 'success');
+				load();
+			}).catch(function (e) {
+				btn.disabled = false;
+				LRC.handleError(e);
+			});
+		});
+		return btn;
 	}
 
 	function chooseCourse(courses, transcript) {
@@ -614,7 +658,11 @@
 			.catch(function () { return null; });
 		var transcriptP = LRC.api('/me/transcript').catch(function () { return null; });
 		Promise.all([LRC.api('/me/stats'), LRC.api('/courses'), prefsP, transcriptP]).then(function (res) {
-			var stats = res[0], courses = res[1].courses || [];
+			var stats = res[0], allCourses = res[1].courses || [];
+			// FM-07: hidden courses leave the dashboard surfaces (list, hero
+			// pick, daily-challenge source); the library filter can still
+			// reach them.
+			var courses = allCourses.filter(function (c) { return c.hidden !== true; });
 			var prefs = res[2] || {};
 			var transcript = res[3];
 			renderStats(stats, prefs);

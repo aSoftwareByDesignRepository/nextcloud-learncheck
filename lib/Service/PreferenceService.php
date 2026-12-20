@@ -28,10 +28,14 @@ class PreferenceService
 		'accessibility_reduced_motion' => '0',
 		'confidence_capture' => '1',
 		'low_load' => '0',
+		'hidden_course_ids' => '',
 	];
 
-	public function __construct(private readonly PrefMapper $prefs)
-	{
+	public function __construct(
+		private readonly PrefMapper $prefs,
+		private readonly ?CourseService $courses = null,
+		private readonly ?ObligationService $obligations = null,
+	) {
 	}
 
 	/** @return array<string,string> */
@@ -48,7 +52,7 @@ class PreferenceService
 			if (!array_key_exists((string)$key, self::DEFAULTS)) {
 				throw new ValidationException(['preferences' => 'unknown preference: ' . (string)$key]);
 			}
-			$validated[(string)$key] = $this->validate((string)$key, $value);
+			$validated[(string)$key] = $this->validate($uid, (string)$key, $value);
 		}
 
 		foreach ($validated as $key => $value) {
@@ -79,12 +83,26 @@ class PreferenceService
 		return $this->get($uid, 'low_load') === '1';
 	}
 
+	/**
+	 * FM-07 (test-v2 slice): parsed hidden-course preference as int list.
+	 *
+	 * @return list<int>
+	 */
+	public function hiddenCourseIds(string $uid): array
+	{
+		$raw = $this->get($uid, 'hidden_course_ids');
+		if ($raw === '') {
+			return [];
+		}
+		return array_values(array_map('intval', explode(',', $raw)));
+	}
+
 	public function confidenceCaptureEnabled(string $uid): bool
 	{
 		return !$this->lowLoadEnabled($uid) && $this->get($uid, 'confidence_capture') === '1';
 	}
 
-	private function validate(string $key, mixed $value): string
+	private function validate(string $uid, string $key, mixed $value): string
 	{
 		$value = trim((string)$value);
 		return match ($key) {
@@ -93,7 +111,41 @@ class PreferenceService
 			'daily_goal' => (string)max(1, min(200, (int)$value)),
 			'gamification_off', 'streaks_opt_out', 'xp_opt_out', 'leaderboard_opt_out', 'accessibility_large_text', 'accessibility_reduced_motion', 'confidence_capture', 'low_load' => in_array($value, ['1', 'true', 'yes', 'on'], true) ? '1' : '0',
 			'reminder_time' => $value === '' || preg_match('/^([01]\\d|2[0-3]):[0-5]\\d$/', $value) ? $value : throw new ValidationException(['reminder_time' => 'HH:MM or empty']),
+			'hidden_course_ids' => $this->validateHiddenCourseIds($uid, $value),
 			default => throw new ValidationException(['preferences' => 'unknown preference']),
 		};
+	}
+
+	/**
+	 * Digits/commas only; ids that are not a visible course or that belong to
+	 * an obligated course are silently dropped — never a 422, which would be
+	 * an existence/compliance oracle (FM-07). Capped at 500 ids (AS-05).
+	 */
+	private function validateHiddenCourseIds(string $uid, string $value): string
+	{
+		if ($value === '') {
+			return '';
+		}
+		if (!preg_match('/^\d+(,\s*\d+)*$/', $value)) {
+			throw new ValidationException(['hidden_course_ids' => 'comma-separated course ids']);
+		}
+		$ids = array_values(array_unique(array_map('intval', preg_split('/,\s*/', $value))));
+		sort($ids);
+		if ($this->courses !== null && $uid !== '') {
+			$visible = [];
+			foreach ($this->courses->listFor($uid) as $course) {
+				$visible[(int)$course->getId()] = true;
+			}
+			$obligated = $this->obligations !== null
+				? array_fill_keys($this->obligations->obligatedCourseIds($uid), true)
+				: [];
+			$ids = array_values(array_filter($ids, static function (int $id) use ($visible, $obligated): bool {
+				return isset($visible[$id]) && !isset($obligated[$id]);
+			}));
+		}
+		if (count($ids) > 500) {
+			$ids = array_slice($ids, 0, 500);
+		}
+		return implode(',', $ids);
 	}
 }

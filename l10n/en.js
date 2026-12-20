@@ -1597,6 +1597,20 @@ OC.L10N.register(
 	"YYYY-MM-DD, today through +2 years" : "YYYY-MM-DD, today through +2 years",
 	"Automatic (your display language)" : "Automatic (your display language)",
 	"Content language" : "Content language",
-	"The language this question is written in — learners see built-in labels like True\/False in it." : "The language this question is written in — learners see built-in labels like True\/False in it."
+	"The language this question is written in — learners see built-in labels like True\/False in it." : "The language this question is written in — learners see built-in labels like True\/False in it.",
+	"Enrollment" : "Enrollment",
+	"Enrolled" : "Enrolled",
+	"Hidden" : "Hidden",
+	"Unenroll" : "Unenroll",
+	"Re-enroll" : "Re-enroll",
+	"This course is assigned to you — it cannot be hidden." : "This course is assigned to you — it cannot be hidden.",
+	"Course hidden. Find it again under the Hidden filter." : "Course hidden. Find it again under the Hidden filter.",
+	"Course is back in your list." : "Course is back in your list.",
+	"Course hidden. Find it again in the library under Hidden." : "Course hidden. Find it again in the library under Hidden.",
+	"Preview" : "Preview",
+	"Module preview" : "Module preview",
+	"Preview — read-only. No progress is recorded." : "Preview — read-only. No progress is recorded.",
+	"Close preview" : "Close preview",
+	"Pass mark" : "Pass mark"
 	}
 );

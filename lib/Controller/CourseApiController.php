@@ -44,8 +44,34 @@ class CourseApiController extends ApiController
 		private readonly ResponseMapper $responseMapper,
 		private readonly QuestionMapper $questionMapper,
 		private readonly \OCA\LearnCheck\Db\AttemptProjectionMapper $attemptProjections,
+		private readonly ?\OCA\LearnCheck\Service\PreferenceService $preferences = null,
+		private readonly ?\OCA\LearnCheck\Service\ObligationService $obligations = null,
 	) {
 		parent::__construct($request, $userSession, $access);
+	}
+
+	/** Per-request caches — courseOut runs per course in list payloads. */
+	private array $hiddenCourseCache = [];
+	private array $obligatedCourseCache = [];
+
+	private function hiddenCourseIdsFor(string $uid): array
+	{
+		if (!array_key_exists($uid, $this->hiddenCourseCache)) {
+			$this->hiddenCourseCache[$uid] = $this->preferences !== null
+				? array_fill_keys($this->preferences->hiddenCourseIds($uid), true)
+				: [];
+		}
+		return $this->hiddenCourseCache[$uid];
+	}
+
+	private function obligatedCourseIdsFor(string $uid): array
+	{
+		if (!array_key_exists($uid, $this->obligatedCourseCache)) {
+			$this->obligatedCourseCache[$uid] = $this->obligations !== null
+				? array_fill_keys($this->obligations->obligatedCourseIds($uid), true)
+				: [];
+		}
+		return $this->obligatedCourseCache[$uid];
 	}
 
 	// ── Courses ────────────────────────────────────────────────────
@@ -261,10 +287,14 @@ class CourseApiController extends ApiController
 			$this->uid(),
 			array_map(fn ($m) => (int)$m->getId(), $modules)
 		);
+		// FM-08: preview affordance is course-author state — one resolution
+		// per request, not per module.
+		$course = $this->courses->get($courseId);
+		$previewable = $course !== null && $this->courses->canEdit($this->uid(), $course);
 		$out = [];
 		foreach ($modules as $m) {
 			$p = $progress[(int)$m->getId()] ?? null;
-			$out[] = $this->moduleOut($m, $p, $this->modules->isUnlocked($this->uid(), $m), $openAttempts[(int)$m->getId()] ?? null);
+			$out[] = $this->moduleOut($m, $p, $this->modules->isUnlocked($this->uid(), $m), $openAttempts[(int)$m->getId()] ?? null, $previewable);
 		}
 		return $this->json(['modules' => $out]);
 	}
@@ -277,6 +307,16 @@ class CourseApiController extends ApiController
 	public function moduleBody(int $moduleId): JSONResponse
 	{
 		$m = $this->modules->requireModule($this->uid(), $moduleId);
+		if ($this->boolParam('preview')) {
+			// FM-08: author/admin preview of locked modules. Author rights on
+			// the course are required — non-authors get the same uniform-404
+			// as an invisible module, so preview widens no oracle (NN-06).
+			$course = $this->courses->get((int)$m->getCourseId());
+			if ($course === null || !$this->courses->canEdit($this->uid(), $course)) {
+				throw new \OCA\LearnCheck\Exception\NotFoundException();
+			}
+			return $this->json($this->modulePreviewOut($m));
+		}
 		if ($m->getKind() !== 'lesson') {
 			throw new \OCA\LearnCheck\Exception\NotFoundException();
 		}
@@ -293,6 +333,67 @@ class CourseApiController extends ApiController
 			'objective_statements' => $this->moduleObjectiveStatements($m),
 			'segments' => $this->lessonSegmentsOut($m, $payload, $allowMedia),
 		]);
+	}
+
+	/**
+	 * FM-08 (test-v2 slice): read-only preview body for authors/admins.
+	 * Lessons render the same sanitized body learners see; ack modules show
+	 * the statement; quiz/exam emit metadata only — question stems/options
+	 * never leave the authoring surface outside an attempt (NN-06).
+	 */
+	private function modulePreviewOut(\OCA\LearnCheck\Db\Module $m): array
+	{
+		$payload = json_decode($m->getPayloadJson() ?: '{}', true) ?: [];
+		$out = [
+			'preview' => true,
+			'kind' => $m->getKind(),
+			'title' => $m->getTitle(),
+			'required' => $m->getRequired() === 1,
+			'pretest' => $m->getPretest() === 1,
+			'min_dwell_seconds' => $m->getMinDwellSeconds(),
+		];
+		switch ($m->getKind()) {
+			case 'lesson':
+				$md = (string)($payload['body_markdown'] ?? '');
+				$allowMedia = $this->settings->isExternalMediaAllowed();
+				$out += [
+					'html' => $this->markdown->render($md, $allowMedia),
+					'media' => $this->mediaManifest($md),
+					'objective_statements' => $this->moduleObjectiveStatements($m),
+					'segments' => $this->lessonSegmentsOut($m, $payload, $allowMedia),
+				];
+				break;
+			case 'ack':
+				$out['statement'] = (string)($payload['statement'] ?? '');
+				break;
+			case 'quiz':
+			case 'exam':
+				$poolId = (int)($payload['pool_id'] ?? $m->getRefPoolId() ?? 0);
+				$pool = null;
+				if ($poolId > 0) {
+					try {
+						$pool = $this->questions->requirePool($this->uid(), $poolId);
+					} catch (\OCA\LearnCheck\Exception\NotFoundException) {
+						$pool = null; // stale pool ref — metadata degrades, body still previews
+					}
+				}
+				$active = 0;
+				if ($pool !== null) {
+					foreach ($this->questionMapper->findByPool((int)$pool->getId()) as $q) {
+						if ($q->getActive() === 1) {
+							$active++;
+						}
+					}
+				}
+				$out += [
+					'pool_title' => $pool?->getTitle(),
+					'question_count' => $active,
+					'configured_question_count' => isset($payload['question_count']) ? (int)$payload['question_count'] : null,
+					'pass_percent' => isset($payload['pass_percent']) ? (int)$payload['pass_percent'] : null,
+				];
+				break;
+		}
+		return $out;
 	}
 
 	/** FM-11 AC-111-1: objective statements linked to this lesson module. */
@@ -438,6 +539,9 @@ class CourseApiController extends ApiController
 	#[NoAdminRequired]
 	public function recordDwell(int $moduleId): JSONResponse
 	{
+		if ($this->boolParam('preview')) {
+			throw new \OCA\LearnCheck\Exception\DomainException('preview_readonly', 'Preview is read-only', 403);
+		}
 		$p = $this->modules->recordDwell($this->uid(), $moduleId, $this->intParam('seconds', 0) ?? 0);
 		return $this->json(['progress' => ['status' => $p->getStatus(), 'dwell_seconds' => $p->getDwellSeconds()]]);
 	}
@@ -464,6 +568,15 @@ class CourseApiController extends ApiController
 			'team_configured' => trim((string)($c->getTeamCircleId() ?? '')) !== '',
 			'is_demo' => $c->getSourceRef() === DemoSeedService::SOURCE_REF,
 		];
+		// FM-07 (test-v2 slice): enrollment-lite flags. `obligated` lets every
+		// client render the disabled toggle with its reason instead of
+		// re-deriving compliance state (ui-api-client-contract); the server
+		// validator independently drops obligated ids, so this is UI honesty,
+		// not enforcement.
+		if ($actorUid !== null && $actorUid !== '') {
+			$out['hidden'] = isset($this->hiddenCourseIdsFor($actorUid)[(int)$c->getId()]);
+			$out['obligated'] = isset($this->obligatedCourseIdsFor($actorUid)[(int)$c->getId()]);
+		}
 		// Circle ids are configuration/secrets-adjacent identifiers: only
 		// course editors receive the raw value. Learners use the member-gated
 		// study-team endpoint and never need the identifier for rendering.
@@ -502,7 +615,7 @@ class CourseApiController extends ApiController
 		];
 	}
 
-	private function moduleOut($m, $p, bool $unlocked, ?int $openAttemptId = null): array
+	private function moduleOut($m, $p, bool $unlocked, ?int $openAttemptId = null, bool $previewable = false): array
 	{
 		$payload = json_decode($m->getPayloadJson() ?: '{}', true) ?: [];
 		$ackStatement = (string)($payload['statement'] ?? '');
@@ -522,6 +635,7 @@ class CourseApiController extends ApiController
 				? \OCA\LearnCheck\Service\CompletionService::ackTextVersion($ackStatement)
 				: null,
 			'unlocked' => $unlocked,
+			'previewable' => $previewable,
 			'open_attempt_id' => $openAttemptId,
 			'progress' => $p === null ? null : [
 				'status' => $p->getStatus(),

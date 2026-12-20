@@ -27,6 +27,16 @@
 						</div>
 					</div>
 					<div class="lrc-filter-field">
+						<label for="lrc-library-enrollment" class="lrc-filter-field__label"><?php p($l->t('Enrollment')); ?></label>
+						<div class="lrc-filter-field__control">
+							<select id="lrc-library-enrollment" name="enrollment" class="lrc-select">
+								<option value=""><?php p($l->t('Enrolled')); ?></option>
+								<option value="all"><?php p($l->t('All')); ?></option>
+								<option value="hidden"><?php p($l->t('Hidden')); ?></option>
+							</select>
+						</div>
+					</div>
+					<div class="lrc-filter-field">
 						<label for="lrc-library-visibility" class="lrc-filter-field__label"><?php p($l->t('Visibility')); ?></label>
 						<div class="lrc-filter-field__control">
 							<select id="lrc-library-visibility" name="visibility" class="lrc-select">

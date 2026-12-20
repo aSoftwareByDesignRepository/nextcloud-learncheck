@@ -56,6 +56,11 @@ class LearnApiController extends ApiController
 	#[NoAdminRequired]
 	public function startAttempt(int $moduleId): JSONResponse
 	{
+		// FM-08: preview mode never mutates — a write flagged as preview is a
+		// client bug, refused loudly rather than silently recorded.
+		if ($this->boolParam('preview')) {
+			throw new \OCA\LearnCheck\Exception\DomainException('preview_readonly', 'Preview is read-only', 403);
+		}
 		$a = $this->attempts->start($this->uid(), $moduleId, $this->strParam('request_id'), $this->boolParam('restart'));
 		return $this->json(['attempt' => $this->attemptOut($a)], 201);
 	}
@@ -326,6 +331,9 @@ class LearnApiController extends ApiController
 	#[NoAdminRequired]
 	public function acknowledge(int $moduleId): JSONResponse
 	{
+		if ($this->boolParam('preview')) {
+			throw new \OCA\LearnCheck\Exception\DomainException('preview_readonly', 'Preview is read-only', 403);
+		}
 		$version = $this->strParam('ack_text_version', '');
 		$p = $this->completions->acknowledge($this->uid(), $moduleId, $version !== '' ? $version : null);
 		$module = $this->modules->requireModule($this->uid(), $moduleId);

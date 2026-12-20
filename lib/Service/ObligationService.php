@@ -235,6 +235,25 @@ class ObligationService
 		return $this->obligations->findOpenForUser($uid);
 	}
 
+	/**
+	 * FM-07 (test-v2 slice): course ids the user is currently obligated to —
+	 * open obligations resolve through their assignment to the course.
+	 * Obligated courses cannot be hidden (compliance beats preference, AS-06).
+	 *
+	 * @return list<int>
+	 */
+	public function obligatedCourseIds(string $uid): array
+	{
+		$ids = [];
+		foreach ($this->openFor($uid) as $obligation) {
+			$assignment = $this->assignments->findById((int)$obligation->getAssignmentId());
+			if ($assignment !== null) {
+				$ids[(int)$assignment->getCourseId()] = true;
+			}
+		}
+		return array_keys($ids);
+	}
+
 	/** @return list<Obligation> all rows for an assignment (matrix/history). */
 	public function byAssignment(int $assignmentId): array
 	{

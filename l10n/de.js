@@ -1597,6 +1597,20 @@ OC.L10N.register(
 	"YYYY-MM-DD, today through +2 years" : "JJJJ-MM-TT, heute bis +2 Jahre",
 	"Automatic (your display language)" : "Automatisch (Ihre Anzeigesprache)",
 	"Content language" : "Sprache des Inhalts",
-	"The language this question is written in — learners see built-in labels like True\/False in it." : "Die Sprache, in der diese Frage verfasst ist — Lernende sehen eingebaute Beschriftungen wie Wahr\/Falsch in dieser Sprache."
+	"The language this question is written in — learners see built-in labels like True\/False in it." : "Die Sprache, in der diese Frage verfasst ist — Lernende sehen eingebaute Beschriftungen wie Wahr\/Falsch in dieser Sprache.",
+	"Enrollment" : "Anmeldung",
+	"Enrolled" : "Angemeldet",
+	"Hidden" : "Ausgeblendete",
+	"Unenroll" : "Abmelden",
+	"Re-enroll" : "Anmelden",
+	"This course is assigned to you — it cannot be hidden." : "Dieser Kurs ist dir zugewiesen — er kann nicht ausgeblendet werden.",
+	"Course hidden. Find it again under the Hidden filter." : "Kurs ausgeblendet. Über den Filter „Ausgeblendete“ findest du ihn wieder.",
+	"Course is back in your list." : "Der Kurs ist wieder in deiner Liste.",
+	"Course hidden. Find it again in the library under Hidden." : "Kurs ausgeblendet. In der Kursbibliothek findest du ihn unter „Ausgeblendete“.",
+	"Preview" : "Vorschau",
+	"Module preview" : "Modulvorschau",
+	"Preview — read-only. No progress is recorded." : "Vorschau — schreibgeschützt. Es wird kein Fortschritt gespeichert.",
+	"Close preview" : "Vorschau schließen",
+	"Pass mark" : "Bestehensgrenze"
 	}
 );

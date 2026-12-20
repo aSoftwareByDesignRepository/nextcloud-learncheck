@@ -112,10 +112,22 @@
 	function actionFor(m, modules, course) {
 		if (!m.unlocked) {
 			var reason = lockExplanation(m, modules, course);
-			return el('span', { class: 'lrc-badge lrc-badge--neutral', title: reason }, [
+			var locked = el('span', { class: 'lrc-badge lrc-badge--neutral', title: reason }, [
 				el('span', { class: 'lrc-badge__dot', 'aria-hidden': 'true' }),
 				document.createTextNode(t('Locked'))
 			]);
+			// FM-08: authors/admins get a read-only preview of locked modules.
+			if (m.previewable) {
+				return el('span', { class: 'lrc-module__action-group' }, [
+					locked,
+					el('button', {
+						class: 'lrc-btn lrc-btn--ghost lrc-module__action', type: 'button', text: t('Preview'),
+						'data-preview': m.id, 'aria-label': t('Preview') + ': ' + m.title,
+						'aria-expanded': 'false'
+					})
+				]);
+			}
+			return locked;
 		}
 		if (m.kind === 'lesson') {
 			return el('button', {
@@ -357,12 +369,82 @@
 		}
 	}
 
+	// FM-08: author/admin preview — read-only body render with a visible
+	// banner; never posts dwell/ack/attempt (server refuses with
+	// preview_readonly anyway, but the UI simply does not offer writes).
+	function previewModule(btn, moduleId) {
+		var item = document.getElementById('lrc-module-' + moduleId);
+		var existing = item && item.querySelector('.lrc-lesson');
+		if (existing) {
+			existing.remove();
+			btn.setAttribute('aria-expanded', 'false');
+			return;
+		}
+		btn.disabled = true;
+		LRC.api('/modules/' + moduleId + '/body?preview=1').then(function (r) {
+			var body = el('div', { class: 'lrc-lesson lrc-lesson--preview', role: 'region', 'aria-label': t('Module preview') });
+			body.appendChild(el('div', { class: 'lrc-callout lrc-callout--warning lrc-preview-banner' }, [
+				el('p', { text: t('Preview — read-only. No progress is recorded.') })
+			]));
+			if (r.kind === 'lesson') {
+				(r.objective_statements || []).forEach(function (o) {
+					body.appendChild(el('div', { class: 'lrc-callout lrc-callout--info lrc-lesson__objective' }, [
+						el('p', { class: 'lrc-lesson__objective-label', text: t('Learning objective') }),
+						el('p', { text: o.learner_statement || o.title })
+					]));
+				});
+				if (r.html) body.appendChild(el('div', { class: 'lrc-lesson__content', html: r.html }));
+				(r.segments || []).forEach(function (seg) {
+					if (seg.type === 'checkpoint') {
+						var box = el('div', { class: 'lrc-callout lrc-callout--info lrc-checkpoint' });
+						box.appendChild(el('p', { text: n('Checkpoint: answer 1 practice question to continue.', 'Checkpoint: answer %n practice questions to continue.', (seg.question_ids || []).length || 1) }));
+						body.appendChild(box);
+						return;
+					}
+					var section = el('div', { class: 'lrc-lesson__segment lrc-lesson__segment--' + seg.type });
+					if (seg.title) section.appendChild(el('h3', { text: seg.title }));
+					section.appendChild(el('div', { html: seg.html }));
+					body.appendChild(section);
+				});
+			} else if (r.kind === 'ack') {
+				body.appendChild(el('p', { class: 'lrc-lesson__content', text: r.statement || '' }));
+			} else {
+				// quiz/exam: metadata only — question content never renders
+				// outside an attempt.
+				var meta = el('dl', { class: 'lrc-preview-meta' });
+				var rows = [
+					[t('Kind'), kindLabel(r.kind)],
+					[t('Question pool'), r.pool_title || '—'],
+					[t('Questions'), String(r.question_count != null ? r.question_count : (r.configured_question_count || 0))],
+					[t('Pass mark'), r.pass_percent != null ? r.pass_percent + '%' : '—']
+				];
+				rows.forEach(function (pair) {
+					meta.appendChild(el('dt', { text: pair[0] }));
+					meta.appendChild(el('dd', { text: pair[1] }));
+				});
+				body.appendChild(meta);
+			}
+			item.appendChild(body);
+			btn.disabled = false;
+			btn.textContent = t('Close preview');
+			btn.setAttribute('aria-expanded', 'true');
+		}).catch(function (e) {
+			btn.disabled = false;
+			btn.setAttribute('aria-expanded', 'false');
+			LRC.handleError(e);
+		});
+	}
+
 	function wireActions(list) {
 		if (list.dataset.wired === '1') return;
 		list.dataset.wired = '1';
 		list.addEventListener('click', function (e) {
-			var btn = e.target.closest('[data-start],[data-ack],[data-open]');
+			var btn = e.target.closest('[data-start],[data-ack],[data-open],[data-preview]');
 			if (!btn) return;
+			if (btn.dataset.preview) {
+				previewModule(btn, btn.dataset.preview);
+				return;
+			}
 			if (btn.dataset.open) {
 				openLesson(btn, btn.dataset.open);
 			} else if (btn.dataset.ack) {

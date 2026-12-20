@@ -1162,6 +1162,47 @@
 #app-content.lrc-app a.lrc-course-card:focus-visible .lrc-course-card__cta {
 	text-decoration: underline;
 }
+/* FM-07: card + enroll toggle wrapper — the toggle stays a sibling of the
+   open-course link, never nested inside it. */
+#app-content.lrc-app .lrc-course-card-wrap {
+	display: flex;
+	flex-direction: column;
+}
+#app-content.lrc-app .lrc-course-card-wrap > .lrc-course-card {
+	flex: 1;
+}
+#app-content.lrc-app .lrc-course-card__enroll {
+	align-self: flex-start;
+	margin-top: var(--lrc-space-1, 4px);
+}
+#app-content.lrc-app .lrc-home-course-row-wrap {
+	display: flex;
+	align-items: center;
+	gap: var(--lrc-space-2, 8px);
+}
+#app-content.lrc-app .lrc-home-course-row-wrap > .lrc-home-course-row {
+	flex: 1;
+	min-width: 0;
+}
+/* FM-08: locked-module preview affordance + read-only body. */
+#app-content.lrc-app .lrc-module__action-group {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--lrc-space-2, 8px);
+}
+#app-content.lrc-app .lrc-preview-meta {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: var(--lrc-space-1, 4px) var(--lrc-space-4, 16px);
+	margin: var(--lrc-space-3, 12px) 0 0;
+}
+#app-content.lrc-app .lrc-preview-meta dt {
+	font-weight: 600;
+}
+#app-content.lrc-app .lrc-preview-meta dd {
+	margin: 0;
+	color: var(--lrc-muted, var(--color-text-maxcontrast));
+}
 @media (max-width: 768.98px) {
 	#app-content.lrc-app a.lrc-course-card,
 	#app-content.lrc-app .lrc-course-card {

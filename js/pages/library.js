@@ -29,6 +29,11 @@
 		var q = text(params.get('q'));
 		var visibility = params.get('visibility') || '';
 		var published = params.get('published') || '';
+		// FM-07: default view is enrolled only; 'all' keeps hidden courses
+		// reachable, 'hidden' shows just them.
+		var enrollment = params.get('enrollment') || '';
+		if (enrollment === '' && course.hidden === true) return false;
+		if (enrollment === 'hidden' && course.hidden !== true) return false;
 		if (q && text(course.title + ' ' + course.description).indexOf(q) === -1) return false;
 		if (visibility && course.visibility !== visibility) return false;
 		if (published === 'published' && !course.published) return false;
@@ -36,12 +41,57 @@
 		return true;
 	}
 
+	function hiddenIds() {
+		return courses.filter(function (c) { return c.hidden === true; }).map(function (c) { return c.id; });
+	}
+
+	function setHidden(course, hide, btn) {
+		var ids = hiddenIds().filter(function (id) { return id !== course.id; });
+		if (hide) ids.push(course.id);
+		btn.disabled = true;
+		LRC.api('/me/preferences', {
+			method: 'PUT',
+			json: { preferences: { hidden_course_ids: ids.join(',') } }
+		}).then(function (r) {
+			// Server truth wins: hidden_course_ids comes back roster-validated.
+			var stored = String((r.preferences || {}).hidden_course_ids || '').split(',').filter(function (s) { return s !== ''; }).map(Number);
+			courses.forEach(function (c) { c.hidden = stored.indexOf(c.id) !== -1; });
+			render(new URLSearchParams(location.search));
+			LRC.toast(hide ? t('Course hidden. Find it again under the Hidden filter.') : t('Course is back in your list.'), 'success');
+		}).catch(function (e) {
+			btn.disabled = false;
+			LRC.handleError(e);
+		});
+	}
+
+	function enrollToggle(course) {
+		var hidden = course.hidden === true;
+		var label = hidden ? t('Re-enroll') : t('Unenroll');
+		var btn = el('button', {
+			type: 'button',
+			class: 'lrc-btn lrc-btn--ghost lrc-course-card__enroll',
+			text: label,
+			'aria-label': label + ': ' + course.title
+		});
+		if (course.obligated === true) {
+			// Assigned compliance courses ignore the flag — the disabled
+			// toggle is the honest reflection of the server-side rule.
+			btn.disabled = true;
+			btn.title = t('This course is assigned to you — it cannot be hidden.');
+			return btn;
+		}
+		btn.addEventListener('click', function () { setHidden(course, !hidden, btn); });
+		return btn;
+	}
+
 	function courseCard(course) {
 		var meta = el('span', { class: 'lrc-course-card__meta' }, [
 			statusBadge(course),
 			LRC.badge('neutral', visibilityLabel(course.visibility))
 		]);
-		return el('a', {
+		// The open-card stays a plain link; the enroll toggle is a sibling —
+		// interactive elements never nest inside anchors.
+		var open = el('a', {
 			class: 'lrc-card lrc-course-card',
 			href: LRC.appBase() + '/course/' + course.id,
 			'aria-label': t('Open course') + ': ' + course.title
@@ -55,6 +105,7 @@
 				el('span', { class: 'lrc-course-card__cta', text: t('Open course') + ' →' })
 			])
 		]);
+		return el('div', { class: 'lrc-course-card-wrap' }, [open, enrollToggle(course)]);
 	}
 
 	function render(params) {
