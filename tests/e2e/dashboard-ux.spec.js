@@ -40,7 +40,7 @@ async function applySimulatedTheme(page, themeId) {
 		}
 		document.documentElement.style.colorScheme = id.includes('dark') ? 'dark' : 'light';
 	}, themeId);
-	await page.waitForTimeout(120);
+	await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
 test.describe('dashboard user experience', () => {
@@ -447,9 +447,8 @@ test.describe('dashboard user experience', () => {
 				node.style.setProperty('--color-primary-element-text', 'rgb(255, 255, 255)');
 			}
 		});
-		await page.waitForTimeout(100);
+		await expect.poll(() => primary.evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe(originalAccent);
 		const accent = await primary.evaluate((node) => getComputedStyle(node).backgroundColor);
-		expect(accent).not.toBe(originalAccent);
 		expect(accent).not.toMatch(/rgba\(0, 0, 0, 0\)/);
 	});
 

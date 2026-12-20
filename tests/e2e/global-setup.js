@@ -72,7 +72,8 @@ module.exports = async function globalSetup() {
 	for (let attempt = 0; attempt < 2 && !loggedIn; attempt++) {
 		if (attempt > 0) {
 			// NC bruteforce throttling can delay a correct login by seconds;
-			// wait briefly, then re-submit if the form is still up.
+			// wait briefly, then re-submit if the form is still up. Inherently
+			// time-based: the server owns the delay and exposes no event.
 			await page.waitForTimeout(5000);
 			if (!(await loginHeading.isVisible({ timeout: 2000 }).catch(() => false))) {
 				loggedIn = true;

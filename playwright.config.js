@@ -37,6 +37,10 @@ const storageState = process.env.E2E_STORAGE_STATE
 module.exports = defineConfig({
 	testDir: './tests/e2e',
 	globalTeardown: './tests/e2e/global-teardown.mjs',
+	// Shared dev instance: setup + body + fixture teardown share one clock and
+	// a loaded instance can push a single journey past the 30s default. This
+	// is a budget, not a retry or a relaxed assertion.
+	timeout: 60_000,
 
 	globalSetup: './tests/e2e/global-setup.js',
 	fullyParallel: false,

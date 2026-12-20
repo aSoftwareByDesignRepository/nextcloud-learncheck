@@ -83,13 +83,8 @@ test.describe('study team card', () => {
 			await expect(select.locator(`option[value="${circleId}"]`)).toHaveCount(1);
 			await select.selectOption(circleId);
 			await expect(select).toHaveValue(circleId);
-			let persisted = null;
-			for (let i = 0; i < 30; i++) {
-				persisted = (await api(authorPage, 'GET', `/courses/${courseId}`)).course;
-				if (persisted.team_circle_id === circleId) break;
-				await authorPage.waitForTimeout(200);
-			}
-			expect(persisted.team_circle_id).toBe(circleId);
+			await expect.poll(async () => (await api(authorPage, 'GET', `/courses/${courseId}`)).course.team_circle_id, { timeout: 15000 }).toBe(circleId);
+			let persisted = (await api(authorPage, 'GET', `/courses/${courseId}`)).course;
 			expect(persisted.team_configured).toBe(true);
 
 			await authorPage.goto(`/apps/learncheck/course/${courseId}`);

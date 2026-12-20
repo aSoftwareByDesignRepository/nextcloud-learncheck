@@ -77,6 +77,9 @@ test.describe('LearnCheck UI invariants (atlas-ui-invariants)', () => {
 			const hits = await countApiRequests(page, async () => {
 				await page.goto(url, { waitUntil: 'domcontentloaded' });
 				await page.locator(CONTENT).waitFor({ state: 'visible', timeout: 20000 });
+				// Measurement window: counts requests over a window to catch
+				// late N+1 bursts. There is no "all requests done" event
+				// (notifications keep polling), so the window is the condition.
 				await page.waitForTimeout(1500);
 			}, '/apps/learncheck/api/');
 			expect(hits.length, `/${label} fired ${hits.length} api requests on load (n+1 suspect): ${hits.map((h) => h.url).join(', ')}`).toBeLessThan(12);
@@ -98,7 +101,8 @@ test.describe('LearnCheck UI invariants (atlas-ui-invariants)', () => {
 		try {
 			await page.goto(`${APP}/library`, { waitUntil: 'domcontentloaded' });
 			await page.locator(CONTENT).waitFor({ state: 'visible', timeout: 20000 });
-			await page.waitForTimeout(1200);
+			// Real condition: the injected-title course card has rendered.
+			await page.getByText(marker, { exact: false }).first().waitFor({ state: 'visible', timeout: 20000 });
 			await assertNoInjection(page);
 			const executed = await page.evaluate(() => Boolean(window.__lrcXss));
 			expect(executed, 'xss payload executed').toBe(false);

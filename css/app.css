@@ -2077,6 +2077,14 @@ html.lrc-reduced-motion #content.app-learncheck *::after {
 	gap: var(--lrc-space-4, 16px);
 }
 
+/* WCAG 2.5.8 / project touch floor: the export hint is a real pointer
+   target, not a 20px-tall text run. */
+.lrc-certificates #lrc-cert-export-hint a {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--lrc-touch, 44px);
+}
+
 .lrc-big-line {
 	margin: 0;
 	font-size: var(--lrc-fs-lg, 1.125rem);

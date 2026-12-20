@@ -29,7 +29,7 @@ test.describe('FOCUS_PRESERVATION_CONTRACT', () => {
 		await page.setViewportSize({ width: 1280, height: 900 });
 		await page.goto('/apps/learncheck/dashboard');
 		await page.waitForSelector('#lrc-main-content');
-		await page.waitForTimeout(500);
+		await page.locator(FOCUSABLE).first().waitFor({ state: 'attached' });
 	});
 
 	test('rebuild under focus rescues to rebuilt equivalent (never body)', async ({ page }) => {
@@ -44,7 +44,7 @@ test.describe('FOCUS_PRESERVATION_CONTRACT', () => {
 			target: FOCUSABLE,
 			leave: async () => {
 				await page.mouse.click(10, 8);
-				await page.waitForTimeout(150);
+				await page.waitForFunction(() => document.activeElement === document.body || document.activeElement === null);
 			},
 			rebuild: () => page.evaluate(REBUILD),
 		});

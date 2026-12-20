@@ -59,7 +59,7 @@ async function applySimulatedTheme(page, themeId) {
 		}
 		document.documentElement.style.colorScheme = id.includes('dark') ? 'dark' : 'light';
 	}, themeId);
-	await page.waitForTimeout(100);
+	await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
 test.describe('preferences user experience', () => {
@@ -228,6 +228,9 @@ test.describe('preferences user experience', () => {
 		await goal.fill('0');
 		await expect(page.locator('#lrc-pref-goal-error')).toBeVisible();
 		await expect(goal).toHaveAttribute('aria-invalid', 'true');
+		// Deliberate fixed wait: this asserts a NEGATIVE (invalid input must not
+		// trigger autosave). A timer that must not fire has no event to await,
+		// so the debounce window itself is the condition.
 		await page.waitForTimeout(650);
 		expect(puts.length).toBe(before);
 
@@ -325,7 +328,7 @@ test.describe('preferences user experience', () => {
 				node.style.setProperty('--color-primary-element-text', 'rgb(255, 255, 255)');
 			}
 		});
-		await page.waitForTimeout(100);
+		await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.lrc-choice-card:has(input:checked)')).borderColor)).not.toBe(before.border);
 		const after = await page.evaluate(() => ({
 			border: getComputedStyle(document.querySelector('.lrc-choice-card:has(input:checked)')).borderColor,
 			accent: getComputedStyle(document.querySelector('.lrc-choice-card input:checked')).accentColor,

@@ -15,13 +15,13 @@ async function api(page, method, path, body) {
 }
 
 async function findPool(page, courseId, title) {
-	for (let i = 0; i < 30; i++) {
+	let pool = null;
+	await expect.poll(async () => {
 		const result = await api(page, 'GET', `/courses/${courseId}/pools`);
-		const pool = (result.pools || []).find((p) => p.title === title);
-		if (pool) return pool;
-		await page.waitForTimeout(200);
-	}
-	throw new Error('created pool did not persist/list');
+		pool = (result.pools || []).find((p) => p.title === title) || null;
+		return pool !== null;
+	}, { timeout: 15000 }).toBe(true);
+	return pool;
 }
 
 test.describe('pool CRUD dialogs', () => {

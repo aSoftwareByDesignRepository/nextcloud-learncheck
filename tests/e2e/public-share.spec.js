@@ -66,8 +66,9 @@ test.describe('public practice share surface', () => {
 			expect(honeypotBox.width).toBeLessThanOrEqual(2);
 			expect(honeypotBox.height).toBeLessThanOrEqual(2);
 
-			await guest.waitForTimeout(1100);
-			await guest.locator('#lrc-ps-form button[type="button"]').first().click();
+			const guestBtn = guest.locator('#lrc-ps-form button[type="button"]').first();
+			await expect(guestBtn).toBeEnabled();
+			await guestBtn.click();
 			await expect(guest.locator('[role="status"]').first()).toBeVisible();
 			await expect(guest.locator('#lrc-ps-progress')).toBeVisible();
 		} finally {

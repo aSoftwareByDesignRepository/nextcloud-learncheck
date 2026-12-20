@@ -43,11 +43,10 @@ test.describe('diagnostic pretest module authoring', () => {
 			await expect(page.locator('#lrc-ac-mod-pretest')).not.toBeChecked();
 
 			let modules = [];
-			for (let i = 0; i < 30; i++) {
+			await expect.poll(async () => {
 				modules = (await api(page, 'GET', `/courses/${courseId}/modules`)).modules || [];
-				if (modules.some((m) => m.title === `${marker} diagnostic`)) break;
-				await page.waitForTimeout(200);
-			}
+				return modules.some((m) => m.title === `${marker} diagnostic`);
+			}, { timeout: 15000 }).toBe(true);
 			const createdModule = modules.find((m) => m.title === `${marker} diagnostic`);
 			expect(createdModule).toBeTruthy();
 			moduleId = createdModule.id;
