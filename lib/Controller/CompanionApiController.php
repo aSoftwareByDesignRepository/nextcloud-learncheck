@@ -64,6 +64,7 @@ class CompanionApiController extends Controller
 		private readonly ObjectiveService $objectiveService,
 		private readonly MasteryProjectionService $masteryProjection,
 		private readonly SessionPlanService $sessionPlans,
+		private readonly ?\OCA\LearnCheck\Support\TfLabels $tfLabels = null,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -200,6 +201,9 @@ class CompanionApiController extends Controller
 					'recall_first' => (int)$pool->getRecallFirst() === 1 && RecallMetadata::supports((string)$q->getType()),
 					'tags' => json_decode($q->getTags() ?: '[]', true) ?: [],
 					'objective_ids' => array_values($questionObjectiveIds[(int)$q->getId()] ?? []),
+					// FM-04: pack questions carry content-language labels so
+					// offline sessions render true/false in the stem language.
+					'tf_labels' => $this->tfLabels?->forPayload($q->getType(), $payload),
 				];
 			}
 		}

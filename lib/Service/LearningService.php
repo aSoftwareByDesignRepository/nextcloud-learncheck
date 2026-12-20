@@ -37,6 +37,7 @@ class LearningService
 		private readonly GamificationService $gamification,
 		private readonly StudyPlannerService $studyPlanner,
 		private readonly UserClock $clock,
+		private readonly ?\OCA\LearnCheck\Support\TfLabels $tfLabels = null,
 	) {
 	}
 
@@ -71,11 +72,13 @@ class LearningService
 				continue;
 			}
 			$q = $courseQuestions[$qid];
+			$weakPayload = json_decode($q->getPayload(), true) ?: [];
 			$rows[] = [
 				'question_id' => $qid,
 				'type' => $q->getType(),
 				'stem' => $q->getStem(),
-				'payload' => $this->scoring->learnerPayload($q->getType(), json_decode($q->getPayload(), true) ?: [], 'weak:' . $uid . ':' . $qid),
+				'payload' => $this->scoring->learnerPayload($q->getType(), $weakPayload, 'weak:' . $uid . ':' . $qid),
+				'tf_labels' => $this->tfLabels?->forPayload($q->getType(), $weakPayload),
 				'answers' => $s['answers'],
 				'accuracy' => round($accuracy, 4),
 				'confident_wrong' => $s['confident_wrong'],
@@ -216,11 +219,13 @@ class LearningService
 			if ($q->getActive() !== 1) {
 				continue;
 			}
+			$dailyPayload = json_decode($q->getPayload(), true) ?: [];
 			$questions[] = [
 				'question_id' => $q->getId(),
 				'type' => $q->getType(),
 				'stem' => $q->getStem(),
-				'payload' => $this->scoring->learnerPayload($q->getType(), json_decode($q->getPayload(), true) ?: [], $daily->getSeed() . ':' . $q->getId()),
+				'payload' => $this->scoring->learnerPayload($q->getType(), $dailyPayload, $daily->getSeed() . ':' . $q->getId()),
+				'tf_labels' => $this->tfLabels?->forPayload($q->getType(), $dailyPayload),
 			];
 		}
 		$claim = $this->dailyClaimKey($uid, $courseId, $day);

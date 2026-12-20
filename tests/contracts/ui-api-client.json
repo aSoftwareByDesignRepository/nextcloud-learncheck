@@ -6,7 +6,7 @@
   {
    "id": "assignment-targets",
    "param": "targets",
-   "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects for user/group/circle/guest/all audiences; empty/misspelled keys are a 422 \u2014 the server never defaults to all-users.",
+   "description": "POST /api/v1/assignments requires a non-empty targets array of {target_type, target_id} objects for user/group/circle/guest/all audiences; empty/misspelled keys are a 422 — the server never defaults to all-users.",
    "errorCodes": [
     "validation_failed"
    ],
@@ -305,7 +305,7 @@
   {
    "id": "ai-master-acknowledgement",
    "param": "ai_acknowledge",
-   "description": "POST /api/v1/settings/toggles with ai_master_enabled=1 requires ai_acknowledge=1 while no ack is recorded \u2014 the settings AI section renders the notice checkbox under the same condition (!ai_ack_recorded).",
+   "description": "POST /api/v1/settings/toggles with ai_master_enabled=1 requires ai_acknowledge=1 while no ack is recorded — the settings AI section renders the notice checkbox under the same condition (!ai_ack_recorded).",
    "errorCodes": [
     "validation_failed"
    ],
@@ -334,7 +334,7 @@
   {
    "id": "ai-draft-source",
    "param": "source_kind",
-   "description": "POST /api/v1/ai/draft resolves source via source_kind: text (source_text), file (file_path), tck_kb (kb_article_id). Allowlist-built input \u2014 learner-PII fields are structurally dropped.",
+   "description": "POST /api/v1/ai/draft resolves source via source_kind: text (source_text), file (file_path), tck_kb (kb_article_id). Allowlist-built input — learner-PII fields are structurally dropped.",
    "errorCodes": [
     "validation_failed",
     "ai_role_required",
@@ -368,7 +368,7 @@
   {
    "id": "license-key-apply",
    "param": "license_key",
-   "description": "POST /api/v1/settings/license requires the signed LRC2 wire key; invalid keys are rejected before persisting with a stable error code. The shared license-page JS posts licenseKey/key/license_key \u2014 the server accepts license_key or licenseKey.",
+   "description": "POST /api/v1/settings/license requires the signed LRC2 wire key; invalid keys are rejected before persisting with a stable error code. The shared license-page JS posts licenseKey/key/license_key — the server accepts license_key or licenseKey.",
    "errorCodes": [
     "license_invalid"
    ],
@@ -760,7 +760,7 @@
      "file": "lib/Service/MisconceptionService.php",
      "needles": [
       "code",
-      "code length must be 1\u201364 characters",
+      "code length must be 1–64 characters",
       "misconception_code_duplicate"
      ]
     }
@@ -791,7 +791,7 @@
      "file": "lib/Service/MisconceptionService.php",
      "needles": [
       "title",
-      "title length must be 1\u2013191 characters"
+      "title length must be 1–191 characters"
      ]
     }
    ],
@@ -1371,6 +1371,149 @@
    ],
    "mobile": null,
    "mobileReason": "instance administration is web-only; the companion never manages public share links"
+  },
+  {
+   "id": "attempt-restart",
+   "param": "restart",
+   "description": "POST /modules/{id}/attempts accepts restart=true to abandon an open in-progress attempt and start fresh (FM-03). Exams return 409 restart_not_allowed; a 4th restart within 24h returns 429 restart_limit. Clients must surface an explicit 'start over' control only for restartable kinds. The companion has no restart control by design: its only attempt surface is exams, which the server refuses to restart.",
+   "errorCodes": [
+    "validation_failed",
+    "restart_not_allowed",
+    "restart_limit"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/AttemptService.php",
+     "needles": [
+      "$restart",
+      "restart_limit",
+      "abandonIfOpen"
+     ]
+    },
+    {
+     "file": "lib/Controller/LearnApiController.php",
+     "needles": [
+      "restart"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/course.js",
+     "needles": [
+      "open_attempt_id",
+      "Continue"
+     ]
+    },
+    {
+     "file": "js/pages/session.js",
+     "needles": [
+      "restart",
+      "Start over"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/api/client.ts",
+     "needles": [
+      "restart"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "question-content-lang",
+   "param": "lang",
+   "description": "POST /pools/{id}/questions and PUT /questions/{id} accept optional lang in {de,en} stamped onto payload.lang (FM-04); explicit out-of-roster values are a 422 validation_failed with field 'lang'. Absent lang falls back to the author's UI locale at save time.",
+   "errorCodes": [
+    "validation_failed"
+   ],
+   "server": [
+    {
+     "file": "lib/Service/QuestionService.php",
+     "needles": [
+      "stampContentLang",
+      "'lang' => 'supported: de, en'"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/author-question.js",
+     "needles": [
+      "langSel",
+      "lang",
+      "Content language"
+     ]
+    },
+    {
+     "file": "js/pages/author-course.js",
+     "needles": [
+      "lang: data.lang"
+     ]
+    }
+   ],
+   "mobile": null,
+   "mobileReason": "companion is learner-only; question authoring lives in the web UI"
+  },
+  {
+   "id": "question-tf-labels",
+   "param": "tf_labels",
+   "description": "Learner-safe question rows emit top-level tf_labels {true,false} in the authored content language for truefalse payloads carrying payload.lang (FM-04); absent lang means no key and clients fall back to viewer locale. Pack questions include tf_labels and it participates in pack_version.",
+   "errorCodes": [],
+   "server": [
+    {
+     "file": "lib/Support/TfLabels.php",
+     "needles": [
+      "forPayload",
+      "normalizeLang",
+      "LANGS"
+     ]
+    },
+    {
+     "file": "lib/Service/AttemptService.php",
+     "needles": [
+      "tf_labels"
+     ]
+    },
+    {
+     "file": "lib/Controller/CompanionApiController.php",
+     "needles": [
+      "tf_labels"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/app.js",
+     "needles": [
+      "tfLabels",
+      "tf_labels"
+     ]
+    },
+    {
+     "file": "js/pages/session.js",
+     "needles": [
+      "tfLabels"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/types.ts",
+     "needles": [
+      "tf_labels"
+     ]
+    },
+    {
+     "file": "src/utils/tfLabels.ts",
+     "needles": [
+      "tf_labels",
+      "tfLabels"
+     ]
+    }
+   ]
   }
  ]
 }

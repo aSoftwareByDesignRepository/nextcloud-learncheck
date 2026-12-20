@@ -149,6 +149,7 @@ class DemoSeedService
 				'tags' => ['tour', 'ordering'],
 			],
 		];
+		$seedLang = \OCA\LearnCheck\Support\TfLabels::normalizeLang($this->l->getLanguageCode());
 		$pos = 0;
 		foreach ($questions as $type => $q) {
 			$pos++;
@@ -159,6 +160,7 @@ class DemoSeedService
 				'explanation' => $q['explanation'],
 				'tags' => $q['tags'],
 				'position' => $pos,
+				'lang' => $seedLang,
 			]);
 		}
 
@@ -180,6 +182,7 @@ class DemoSeedService
 				'explanation' => $q['explanation'],
 				'tags' => array_values(array_unique(array_merge($q['tags'], ['exam']))),
 				'position' => $pos,
+				'lang' => $seedLang,
 			]);
 		}
 

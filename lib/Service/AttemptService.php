@@ -50,6 +50,7 @@ class AttemptService
 		private readonly ModuleService $moduleService,
 		private readonly CardStateService $cardStates,
 		private readonly IDBConnection $db,
+		private readonly ?\OCA\LearnCheck\Support\TfLabels $tfLabels = null,
 	) {
 	}
 
@@ -639,6 +640,7 @@ class AttemptService
 				'payload' => $payload,
 				'recall_first' => $recallFirst,
 				'answered' => isset($answered[(int)$snap->getQuestionId()]),
+				'tf_labels' => $this->tfLabels?->forPayload($type, (array)($data['payload'] ?? [])),
 			];
 		}
 		return $out;
@@ -710,6 +712,7 @@ class AttemptService
 				'payload' => $payload,
 				'correct_answer' => $this->scoring->correctAnswer($type, $payload),
 				'explanation' => $question?->getExplanation(),
+				'tf_labels' => $this->tfLabels?->forPayload($type, $payload),
 				'response' => null,
 			];
 		}

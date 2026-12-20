@@ -1594,6 +1594,9 @@ OC.L10N.register(
 	"Your role or license does not include this page. Contact your administrator if you believe this is a mistake." : "Ihre Rolle oder Lizenz umfasst diese Seite nicht. Wenden Sie sich an Ihre Administration, wenn Sie glauben, dass dies ein Fehler ist.",
 	"Your routine" : "Deine Routine",
 	"Your wallet" : "Portemonnaie",
-	"YYYY-MM-DD, today through +2 years" : "JJJJ-MM-TT, heute bis +2 Jahre"
+	"YYYY-MM-DD, today through +2 years" : "JJJJ-MM-TT, heute bis +2 Jahre",
+	"Automatic (your display language)" : "Automatisch (Ihre Anzeigesprache)",
+	"Content language" : "Sprache des Inhalts",
+	"The language this question is written in — learners see built-in labels like True\/False in it." : "Die Sprache, in der diese Frage verfasst ist — Lernende sehen eingebaute Beschriftungen wie Wahr\/Falsch in dieser Sprache."
 	}
 );

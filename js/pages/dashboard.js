@@ -437,7 +437,7 @@
 	function dailyCorrectText(q, correct) {
 		function s(v) { return (v === null || v === undefined) ? '' : String(v); }
 		if (correct === null || correct === undefined) return '';
-		if (q && q.type === 'truefalse') return correct === true || String(correct) === 'true' ? t('True') : t('False');
+		if (q && q.type === 'truefalse') { var tf = LRC.tfLabels(q); return correct === true || String(correct) === 'true' ? tf['true'] : tf['false']; }
 		var opts = (q && q.payload && q.payload.options) || [];
 		function label(id) {
 			for (var i = 0; i < opts.length; i++) {
@@ -481,7 +481,8 @@
 			var box = el('fieldset', { class: 'lrc-daily-question', 'data-qid': q.question_id, 'data-type': q.type });
 			box.appendChild(el('legend', { text: (idx + 1) + '. ' + q.stem }));
 			if (q.type === 'single' || q.type === 'multi' || q.type === 'truefalse') {
-				var opts = q.type === 'truefalse' ? [{ id: 'true', text: t('True') }, { id: 'false', text: t('False') }] : (q.payload.options || []);
+				var dtf = LRC.tfLabels(q);
+				var opts = q.type === 'truefalse' ? [{ id: 'true', text: dtf['true'] }, { id: 'false', text: dtf['false'] }] : (q.payload.options || []);
 				opts.forEach(function (o) {
 					var input = el('input', { type: q.type === 'multi' ? 'checkbox' : 'radio', name: 'dc-' + q.question_id, value: o.id });
 					box.appendChild(el('label', { class: 'lrc-option' }, [input, el('span', { text: o.text })]));

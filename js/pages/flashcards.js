@@ -22,7 +22,7 @@
 		var correct = (p.options || []).filter(function (o) { return o.correct === true; }).map(function (o) { return text(o.text || o.id); }).join(', ');
 		if (correct) return correct;
 		if (p.accepted && p.accepted.length) return p.accepted.map(text).join(', ');
-		if (q.type === 'truefalse' && typeof p.correct === 'boolean') return p.correct ? t('True') : t('False');
+		if (q.type === 'truefalse' && typeof p.correct === 'boolean') { var tf = LRC.tfLabels(q); return p.correct ? tf['true'] : tf['false']; }
 		if (p.value !== undefined) return text(p.value);
 		if (q.type === 'ordering' && p.items) return p.items.map(text).join(' → ');
 		return '';

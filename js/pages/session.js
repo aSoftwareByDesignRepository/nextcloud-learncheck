@@ -78,7 +78,8 @@
 		if (q.type === 'truefalse') {
 			var v = answer;
 			if (typeof v === 'string') v = v.toLowerCase() === 'true' || v === '1' || v.toLowerCase() === 'yes';
-			return v ? t('True') : t('False');
+			var tf = LRC.tfLabels(q);
+			return v ? tf['true'] : tf['false'];
 		}
 		if (q.type === 'ordering') {
 			return (Array.isArray(answer) ? answer : [answer]).map(text).join(' → ');
@@ -106,7 +107,8 @@
 		if (q.type === 'truefalse') {
 			var v = correct;
 			if (typeof v === 'string') v = v.toLowerCase() === 'true' || v === '1' || v.toLowerCase() === 'yes';
-			return v ? t('True') : t('False');
+			var tf = LRC.tfLabels(q);
+			return v ? tf['true'] : tf['false'];
 		}
 		if (q.type === 'ordering') return (Array.isArray(correct) ? correct : [correct]).map(text).join(' → ');
 		if (q.type === 'freetext') return (Array.isArray(correct) ? correct : [correct]).map(text).join(', ');
@@ -147,8 +149,9 @@
 	}
 
 	function buildChoices(q) {
+		var tf = LRC.tfLabels(q);
 		var opts = q.type === 'truefalse'
-			? [{ id: 'true', text: t('True') }, { id: 'false', text: t('False') }]
+			? [{ id: 'true', text: tf['true'] }, { id: 'false', text: tf['false'] }]
 			: ((q.payload && q.payload.options) || []);
 		var inputType = q.type === 'multi' ? 'checkbox' : 'radio';
 		var fs = el('fieldset', { class: 'lrc-fieldset' });
@@ -729,9 +732,10 @@
 		var picked = pickedIds(responseAnswer(q.response)).map(String);
 		var rows = [];
 		if (q.type === 'truefalse') {
+			var tf = LRC.tfLabels(q);
 			rows = [
-				{ id: 'true', label: t('True') },
-				{ id: 'false', label: t('False') }
+				{ id: 'true', label: tf['true'] },
+				{ id: 'false', label: tf['false'] }
 			];
 			var correctIds = [String(correct === true || String(correct) === 'true')];
 		} else if (q.type === 'single' || q.type === 'multi') {

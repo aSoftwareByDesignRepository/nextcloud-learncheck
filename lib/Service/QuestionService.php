@@ -23,6 +23,7 @@ class QuestionService
 		private readonly QuestionMapper $questions,
 		private readonly ScoringService $scoring,
 		private readonly CourseService $courses,
+		private readonly ?\OCP\IConfig $config = null,
 	) {
 	}
 
@@ -133,6 +134,7 @@ class QuestionService
 		$pool = $this->requirePool($uid, $poolId, true);
 		$type = (string)($data['type'] ?? '');
 		$payload = (array)($data['payload'] ?? []);
+		$payload = $this->stampContentLang($uid, $payload, $data['lang'] ?? null);
 		$this->scoring->validatePayload($type, $payload);
 		$stem = trim((string)($data['stem'] ?? ''));
 		if ($stem === '') {
@@ -165,8 +167,11 @@ class QuestionService
 			}
 			$q->setStem($stem);
 		}
-		if (array_key_exists('payload', $data)) {
-			$payload = (array)$data['payload'];
+		if (array_key_exists('payload', $data) || array_key_exists('lang', $data)) {
+			$payload = array_key_exists('payload', $data)
+				? (array)$data['payload']
+				: (json_decode($q->getPayload(), true) ?: []);
+			$payload = $this->stampContentLang($uid, $payload, $data['lang'] ?? null);
 			$this->scoring->validatePayload($q->getType(), $payload);
 			$q->setPayload(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 		}
@@ -187,6 +192,37 @@ class QuestionService
 		}
 		$q->setUpdatedAt(new \DateTime());
 		return $this->questions->update($q);
+	}
+
+	/**
+	 * FM-04 (test-v2 slice): stamp payload.lang with the question's content
+	 * language. An explicit lang argument or payload key wins; otherwise the
+	 * author's UI locale is used (AS-03). Explicitly supplied values outside
+	 * the roster are rejected — a declared language must never be silently
+	 * normalized into something the content is not (NN-02). An unmappable UI
+	 * locale simply leaves lang absent (viewer-locale fallback, status quo).
+	 */
+	private function stampContentLang(string $uid, array $payload, mixed $explicit): array
+	{
+		$declared = $explicit ?? ($payload['lang'] ?? null);
+		if ($declared !== null) {
+			$lang = \OCA\LearnCheck\Support\TfLabels::normalizeLang($declared);
+			if ($lang === null) {
+				throw new ValidationException(['lang' => 'supported: de, en']);
+			}
+			$payload['lang'] = $lang;
+			return $payload;
+		}
+		if (array_key_exists('lang', $payload)) {
+			return $payload; // already carries a rostered lang — keep it
+		}
+		$locale = $this->config !== null
+			? \OCA\LearnCheck\Support\TfLabels::normalizeLang((string)$this->config->getUserValue($uid, 'core', 'locale', ''))
+			: null;
+		if ($locale !== null) {
+			$payload['lang'] = $locale;
+		}
+		return $payload;
 	}
 
 	public function requireQuestion(string $uid, int $questionId, bool $edit = false): Question

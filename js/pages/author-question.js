@@ -471,6 +471,16 @@
 		if (q) stem.value = q.stem || '';
 		var stemField = field(t('Question'), stem);
 
+		// FM-04: content language drives built-in learner labels (True/False).
+		// "Automatic" means the author's display language at save time.
+		var langSel = el('select', { class: 'lrc-select' });
+		langSel.appendChild(el('option', { value: '', text: t('Automatic (your display language)') }));
+		langSel.appendChild(el('option', { value: 'de', text: 'Deutsch' }));
+		langSel.appendChild(el('option', { value: 'en', text: 'English' }));
+		langSel.value = (payload && typeof payload.lang === 'string') ? payload.lang : '';
+		var langField = field(t('Content language'), langSel,
+			t('The language this question is written in — learners see built-in labels like True/False in it.'));
+
 		var payloadHost = el('div', { class: 'lrc-qe-payload' });
 		var editor = null;
 
@@ -511,6 +521,7 @@
 		var node = el('div', { class: 'lrc-qe' }, [
 			typeControl,
 			stemField,
+			langField,
 			payloadHost,
 			el('details', { class: 'lrc-details' }, [
 				el('summary', { text: t('Feedback & organisation') }),
@@ -545,6 +556,7 @@
 					stem: stemVal,
 					type: currentType,
 					payload: pl,
+					lang: langSel.value !== '' ? langSel.value : null,
 					explanation: explanation.value.trim(),
 					tags: tagList
 				};
@@ -642,6 +654,7 @@
 				json: {
 					stem: data.stem,
 					payload: data.payload,
+					lang: data.lang,
 					explanation: data.explanation,
 					tags: data.tags
 				}

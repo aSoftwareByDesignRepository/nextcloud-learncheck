@@ -37,6 +37,7 @@ class PublicShareController extends Controller
 		private readonly AnonattemptMapper $anonAttempts,
 		private readonly AnonrespMapper $anonResps,
 		private readonly ScoringService $scoring,
+		private readonly ?\OCA\LearnCheck\Support\TfLabels $tfLabels = null,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -85,6 +86,7 @@ class PublicShareController extends Controller
 				'type' => $q->getType(),
 				'stem' => $q->getStem(),
 				'payload' => $payload,
+				'tf_labels' => $this->tfLabels?->forPayload($q->getType(), $payload),
 			];
 		}
 		return new JSONResponse(['questions' => $out]);

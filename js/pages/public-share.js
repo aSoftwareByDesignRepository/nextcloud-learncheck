@@ -112,7 +112,8 @@
 			autocomplete: 'off', 'aria-hidden': 'true'
 		}));
 		if (q.type === 'single' || q.type === 'truefalse') {
-			var opts = q.type === 'truefalse' ? [{ id: 'true', text: t('True') }, { id: 'false', text: t('False') }] : ((q.payload && q.payload.options) || []);
+			var tf = LRC.tfLabels(q);
+			var opts = q.type === 'truefalse' ? [{ id: 'true', text: tf['true'] }, { id: 'false', text: tf['false'] }] : ((q.payload && q.payload.options) || []);
 			var fs = el('fieldset', { class: 'lrc-fieldset' });
 			fs.appendChild(el('legend', { text: q.type === 'truefalse' ? t('Choose true or false') : t('Choose one answer') }));
 			opts.forEach(function (o) {

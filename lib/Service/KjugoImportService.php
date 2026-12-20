@@ -249,6 +249,10 @@ class KjugoImportService
 								'payload' => $mapped['payload'],
 								'source_ref' => $ref,
 								'position' => $pos,
+								// FM-04: declared source lang wins; the
+								// importer's UI locale is the automatic
+								// fallback inside createQuestion.
+								'lang' => $opts['lang'] ?? null,
 							]);
 							$qCount++;
 							$report['totals']['questions']++;

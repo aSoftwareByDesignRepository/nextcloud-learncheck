@@ -48,6 +48,7 @@ class LearnApiController extends ApiController
 		private readonly MisconceptionFeedbackService $misconceptionFeedback,
 		private readonly AssignmentMapper $assignmentMapper,
 		private readonly FlashcardReviewService $flashcardReviews,
+		private readonly ?\OCA\LearnCheck\Support\TfLabels $tfLabels = null,
 	) {
 		parent::__construct($request, $userSession, $access);
 	}
@@ -198,6 +199,7 @@ class LearnApiController extends ApiController
 				'box' => $cs->getBox(),
 				'due_at' => $cs->getDueAt()->format('c'),
 				'recall_first' => $this->attempts->recallFirstForQuestion($q),
+				'tf_labels' => $this->tfLabels?->forPayload($q->getType(), $rawPayload),
 			]];
 		}
 		if ($course->getInterleave() === 1) {
@@ -254,6 +256,7 @@ class LearnApiController extends ApiController
 				'box' => $cs->getBox(),
 				'due_at' => $cs->getDueAt()->format('c'),
 				'recall_first' => $this->attempts->recallFirstForQuestion($q),
+				'tf_labels' => $this->tfLabels?->forPayload($q->getType(), $rawPayload),
 			];
 		}
 		return $this->json([

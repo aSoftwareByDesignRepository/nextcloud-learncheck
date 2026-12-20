@@ -829,6 +829,12 @@
 		// tf: sprintf-substituting translate (farm gate convention — keeps
 		// placeholder-style call sites distinct from raw OC.L10N.translate).
 		tf: t,
+		// FM-04: true/false labels in the question's authored content language
+		// when the server ships tf_labels; viewer locale stays the fallback.
+		tfLabels: function (q) {
+			var l = q && q.tf_labels;
+			return { 'true': (l && l['true']) || t('True'), 'false': (l && l['false']) || t('False') };
+		},
 		esc: esc,
 		el: el,
 		api: api,

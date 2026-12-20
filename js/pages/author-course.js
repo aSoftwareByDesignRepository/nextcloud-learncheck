@@ -60,6 +60,7 @@
 					var json = {
 						stem: data.stem,
 						payload: data.payload,
+						lang: data.lang,
 						explanation: data.explanation,
 						tags: data.tags
 					};
