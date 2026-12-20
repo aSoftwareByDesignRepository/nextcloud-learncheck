@@ -493,11 +493,12 @@ class ReportingService
 		}
 
 		$scoreRows = $this->query(
-			'SELECT o.user_id, MAX(at.score) AS best_score'
+			'SELECT o.user_id, MAX(ap.score) AS best_score'
 			. ' FROM *PREFIX*lrc_obligation o'
 			. ' JOIN *PREFIX*lrc_assignment a ON a.id = o.assignment_id'
 			. ' LEFT JOIN *PREFIX*lrc_module am ON am.course_id = a.course_id'
-			. ' LEFT JOIN *PREFIX*lrc_attempt at ON at.module_id = am.id AND at.user_id = o.user_id AND at.state = \'submitted\''
+			. ' LEFT JOIN *PREFIX*lrc_attempt at ON at.module_id = am.id AND at.user_id = o.user_id'
+			. ' LEFT JOIN *PREFIX*lrc_attempt_proj ap ON ap.attempt_id = at.id AND ap.state = \'submitted\''
 			. ' WHERE a.course_id = ? AND o.status != \'removed\' GROUP BY o.user_id',
 			[$courseId]
 		);

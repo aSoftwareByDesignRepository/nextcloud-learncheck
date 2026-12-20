@@ -237,6 +237,56 @@ final class ReportingServiceTest extends TestCase
 		$this->assertStringNotContainsString('learner1', json_encode($r));
 	}
 
+	public function testCourseCohortScoreBandsReadAttemptProjection(): void
+	{
+		$this->courses->method('requireVisible')->willReturn($this->course());
+		$this->access->expects($this->once())->method('assertAuthor')->with('author');
+		$users = [];
+		for ($i = 1; $i <= 10; $i++) {
+			$users[] = ['user_id' => 'learner' . $i];
+		}
+		$this->withSqlRows([
+			['SELECT DISTINCT o.user_id', $users],
+			['GROUP BY o.status', [['status' => 'open', 'n' => 10]]],
+			['FROM oc_lrc_module WHERE course_id', [['n' => 2]]],
+			['COUNT(DISTINCT CASE WHEN mp.status', [
+				['user_id' => 'learner1', 'done' => 2],
+				['user_id' => 'learner2', 'done' => 0],
+			]],
+			['best_score', [
+				['user_id' => 'learner1', 'best_score' => 90.0],
+				['user_id' => 'learner2', 'best_score' => 70.0],
+				['user_id' => 'learner3', 'best_score' => null],
+				['user_id' => 'learner4', 'best_score' => null],
+				['user_id' => 'learner5', 'best_score' => null],
+				['user_id' => 'learner6', 'best_score' => null],
+				['user_id' => 'learner7', 'best_score' => null],
+				['user_id' => 'learner8', 'best_score' => null],
+				['user_id' => 'learner9', 'best_score' => null],
+				['user_id' => 'learner10', 'best_score' => null],
+			]],
+		]);
+
+		$r = $this->service()->cohort('author', 3);
+
+		$this->assertFalse($r['suppressed']);
+		$this->assertSame(1, $r['score_bands']['85-100']);
+		$this->assertSame(1, $r['score_bands']['60-84']);
+		$this->assertSame(8, $r['score_bands']['no_score']);
+
+		$scoreSql = '';
+		foreach ($this->sqlLog as $sql) {
+			if (str_contains($sql, 'best_score')) {
+				$scoreSql = $sql;
+			}
+		}
+		$this->assertNotSame('', $scoreSql);
+		$this->assertStringContainsString('lrc_attempt_proj ap', $scoreSql);
+		$this->assertStringContainsString("ap.state = 'submitted'", $scoreSql, 'abandoned/in-progress attempts must not count as scored');
+		$this->assertStringNotContainsString('at.state', $scoreSql, 'lrc_attempt fact rows carry no state column');
+		$this->assertStringNotContainsString('at.score', $scoreSql, 'lrc_attempt fact rows carry no score column');
+	}
+
 	public function testAssignmentReportIsNamedOnlyBehindAssignmentAuthorization(): void
 	{
 		$this->assignmentAuth->expects($this->once())->method('requireManageable')
