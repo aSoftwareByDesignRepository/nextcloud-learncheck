@@ -82,6 +82,50 @@
    ]
   },
   {
+   "id": "attempt-resume-position",
+   "param": "answered_count",
+   "description": "GET /api/v1/attempts/{id} returns answered_count and per-question answered flags for in-progress attempts (FM-03). Clients resume at the first unanswered question (all answered: last question + finish) and offer an explicit restart behind a named-loss dialog instead of silently replaying answered questions.",
+   "errorCodes": [],
+   "server": [
+    {
+     "file": "lib/Service/AttemptService.php",
+     "needles": [
+      "'answered' => isset"
+     ]
+    },
+    {
+     "file": "lib/Controller/LearnApiController.php",
+     "needles": [
+      "answered_count"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/session.js",
+     "needles": [
+      "answered_count",
+      "q.answered"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/screens/ExamScreen.tsx",
+     "needles": [
+      "answered"
+     ]
+    },
+    {
+     "file": "src/types.ts",
+     "needles": [
+      "answered_count",
+      "answered"
+     ]
+    }
+   ]
+  },
+  {
    "id": "attempt-recall-reveal",
    "param": "recall",
    "description": "POST /api/v1/attempts/{attemptId}/recall-reveal requires validated recall metadata, records the explicit reveal as an append-only attempt fact, releases only learner-safe options, and the subsequent response must match that reveal fact; raw recall_text is never persisted.",
