@@ -642,6 +642,16 @@
 	hyphens: auto;
 }
 
+/* Long unbreakable course names (imports, demo seeds) must not widen the
+   mobile hero column: the column's stretched child and the heading are
+   clamped to the container, then break-word handles the token. */
+@media (max-width: 768px) {
+	#app-content.lrc-app .lrc-home-hero__main,
+	#app-content.lrc-app .lrc-home-hero__title {
+		max-width: 100%;
+	}
+}
+
 #app-content.lrc-app .lrc-home-hero__meta,
 #app-content.lrc-app .lrc-home-hero__help {
 	margin: 0;
