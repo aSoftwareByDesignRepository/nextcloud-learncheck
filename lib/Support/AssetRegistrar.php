@@ -51,7 +51,7 @@ final class AssetRegistrar
 	 */
 	public static function registerScripts(): void
 	{
-		$scripts = ['common/toasts', 'common/field-errors', 'common/app-feedback', 'common/mobile-nav'];
+		$scripts = ['common/toasts', 'common/field-errors', 'common/app-feedback', 'common/mobile-nav', 'common/error-copy'];
 		// focus-preservation ships only in apps that synced that pack —
 		// it must load before the kernel, which installs it when present.
 		if (is_file(__DIR__ . '/../../js/common/focus-preservation.js')) {
@@ -103,7 +103,7 @@ final class AssetRegistrar
 	public static function registerPublic(string $pageScript = ''): void
 	{
 		self::registerStyles();
-		foreach (['common/toasts', 'common/field-errors', 'app'] as $script) {
+		foreach (['common/toasts', 'common/field-errors', 'common/error-copy', 'app'] as $script) {
 			Util::addScript(Application::APP_ID, $script);
 		}
 		if ($pageScript === 'settings' && is_file(__DIR__ . '/../../css/common/transfer.css')) {

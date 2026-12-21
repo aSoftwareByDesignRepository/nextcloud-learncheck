@@ -75,10 +75,19 @@
 		});
 		if (course.obligated === true) {
 			// Assigned compliance courses ignore the flag — the disabled
-			// toggle is the honest reflection of the server-side rule.
+			// toggle is the honest reflection of the server-side rule, and
+			// the reason is visible text (a title on a disabled control is
+			// unreachable by keyboard, screen reader and touch).
+			var reasonId = 'lrc-enroll-reason-' + course.id;
 			btn.disabled = true;
-			btn.title = t('This course is assigned to you — it cannot be hidden.');
-			return btn;
+			btn.setAttribute('aria-describedby', reasonId);
+			return el('div', { class: 'lrc-course-card__enroll-col' }, [
+				btn,
+				el('p', {
+					class: 'lrc-hint lrc-course-card__enroll-reason', id: reasonId,
+					text: t('This course is assigned to you — it cannot be hidden.')
+				})
+			]);
 		}
 		btn.addEventListener('click', function () { setHidden(course, !hidden, btn); });
 		return btn;
@@ -90,11 +99,12 @@
 			LRC.badge('neutral', visibilityLabel(course.visibility))
 		]);
 		// The open-card stays a plain link; the enroll toggle is a sibling —
-		// interactive elements never nest inside anchors.
+		// interactive elements never nest inside anchors. No aria-label here:
+		// a name that omits the visible badges/description fails WCAG 2.5.3,
+		// so the card's own text is the accessible name.
 		var open = el('a', {
 			class: 'lrc-card lrc-course-card',
-			href: LRC.appBase() + '/course/' + course.id,
-			'aria-label': t('Open course') + ': ' + course.title
+			href: LRC.appBase() + '/course/' + course.id
 		}, [
 			el('div', { class: 'lrc-course-card__top' }, [
 				el('h2', { class: 'lrc-course-card__title', text: course.title })

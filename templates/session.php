@@ -12,6 +12,9 @@
 		<button id="lrc-session-retry" class="lrc-btn lrc-btn--primary" type="button"><?php p($l->t('Try again')); ?></button>
 	</div>
 	<div id="lrc-session-question" class="lrc-card lrc-question" aria-live="polite"></div>
-	<div id="lrc-session-nav" class="lrc-session-nav" aria-label="<?php p($l->t('Question actions')); ?>"></div>
+	<p id="lrc-validation-error" class="lrc-field-error" role="alert" hidden>
+		<span class="lrc-empty-state__text"></span>
+	</p>
+	<div id="lrc-session-nav" class="lrc-session-nav" role="navigation" aria-label="<?php p($l->t('Question actions')); ?>"></div>
 	<div id="lrc-session-result" class="lrc-page-stack" tabindex="-1" hidden></div>
 </section>

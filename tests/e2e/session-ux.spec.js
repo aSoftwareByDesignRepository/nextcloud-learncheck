@@ -132,6 +132,14 @@ test.describe('session UX', () => {
 			// One primary "Finish and review" button proceeds
 			const nextBtn = page.locator('#lrc-session-nav .lrc-btn--primary').last();
 			await expect(nextBtn).toHaveText('Finish and review');
+
+			// A failed submit must not dead-end: the question and its actions
+			// come back so the learner can retry.
+			await page.route('**/api/v1/attempts/*/submit', (route) => route.abort('failed'));
+			await nextBtn.click();
+			await expect(page.locator('#lrc-session-nav')).toBeVisible();
+			await expect(page.locator('#lrc-session-question')).toBeVisible();
+			await page.unroute('**/api/v1/attempts/*/submit');
 			await nextBtn.click();
 
 			// Result page visible
@@ -164,6 +172,14 @@ test.describe('session UX', () => {
 			await expect(page.locator('#lrc-session-form')).toBeVisible();
 			await expect(page.locator('#lrc-session-nav button[type="submit"]')).toHaveText('Check answer');
 			await expect(page.locator('#lrc-session-nav button[type="submit"]')).not.toBeDisabled();
+
+			// A blank multi-choice submit must explain itself and move focus,
+			// never silently do nothing.
+			await page.locator('#lrc-session-nav button[type="submit"]').click();
+			const validation = page.locator('#lrc-validation-error');
+			await expect(validation).toBeVisible();
+			await expect(validation).toContainText('Pick at least one answer');
+			await expect(page.locator('#lrc-session-form input[type="checkbox"]').first()).toBeFocused();
 
 			// Select multiple options
 			await page.locator('#lrc-session-form input[type="checkbox"]').first().check();
@@ -423,6 +439,10 @@ test.describe('session UX', () => {
 
 			// Wait for form to render
 			await expect(page.locator('#lrc-session-form input[type="radio"]').first()).toBeVisible();
+
+			// Keyboard position: a freshly rendered question focuses its
+			// heading (tabindex -1), never drops focus to the body.
+			await expect(page.locator('.lrc-question__stem')).toBeFocused();
 
 			// Focus the first radio (it is keyboard focusable)
 			const firstRadio = page.locator('#lrc-session-form input[type="radio"]').first();

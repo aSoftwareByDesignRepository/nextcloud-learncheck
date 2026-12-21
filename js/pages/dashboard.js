@@ -205,7 +205,7 @@
 			]);
 			var enroll = enrollToggle(course);
 			list.appendChild(el('li', {}, [
-				enroll ? el('span', { class: 'lrc-home-course-row-wrap' }, [link, enroll]) : link
+				enroll ? el('div', { class: 'lrc-home-course-row-wrap' }, [link, enroll]) : link
 			]));
 		});
 		coursesHost.appendChild(list);
@@ -215,14 +215,23 @@
 	// disabled toggle with the reason (server drops obligated ids anyway).
 	function enrollToggle(course) {
 		if (course.obligated === true) {
-			return el('button', {
-				type: 'button',
-				class: 'lrc-btn lrc-btn--ghost lrc-course-card__enroll',
-				text: t('Unenroll'),
-				disabled: 'disabled',
-				title: t('This course is assigned to you — it cannot be hidden.'),
-				'aria-label': t('Unenroll') + ': ' + course.title
-			});
+			// FM-07 AC3: the reason must be perceivable, not a hover title on
+			// a disabled button.
+			var reasonId = 'lrc-dash-enroll-reason-' + course.id;
+			return el('div', { class: 'lrc-course-card__enroll-col' }, [
+				el('button', {
+					type: 'button',
+					class: 'lrc-btn lrc-btn--ghost lrc-course-card__enroll',
+					text: t('Unenroll'),
+					disabled: 'disabled',
+					'aria-describedby': reasonId,
+					'aria-label': t('Unenroll') + ': ' + course.title
+				}),
+				el('p', {
+					class: 'lrc-hint lrc-course-card__enroll-reason', id: reasonId,
+					text: t('This course is assigned to you — it cannot be hidden.')
+				})
+			]);
 		}
 		var btn = el('button', {
 			type: 'button',
@@ -662,7 +671,7 @@
 			// FM-07: hidden courses leave the dashboard surfaces (list, hero
 			// pick, daily-challenge source); the library filter can still
 			// reach them.
-			var courses = allCourses.filter(function (c) { return c.hidden !== true; });
+			var courses = visibleCourses(allCourses);
 			var prefs = res[2] || {};
 			var transcript = res[3];
 			renderStats(stats, prefs);
@@ -671,6 +680,13 @@
 			loadHomeCourse(courses, transcript);
 		}).catch(showError);
 	}
+
+	// FM-07: dashboard surfaces (including the daily-challenge source) only
+	// see courses the learner has not hidden. Exported for behavioural tests.
+	function visibleCourses(all) {
+		return (all || []).filter(function (c) { return c.hidden !== true; });
+	}
+	window.LRCDashboardVisibleCourses = visibleCourses;
 
 	load();
 })();

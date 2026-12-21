@@ -123,6 +123,23 @@ final class AttemptRestartTest extends TestCase
 		$this->projections->method('insert')->willReturnArgument(0);
 	}
 
+	public function testStartWithoutRestartReturnsTheOpenAttemptAndNeverInserts(): void
+	{
+		// NN-01: a second start (no restart) must reuse the open attempt,
+		// never abandon or sample a new one.
+		$module = $this->quizModule();
+		$this->moduleService->method('requireModule')->willReturn($module);
+		$this->moduleService->method('isUnlocked')->willReturn(true);
+		$this->attempts->method('findByRequestId')->willReturn(null);
+		$open = $this->openAttempt();
+		$this->attempts->method('findInProgress')->with('u1', 21)->willReturn($open);
+		$this->attempts->expects($this->never())->method('insert');
+		$this->projections->expects($this->never())->method('insert');
+		$this->events->expects($this->never())->method('insert');
+
+		$this->assertSame($open, $this->s->start('u1', 21, 'req-nn01'));
+	}
+
 	public function testRestartOnExamIs409AndNeverAbandons(): void
 	{
 		$module = new Module();
@@ -210,6 +227,34 @@ final class AttemptRestartTest extends TestCase
 		} catch (DomainException $e) {
 			$this->assertSame('attempt_closed', $e->getErrorCode());
 		}
+	}
+
+	/**
+	 * NN-08: every non-in_progress state is dead for respond(), not only
+	 * abandoned.
+	 *
+	 * @dataProvider closedAttemptStates
+	 */
+	public function testRespondOnClosedAttemptIsClosed(string $state): void
+	{
+		$a = $this->openAttempt();
+		$a->setState($state);
+		$a->setSubmittedAt(new \DateTime());
+		$this->attempts->method('findById')->willReturn($a);
+
+		try {
+			$this->s->respond('u1', 7, 11, true);
+			$this->fail($state . ' attempt must be dead');
+		} catch (DomainException $e) {
+			$this->assertSame('attempt_closed', $e->getErrorCode());
+			$this->assertSame(409, $e->getHttpStatus());
+		}
+	}
+
+	/** @return array<string,array{string}> */
+	public static function closedAttemptStates(): array
+	{
+		return ['expired' => ['expired'], 'submitted' => ['submitted']];
 	}
 
 	public function testSnapshotsCarryAnsweredFlags(): void

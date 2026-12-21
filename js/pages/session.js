@@ -37,6 +37,24 @@
 	}
 	window.LRCSessionResumeIndex = resumeIndexFor;
 
+	// FM-03 AC3: every question already has a response. On resume this must
+	// render the question as answered so "Finish and review" is the visible
+	// action instead of an answer form the learner would have to re-submit.
+	// Exposed for behavioural tests.
+	function resumeAnsweredFor(questions) {
+		var list = questions || [];
+		return list.length > 0 && list.every(function (q) { return q.answered === true; });
+	}
+	window.LRCSessionResumeAnswered = resumeAnsweredFor;
+
+	// FM-03 AC9: a restart's request_id is generated once and reused across
+	// retries, so a lost response cannot abandon a second attempt or burn a
+	// second restart slot.
+	function restartRequestIdFor(previous, moduleId, now) {
+		return previous || ('restart-' + now + '-' + moduleId);
+	}
+	window.LRCSessionRestartRequestId = restartRequestIdFor;
+
 	// FM-03: pass thresholds/scores are floats (60.0) — render "60", not "60.0".
 	function fmtPct(v) {
 		var n = Math.round((Number(v) || 0) * 10) / 10;
@@ -511,6 +529,10 @@
 			nav.appendChild(next);
 			setTimeout(function () { next.focus(); }, 0);
 		}
+		// Keyboard position: a newly rendered question moves focus to its
+		// heading (tabindex -1) so "Next question" never drops focus to body.
+		// When the answer is in, the nav's Next/Finish button takes focus.
+		if (!state.answered) setTimeout(function () { heading.focus(); }, 0);
 	}
 
 	function collectAnswer() {
@@ -519,15 +541,15 @@
 		if (!form) return { valid: false, message: t('The answer form is not available.') };
 		if (q.type === 'single') {
 			var c = form.querySelector('input[type="radio"]:checked');
-			return c ? { valid: true, answer: c.value } : { valid: false, message: t('Pick an answer first') };
+			return c ? { valid: true, answer: c.value } : { valid: false, message: t('Pick an answer first'), input: form.querySelector('input[type="radio"]') };
 		}
 		if (q.type === 'multi') {
 			var selected = Array.prototype.map.call(form.querySelectorAll('input[type="checkbox"]:checked'), function (i) { return i.value; });
-			return selected.length ? { valid: true, answer: selected } : { valid: false, message: t('Pick at least one answer') };
+			return selected.length ? { valid: true, answer: selected } : { valid: false, message: t('Pick at least one answer'), input: form.querySelector('input[type="checkbox"]') };
 		}
 		if (q.type === 'truefalse') {
 			var tf = form.querySelector('input[type="radio"]:checked');
-			return tf ? { valid: true, answer: tf.value === 'true' } : { valid: false, message: t('Pick true or false first') };
+			return tf ? { valid: true, answer: tf.value === 'true' } : { valid: false, message: t('Pick true or false first'), input: form.querySelector('input[type="radio"]') };
 		}
 		if (q.type === 'numeric' || q.type === 'freetext') {
 			var input = form.querySelector('[name="lrc-answer-text"]');
@@ -655,6 +677,10 @@
 				result.focus();
 			})
 			.catch(function (e) {
+				// The question and its actions were hidden optimistically; a
+				// failed submit must restore them or the learner dead-ends.
+				qHost.hidden = false;
+				nav.hidden = false;
 				LRC.handleError(e);
 				LRC.toast(t('Could not submit session. Please try again.'), 'error');
 			});
@@ -1004,17 +1030,19 @@
 			// progress destruction is offered, behind a named-loss dialog.
 			// Exams never get it (server answers 409 restart_not_allowed).
 			var restart = el('button', { class: 'lrc-btn lrc-btn--secondary', type: 'button', text: t('Start over') });
+			var restartRequestId = null;
 			restart.addEventListener('click', function () {
 				LRC.confirmDialog(
 					t('Start over?'),
-					t('%s answered questions will be lost. Start over?', [String(a.answered_count)]),
+					t(a.answered_count === 1 ? '%s answered question will be lost. Start over?' : '%s answered questions will be lost. Start over?', [String(a.answered_count)]),
 					{ confirmLabel: t('Start over'), danger: true }
 				).then(function (ok) {
 					if (!ok) return;
+					restartRequestId = restartRequestIdFor(restartRequestId, a.module_id, Date.now());
 					restart.disabled = true;
 					LRC.api('/modules/' + a.module_id + '/attempts', {
 						method: 'POST',
-						json: { request_id: 'restart-' + Date.now() + '-' + a.module_id, restart: true }
+						json: { request_id: restartRequestId, restart: true }
 					}).then(function (r) {
 						location.href = LRC.appBase() + '/session/' + r.attempt.id;
 					}).catch(function (e) {
@@ -1050,6 +1078,7 @@
 			}
 			state.questionStartedAt = Date.now();
 			state.idx = resumeIndexFor(state.questions);
+			state.answered = resumeAnsweredFor(state.questions);
 			if (state.questions.length && !state.introDone) {
 				renderIntro();
 				return;

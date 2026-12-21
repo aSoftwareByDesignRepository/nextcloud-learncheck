@@ -1470,6 +1470,12 @@
       "session.startOver",
       "startAttempt"
      ]
+    },
+    {
+     "file": "src/screens/CoursePathScreen.tsx",
+     "needles": [
+      "open_attempt_id"
+     ]
     }
    ]
   },
@@ -1675,6 +1681,49 @@
    ],
    "mobile": null,
    "mobileReason": "preview is an authoring/QA affordance; companion carries previewable passively for future use (spec FM-08)"
+  },
+  {
+   "id": "attempt-open-module-state",
+   "param": "open_attempt_id",
+   "description": "GET /courses/{id}/modules emits per-module open_attempt_id from the attempt projection's open markers (FM-02): one indexed query per course, never a per-module in-progress lookup. Clients render an in-progress badge and resume that attempt by id; a lock wins over the badge. The value is null once the attempt is submitted, expired or abandoned.",
+   "server": [
+    {
+     "file": "lib/Controller/CourseApiController.php",
+     "needles": [
+      "open_attempt_id",
+      "findOpenForCourse"
+     ]
+    },
+    {
+     "file": "lib/Db/AttemptProjectionMapper.php",
+     "needles": [
+      "open_user_id",
+      "open_module_id"
+     ]
+    }
+   ],
+   "web": [
+    {
+     "file": "js/pages/course.js",
+     "needles": [
+      "open_attempt_id"
+     ]
+    }
+   ],
+   "mobile": [
+    {
+     "file": "src/screens/CoursePathScreen.tsx",
+     "needles": [
+      "open_attempt_id"
+     ]
+    },
+    {
+     "file": "src/types.ts",
+     "needles": [
+      "open_attempt_id"
+     ]
+    }
+   ]
   }
  ]
 }

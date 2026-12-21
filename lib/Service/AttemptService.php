@@ -695,7 +695,11 @@ class AttemptService
 	 */
 	public function reviewSnapshots(Attempt $attempt): array
 	{
-		if ($attempt->getSubmittedAt() === null) {
+		// FM-03/NN-10: submitted_at is also the abandon close stamp, so it is
+		// not by itself the submission boundary. Only submitted/expired
+		// attempts may expose post-submit review data; an abandoned attempt is
+		// terminal and unscored.
+		if ($attempt->getSubmittedAt() === null || !in_array($attempt->getState(), ['submitted', 'expired'], true)) {
 			throw new DomainException('attempt_open', 'Review is available after submission', 409);
 		}
 		$out = [];
@@ -776,6 +780,12 @@ class AttemptService
 		}
 		if ($projection->getSubmittedAt() === null) {
 			return; // submit calculates effective correctness when the attempt closes
+		}
+		// NN-10: abandoned carries the abandon close stamp in submitted_at,
+		// but it is terminal and unscored. A review verdict must never give it
+		// a score/pass that a later submit would pay out as XP.
+		if (!in_array($projection->getState(), ['submitted', 'expired'], true)) {
+			return;
 		}
 		$total = count($this->snaps->findByAttempt($attemptId));
 		$correct = $this->responses->countCorrectByAttempt($attemptId);

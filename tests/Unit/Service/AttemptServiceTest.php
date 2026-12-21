@@ -22,6 +22,7 @@ use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\QuestionMapper;
 use OCA\LearnCheck\Db\Response;
 use OCA\LearnCheck\Db\ResponseMapper;
+use OCA\LearnCheck\Db\Review;
 use OCA\LearnCheck\Db\ReviewMapper;
 use OCA\LearnCheck\Exception\DomainException;
 use OCA\LearnCheck\Service\AttemptService;
@@ -898,6 +899,130 @@ final class AttemptServiceTest extends TestCase
 		$attempt = $this->s->start('u1', 21, 'req-interleave-default-all');
 
 		$this->assertCount(4, array_map('intval', json_decode((string)$attempt->getQuestionIds(), true)));
+	}
+
+	public function testResolveReviewOnAbandonedAttemptDoesNotRescore(): void
+	{
+		// NN-10: abandoned is terminal and unscored. A review verdict must not
+		// write score/passed onto it (a later submit would pay XP for it).
+		$attempt = new Attempt();
+		$attempt->setId(7);
+		$attempt->setUserId('u1');
+		$attempt->setPoolId(3);
+		$this->attempts->method('findById')->with(7)->willReturn($attempt);
+
+		$review = new Review();
+		$review->setId(9);
+		$review->setResponseId(11);
+		$this->reviews->method('findById')->with(9)->willReturn($review);
+		$this->reviews->method('resolveIfPending')->willReturn(1);
+
+		$response = new Response();
+		$response->setId(11);
+		$response->setAttemptId(7);
+		$this->responses->method('findById')->with(11)->willReturn($response);
+
+		$pool = new Pool();
+		$pool->setId(3);
+		$pool->setCourseId(5);
+		$this->pools->method('findById')->with(3)->willReturn($pool);
+
+		$projection = new AttemptProjection();
+		$projection->setAttemptId(7);
+		$projection->setState('abandoned');
+		$projection->setSubmittedAt(new \DateTime());
+		$this->projections->method('findByAttemptId')->with(7)->willReturn($projection);
+		$this->projections->expects($this->never())->method('applyRescore');
+		$this->responses->expects($this->never())->method('countCorrectByAttempt');
+
+		$this->s->resolveReview('author1', 9, true);
+	}
+
+	public function testReviewSnapshotsRefuseAbandonedAttempt(): void
+	{
+		// NN-10: abandon stamps submitted_at as its close timestamp. The
+		// review boundary is the state, not the timestamp.
+		$attempt = new Attempt();
+		$attempt->setId(7);
+		$attempt->setState('abandoned');
+		$attempt->setSubmittedAt(new \DateTime());
+		try {
+			$this->s->reviewSnapshots($attempt);
+			$this->fail('expected attempt_open for an abandoned attempt');
+		} catch (DomainException $e) {
+			$this->assertSame('attempt_open', $e->getErrorCode());
+			$this->assertSame(409, $e->getHttpStatus());
+		}
+	}
+
+	public function testReviewSnapshotsRefuseOpenAttempt(): void
+	{
+		$attempt = new Attempt();
+		$attempt->setId(7);
+		$attempt->setState('in_progress');
+		try {
+			$this->s->reviewSnapshots($attempt);
+			$this->fail('expected attempt_open for an open attempt');
+		} catch (DomainException $e) {
+			$this->assertSame('attempt_open', $e->getErrorCode());
+		}
+	}
+
+	public function testReviewSnapshotsAllowSubmittedAttempt(): void
+	{
+		$attempt = new Attempt();
+		$attempt->setId(7);
+		$attempt->setState('submitted');
+		$attempt->setSubmittedAt(new \DateTime());
+		$this->snaps->method('findByAttempt')->with(7)->willReturn([]);
+		$this->assertSame([], $this->s->reviewSnapshots($attempt));
+	}
+
+	public function testReviewSnapshotsCarryContentLanguageTfLabels(): void
+	{		$attempt = new Attempt();
+		$attempt->setId(7);
+		$attempt->setState('submitted');
+		$attempt->setSubmittedAt(new \DateTime());
+		$snap = new Attsnap();
+		$snap->setAttemptId(7);
+		$snap->setQuestionId(11);
+		$snap->setPosition(1);
+		$snap->setSnapshotJson(json_encode(['type' => 'truefalse', 'stem' => 'S?', 'payload' => ['correct' => true, 'lang' => 'en']]));
+		$this->snaps->method('findByAttempt')->with(7)->willReturn([$snap]);
+
+		$out = $this->serviceWithTfLabels()->reviewSnapshots($attempt);
+		$this->assertSame('True', $out[0]['tf_labels']['true']);
+		$this->assertSame('False', $out[0]['tf_labels']['false']);
+	}
+
+	private function serviceWithTfLabels(): AttemptService
+	{
+		$factory = $this->createMock(\OCP\L10N\IFactory::class);
+		$factory->method('get')->willReturnCallback(function (string $app, ?string $lang = null): \OCP\IL10N {
+			$catalog = json_decode((string)file_get_contents(dirname(__DIR__, 3) . '/l10n/' . $lang . '.json'), true);
+			$l10n = $this->createMock(\OCP\IL10N::class);
+			$l10n->method('t')->willReturnCallback(
+				static fn (string $text, array $parameters = []): string => $catalog['translations'][$text] ?? $text
+			);
+			return $l10n;
+		});
+		return new AttemptService(
+			$this->attempts,
+			$this->projections,
+			$this->events,
+			$this->snaps,
+			$this->responses,
+			$this->reviews,
+			$this->questions,
+			$this->pools,
+			$this->modules,
+			$this->scoring,
+			$this->courses,
+			$this->moduleService,
+			$this->cardStates,
+			$this->db,
+			new \OCA\LearnCheck\Support\TfLabels($factory),
+		);
 	}
 
 }

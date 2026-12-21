@@ -1185,6 +1185,16 @@
 	align-self: flex-start;
 	margin-top: var(--lrc-space-1, 4px);
 }
+#app-content.lrc-app .lrc-course-card__enroll-col {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--lrc-space-1, 4px);
+}
+#app-content.lrc-app .lrc-course-card__enroll-reason {
+	margin: 0;
+	max-width: 32ch;
+}
 #app-content.lrc-app .lrc-home-course-row-wrap {
 	display: flex;
 	align-items: center;
@@ -1264,7 +1274,14 @@
 	border: 1px solid var(--lrc-border, var(--color-border));
 	border-radius: var(--lrc-radius-md, 12px);
 }
-.lrc-module--locked { opacity: 0.55; }
+/* The lock is stated by the icon, the Locked badge and the hint. Dimming the
+ * whole row with opacity dropped every child text below WCAG AA contrast
+ * (axe, light+dark), so the row keeps full contrast and signals inactivity
+ * with a soft surface + dashed border instead. */
+.lrc-module--locked {
+	background: var(--lrc-bg-soft);
+	border-style: dashed;
+}
 .lrc-module__kind {
 	flex: 0 0 auto;
 	font-size: var(--lrc-fs-xs, 0.75rem);

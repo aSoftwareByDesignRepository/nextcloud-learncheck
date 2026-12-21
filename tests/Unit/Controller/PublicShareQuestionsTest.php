@@ -12,7 +12,10 @@ use OCA\LearnCheck\Db\Question;
 use OCA\LearnCheck\Db\QuestionMapper;
 use OCA\LearnCheck\Service\ScoringService;
 use OCA\LearnCheck\Service\ShareLinkService;
+use OCA\LearnCheck\Support\TfLabels;
 use OCP\IRequest;
+use OCP\IL10N;
+use OCP\L10N\IFactory;
 use Test\TestCase;
 
 /**
@@ -23,7 +26,7 @@ use Test\TestCase;
  */
 final class PublicShareQuestionsTest extends TestCase
 {
-	private function controller(Question $question): PublicShareController
+	private function controller(Question $question, ?TfLabels $tfLabels = null): PublicShareController
 	{
 		$request = $this->createMock(IRequest::class);
 		$request->method('getParam')->willReturnMap([['client_uuid', '', '']]);
@@ -41,7 +44,53 @@ final class PublicShareQuestionsTest extends TestCase
 			$this->createMock(AnonattemptMapper::class),
 			$this->createMock(AnonrespMapper::class),
 			new ScoringService(),
+			$tfLabels,
 		);
+	}
+
+	/** Catalog-backed labels: rendered label == shipped l10n source. */
+	private function tfLabelsFromCatalogs(): TfLabels
+	{
+		$factory = $this->createMock(IFactory::class);
+		$factory->method('get')->willReturnCallback(function (string $app, ?string $lang = null): IL10N {
+			$catalog = json_decode(
+				(string)file_get_contents(dirname(__DIR__, 3) . '/l10n/' . $lang . '.json'),
+				true
+			);
+			$l10n = $this->createMock(IL10N::class);
+			$l10n->method('t')->willReturnCallback(
+				static fn (string $text, array $parameters = []): string => $catalog['translations'][$text] ?? $text
+			);
+			return $l10n;
+		});
+		return new TfLabels($factory);
+	}
+
+	public function testTrueFalsePayloadCarriesContentLanguageLabels(): void
+	{
+		$q = new Question();
+		$q->setId(34);
+		$q->setType('truefalse');
+		$q->setStem('Statement');
+		$q->setActive(1);
+		$q->setPayload(json_encode(['correct' => true, 'lang' => 'en']));
+
+		$data = $this->controller($q, $this->tfLabelsFromCatalogs())->questions('tok')->getData();
+		self::assertSame('True', $data['questions'][0]['tf_labels']['true']);
+		self::assertSame('False', $data['questions'][0]['tf_labels']['false']);
+	}
+
+	public function testTrueFalseWithoutLangKeepsViewerFallback(): void
+	{
+		$q = new Question();
+		$q->setId(35);
+		$q->setType('truefalse');
+		$q->setStem('Statement');
+		$q->setActive(1);
+		$q->setPayload(json_encode(['correct' => true]));
+
+		$data = $this->controller($q, $this->tfLabelsFromCatalogs())->questions('tok')->getData();
+		self::assertNull($data['questions'][0]['tf_labels']);
 	}
 
 	public function testOrderingPayloadIsShuffledAndStripped(): void

@@ -26,7 +26,10 @@ use OCA\LearnCheck\Service\QuestionService;
 use OCA\LearnCheck\Service\ScoringService;
 use OCA\LearnCheck\Service\StudyPlannerService;
 use OCA\LearnCheck\Service\UserClock;
+use OCA\LearnCheck\Support\TfLabels;
 use OCP\IConfig;
+use OCP\IL10N;
+use OCP\L10N\IFactory;
 use Test\TestCase;
 
 final class LearningServiceTest extends TestCase
@@ -42,6 +45,7 @@ final class LearningServiceTest extends TestCase
 	private GamificationService $gamification;
 	private StudyPlannerService $studyPlanner;
 	private LearningService $s;
+	private IConfig $config;
 	/** @var list<int> */
 	private array $examPoolIds = [];
 
@@ -66,7 +70,13 @@ final class LearningServiceTest extends TestCase
 		});
 		$config = $this->createMock(IConfig::class);
 		$config->method('getUserValue')->willReturn('');
-		$this->s = new LearningService(
+		$this->config = $config;
+		$this->s = $this->makeService();
+	}
+
+	private function makeService(?TfLabels $tfLabels = null): LearningService
+	{
+		return new LearningService(
 			$this->courses,
 			$this->moduleService,
 			$this->createMock(QuestionService::class),
@@ -79,8 +89,27 @@ final class LearningServiceTest extends TestCase
 			$this->cards,
 			$this->gamification,
 			$this->studyPlanner,
-			new UserClock($config),
+			new UserClock($this->config),
+			$tfLabels,
 		);
+	}
+
+	/** Catalog-backed labels, mirroring TfLabelsTest: rendered label == shipped l10n source. */
+	private function tfLabelsFromCatalogs(): TfLabels
+	{
+		$factory = $this->createMock(IFactory::class);
+		$factory->method('get')->willReturnCallback(function (string $app, ?string $lang = null): IL10N {
+			$catalog = json_decode(
+				(string)file_get_contents(dirname(__DIR__, 3) . '/l10n/' . $lang . '.json'),
+				true
+			);
+			$l10n = $this->createMock(IL10N::class);
+			$l10n->method('t')->willReturnCallback(
+				static fn (string $text, array $parameters = []): string => $catalog['translations'][$text] ?? $text
+			);
+			return $l10n;
+		});
+		return new TfLabels($factory);
 	}
 
 	// ── helpers ───────────────────────────────────────────────────
@@ -1004,4 +1033,35 @@ final class LearningServiceTest extends TestCase
 		$this->assertSame($plan, $this->s->planFor('u1', self::COURSE));
 	}
 
+	// ── FM-04 tf_labels at the remaining emitters ────────────────
+
+	public function testWeakSpotsEmitsTfLabelsForContentLanguage(): void
+	{
+		$this->seedPool([$this->question(1, 'truefalse', 1, json_encode(['correct' => true, 'lang' => 'de']))]);
+		$this->responses->method('findForUser')->willReturn([
+			$this->response(1, 0),
+			$this->response(1, 0),
+		]);
+		$rows = $this->makeService($this->tfLabelsFromCatalogs())->weakSpots('u1', self::COURSE);
+		$this->assertCount(1, $rows);
+		$this->assertSame('Wahr', $rows[0]['tf_labels']['true']);
+		$this->assertSame('Falsch', $rows[0]['tf_labels']['false']);
+	}
+
+	public function testDailyChallengeEmitsTfLabelsForContentLanguage(): void
+	{
+		$tfQuestion = $this->question(99, 'truefalse', 1, json_encode(['correct' => true, 'lang' => 'en']));
+		$daily = new Daily();
+		$daily->setCourseId(self::COURSE);
+		$daily->setDay('2026-12-21');
+		$daily->setQuestionIds(json_encode([99]));
+		$daily->setSeed('seed-1');
+		$this->dailies->method('findForCourseDay')->willReturn($daily);
+		$this->questions->method('findByIds')->with([99])->willReturn([$tfQuestion]);
+
+		$result = $this->makeService($this->tfLabelsFromCatalogs())->dailyChallenge('u1', self::COURSE);
+		$this->assertCount(1, $result['questions']);
+		$this->assertSame('True', $result['questions'][0]['tf_labels']['true']);
+		$this->assertSame('False', $result['questions'][0]['tf_labels']['false']);
+	}
 }

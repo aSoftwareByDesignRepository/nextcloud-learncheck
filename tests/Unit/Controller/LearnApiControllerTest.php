@@ -50,6 +50,7 @@ final class LearnApiControllerTest extends TestCase
 		?FlashcardReviewService $flashcardReviews = null,
 		?IRequest $request = null,
 		?GamificationService $gamificationOverride = null,
+		?\OCA\LearnCheck\Support\TfLabels $tfLabels = null,
 	): LearnApiController {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('learner1');
@@ -79,6 +80,7 @@ final class LearnApiControllerTest extends TestCase
 			$this->createMock(MisconceptionFeedbackService::class),
 			$assignmentMapper,
 			$flashcardReviews ?? $this->createMock(FlashcardReviewService::class),
+			$tfLabels,
 		);
 	}
 
@@ -146,9 +148,9 @@ final class LearnApiControllerTest extends TestCase
 		$question = new Question();
 		$question->setId(21);
 		$question->setPoolId(10);
-		$question->setType('single');
+		$question->setType('truefalse');
 		$question->setStem('What protects your head?');
-		$question->setPayload(json_encode(['mnemonic' => 'Helmet first', 'options' => []], JSON_THROW_ON_ERROR));
+		$question->setPayload(json_encode(['mnemonic' => 'Helmet first', 'lang' => 'en', 'correct' => true, 'options' => []], JSON_THROW_ON_ERROR));
 		$question->setExplanation('Head injuries are severe.');
 		$question->setActive(1);
 		$pool = new Pool();
@@ -178,12 +180,35 @@ final class LearnApiControllerTest extends TestCase
 			$questions,
 			$scoring,
 			$attempts,
+			tfLabels: $this->tfLabelsFromCatalogs(),
 		)->cardQueue(7)->getData();
 
 		$this->assertSame('deferred', $data['queue'][0]['feedback']);
 		$this->assertSame(5, $data['queue'][0]['session_cap']);
 		$this->assertSame('Head injuries are severe.', $data['queue'][0]['explanation']);
 		$this->assertSame('Helmet first', $data['queue'][0]['mnemonic']);
+		// FM-04: the flashcard/card-queue payload carries content-language
+		// true/false labels too, not only the session attempt payload.
+		$this->assertSame('True', $data['queue'][0]['tf_labels']['true']);
+		$this->assertSame('False', $data['queue'][0]['tf_labels']['false']);
+	}
+
+	/** Catalog-backed labels: rendered label == shipped l10n source. */
+	private function tfLabelsFromCatalogs(): \OCA\LearnCheck\Support\TfLabels
+	{
+		$factory = $this->createMock(\OCP\L10N\IFactory::class);
+		$factory->method('get')->willReturnCallback(function (string $app, ?string $lang = null): \OCP\IL10N {
+			$catalog = json_decode(
+				(string)file_get_contents(dirname(__DIR__, 3) . '/l10n/' . $lang . '.json'),
+				true
+			);
+			$l10n = $this->createMock(\OCP\IL10N::class);
+			$l10n->method('t')->willReturnCallback(
+				static fn (string $text, array $parameters = []): string => $catalog['translations'][$text] ?? $text
+			);
+			return $l10n;
+		});
+		return new \OCA\LearnCheck\Support\TfLabels($factory);
 	}
 
 	public function testSubmitReturnsReviewSnapshotsAndSubmittedTimestamp(): void

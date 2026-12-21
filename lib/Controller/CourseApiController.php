@@ -574,8 +574,14 @@ class CourseApiController extends ApiController
 		// validator independently drops obligated ids, so this is UI honesty,
 		// not enforcement.
 		if ($actorUid !== null && $actorUid !== '') {
-			$out['hidden'] = isset($this->hiddenCourseIdsFor($actorUid)[(int)$c->getId()]);
-			$out['obligated'] = isset($this->obligatedCourseIdsFor($actorUid)[(int)$c->getId()]);
+			$obligated = isset($this->obligatedCourseIdsFor($actorUid)[(int)$c->getId()]);
+			// AS-06/FM-07: assigned mandatory courses ignore the hidden
+			// preference. The write validator already drops obligated ids,
+			// but a course can become obligated AFTER it was hidden — the
+			// read path must exempt it too, or compliance training vanishes
+			// from every client's default list.
+			$out['hidden'] = !$obligated && isset($this->hiddenCourseIdsFor($actorUid)[(int)$c->getId()]);
+			$out['obligated'] = $obligated;
 		}
 		// Circle ids are configuration/secrets-adjacent identifiers: only
 		// course editors receive the raw value. Learners use the member-gated

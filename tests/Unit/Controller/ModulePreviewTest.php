@@ -292,6 +292,51 @@ final class ModulePreviewTest extends TestCase
 		$this->assertArrayNotHasKey('options', $body);
 	}
 
+	public function testPreviewBodyExamIsMetadataOnly(): void
+	{
+		// FM-08 AC3: exam preview is metadata only too — an exam pool must
+		// never become an answer oracle outside an attempt, even in preview.
+		$modules = $this->createMock(ModuleService::class);
+		$modules->method('requireModule')->willReturn(
+			$this->module(4, 'exam', json_encode(['pool_id' => 12, 'question_count' => 10, 'pass_percent' => 70]))
+		);
+
+		$pool = new Pool();
+		$pool->setId(12);
+		$pool->setTitle('Final exam pool');
+		$questions = $this->createMock(QuestionService::class);
+		$questions->method('requirePool')->willReturn($pool);
+
+		$q1 = new \OCA\LearnCheck\Db\Question();
+		$q1->setId(1);
+		$q1->setActive(1);
+		$q1->setStem('EXAM STEM MUST NOT LEAK');
+		$q1->setPayload('{"options":[{"id":"a","text":"SECRET OPTION","correct":true}]}');
+		$questionMapper = $this->createMock(QuestionMapper::class);
+		$questionMapper->method('findByPool')->willReturn([$q1]);
+
+		$courses = $this->createMock(CourseService::class);
+		$courses->method('get')->willReturn($this->course());
+		$courses->method('canEdit')->willReturn(true);
+
+		$controller = $this->courseController(
+			$this->request(['preview' => '1']), $modules, $courses, $questions, $questionMapper
+		);
+		$body = $controller->moduleBody(4)->getData();
+
+		$this->assertTrue($body['preview']);
+		$this->assertSame('exam', $body['kind']);
+		$this->assertSame('Final exam pool', $body['pool_title']);
+		$this->assertSame(1, $body['question_count']);
+		$this->assertSame(10, $body['configured_question_count']);
+		$this->assertSame(70, $body['pass_percent']);
+		$flat = json_encode($body);
+		$this->assertStringNotContainsString('EXAM STEM MUST NOT LEAK', $flat);
+		$this->assertStringNotContainsString('SECRET OPTION', $flat);
+		$this->assertArrayNotHasKey('payload', $body);
+		$this->assertArrayNotHasKey('options', $body);
+	}
+
 	public function testPreviewBodyAckShowsStatement(): void
 	{
 		$modules = $this->createMock(ModuleService::class);
@@ -348,8 +393,13 @@ final class ModulePreviewTest extends TestCase
 			$this->createMock(AssignmentMapper::class),
 			$this->createMock(FlashcardReviewService::class),
 		);
-		$this->expectException(DomainException::class);
-		$controller->startAttempt(1);
+		try {
+			$controller->startAttempt(1);
+			$this->fail('expected DomainException');
+		} catch (DomainException $e) {
+			$this->assertSame('preview_readonly', $e->getErrorCode());
+			$this->assertSame(403, $e->getHttpStatus());
+		}
 	}
 
 	public function testAcknowledgeUnderPreviewIsRefused(): void
@@ -374,7 +424,12 @@ final class ModulePreviewTest extends TestCase
 			$this->createMock(AssignmentMapper::class),
 			$this->createMock(FlashcardReviewService::class),
 		);
-		$this->expectException(DomainException::class);
-		$controller->acknowledge(1);
+		try {
+			$controller->acknowledge(1);
+			$this->fail('expected DomainException');
+		} catch (DomainException $e) {
+			$this->assertSame('preview_readonly', $e->getErrorCode());
+			$this->assertSame(403, $e->getHttpStatus());
+		}
 	}
 }

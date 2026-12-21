@@ -39,5 +39,23 @@ assert(fn([{ answered: true }, { answered: false }, { answered: false }]) === 1,
 assert(fn([{ answered: true }, { answered: true }, { answered: true }]) === 2, 'all answered unsubmitted lands on last index');
 assert(fn([{ answered: false }, { answered: true }]) === 0, 'first unanswered wins even at index 0');
 
+// FM-03 AC3: an all-answered resume must render as answered so Finish (not a
+// re-answer form) is the visible action.
+const answeredFn = sandbox.window.LRCSessionResumeAnswered;
+assert(typeof answeredFn === 'function', 'resumeAnsweredFor is exported for tests');
+assert(answeredFn([]) === false, 'empty list is not answered');
+assert(answeredFn([{ answered: true }, { answered: false }]) === false, 'partially answered is not answered');
+assert(answeredFn([{ answered: true }, { answered: true }]) === true, 'all answered resumes as answered');
+assert(answeredFn([{ answered: false }, { answered: true }]) === false, 'one open question is not answered');
+
+// FM-03 AC9: the restart request_id is minted once and reused on retry, so a
+// lost response cannot abandon a second attempt or burn a second cap slot.
+const ridFn = sandbox.window.LRCSessionRestartRequestId;
+assert(typeof ridFn === 'function', 'restartRequestIdFor is exported for tests');
+const firstRid = ridFn(null, 7, 1000);
+assert(firstRid === 'restart-1000-7', 'first restart mints a deterministic id');
+assert(ridFn(firstRid, 7, 9999) === firstRid, 'retry after a lost response reuses the same id');
+assert(ridFn(null, 8, 2000) === 'restart-2000-8', 'a different module gets its own id');
+
 if (failures > 0) { process.exit(1); }
 process.stdout.write('All session-resume assertions passed.\n');

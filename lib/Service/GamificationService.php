@@ -111,6 +111,14 @@ class GamificationService
 		if ($course !== null && $course->getGamificationOff() === 1) {
 			return;
 		}
+		// NN-10: an abandoned attempt is a terminal unscored state. submit()
+		// returns it idempotently (submitted_at is the abandon close stamp),
+		// so without this guard the controller awards attempt_submit XP for a
+		// run the learner explicitly destroyed. Rescore is guarded in
+		// AttemptService for the same reason.
+		if ($attempt->getState() === 'abandoned') {
+			return;
+		}
 		$uid = $attempt->getUserId();
 		$courseId = $course !== null ? (int)$course->getId() : null;
 		$key = 'srv:att:' . $attempt->getId() . ':';

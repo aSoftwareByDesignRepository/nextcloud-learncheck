@@ -132,6 +132,16 @@ final class GamificationServiceTest extends TestCase
 		$this->s->awardAttempt($this->attempt(7, 1), null);
 	}
 
+	public function testAbandonedAttemptAwardsNothing(): void
+	{
+		// NN-10: submit() returns an abandoned attempt idempotently, so the
+		// award boundary itself must refuse it (no attempt_submit XP).
+		$this->ledger->expects($this->never())->method('insert');
+		$a = $this->attempt(7, 0, null);
+		$a->setState('abandoned');
+		$this->s->awardAttempt($a, null);
+	}
+
 	public function testGamificationOffCourseAwardsNothing(): void
 	{
 		$course = new Course();

@@ -30,7 +30,10 @@ use OCA\LearnCheck\Service\PreferenceService;
 use OCA\LearnCheck\Service\QuestionService;
 use OCA\LearnCheck\Service\SessionPlanService;
 use OCA\LearnCheck\Service\SettingsService;
+use OCA\LearnCheck\Support\TfLabels;
 use OCP\IDBConnection;
+use OCP\IL10N;
+use OCP\L10N\IFactory as IL10NFactory;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -210,6 +213,10 @@ final class CompanionApiControllerTest extends TestCase
 	}
 	public function testPackCarriesPracticeFeedbackPacingAndMnemonicContract(): void
 	{
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(static fn (string $s): string => $s);
+		$l10nFactory = $this->createMock(IL10NFactory::class);
+		$l10nFactory->method('get')->willReturn($l10n);
 		$request = $this->createMock(IRequest::class);
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('learner1');
@@ -310,6 +317,7 @@ final class CompanionApiControllerTest extends TestCase
 			$this->createMock(ObjectiveService::class),
 			$this->createMock(MasteryProjectionService::class),
 			$this->createMock(SessionPlanService::class),
+			new TfLabels($l10nFactory),
 		);
 
 		$data = $controller->pack(7)->getData();
@@ -341,6 +349,21 @@ final class CompanionApiControllerTest extends TestCase
 		$this->assertSame($data['pack_version'], $controller->pack(7)->getData()['pack_version']);
 		$question->setStem('What protects your head on a bike?');
 		$this->assertNotSame($data['pack_version'], $controller->packVersion(7)->getData()['pack_version']);
+
+		// FM-04 AC1/AC5 (offline): a true/false pack question carries the
+		// labels of its CONTENT language, not the viewer's.
+		$question->setType('truefalse');
+		$question->setPayload(json_encode(['correct' => true, 'lang' => 'de'], JSON_THROW_ON_ERROR));
+		$packed = $controller->pack(7)->getData();
+		$row = null;
+		foreach ($packed['questions'] as $item) {
+			if ((int)$item['id'] === 21) {
+				$row = $item;
+				break;
+			}
+		}
+		$this->assertNotNull($row);
+		$this->assertSame(['true' => 'True', 'false' => 'False'], $row['tf_labels']);
 	}
 
 	/**

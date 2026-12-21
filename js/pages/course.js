@@ -60,18 +60,27 @@
 		host.appendChild(body);
 	}
 
+	// FM-02: badge truth for one module, exported for behavioural tests.
+	// An open quiz/exam attempt is "in progress" even though Modprog is only
+	// stamped for lessons — the projection's open key is the truth source,
+	// not the progress row. A recorded "done" still wins. A locked module
+	// gets no badge at all (lock wins; the lock is stated by the CTA/hint).
+	function moduleBadgeStatus(m) {
+		if (m.progress && m.progress.status === 'done') return 'done';
+		if (!m.unlocked) return null;
+		if (m.open_attempt_id || (m.progress && m.progress.status === 'in_progress')) return 'in_progress';
+		return 'not_started';
+	}
+	window.LRCModuleBadgeStatus = moduleBadgeStatus;
+
 	function moduleBadge(m) {
 		var map = {
 			done: ['success', t('Done')],
 			in_progress: ['warn', t('In progress')],
 			not_started: ['neutral', t('Not started')]
 		};
-		// FM-02: an open quiz/exam attempt is "in progress" even though
-		// Modprog is only stamped for lessons — the projection's open key is
-		// the truth source, not the progress row. A recorded "done" still wins.
-		var status = 'not_started';
-		if (m.progress && m.progress.status === 'done') status = 'done';
-		else if (m.open_attempt_id || (m.progress && m.progress.status === 'in_progress')) status = 'in_progress';
+		var status = moduleBadgeStatus(m);
+		if (status === null) return null;
 		var b = map[status] || map.not_started;
 		return el('span', { class: 'lrc-badge lrc-badge--' + b[0] }, [
 			el('span', { class: 'lrc-badge__dot', 'aria-hidden': 'true' }),
@@ -122,7 +131,8 @@
 					locked,
 					el('button', {
 						class: 'lrc-btn lrc-btn--ghost lrc-module__action', type: 'button', text: t('Preview'),
-						'data-preview': m.id, 'aria-label': t('Preview') + ': ' + m.title,
+						'data-preview': m.id, 'data-preview-title': m.title,
+						'aria-label': t('Preview') + ': ' + m.title,
 						'aria-expanded': 'false'
 					})
 				]);
@@ -321,9 +331,10 @@
 			modules.forEach(function (m) {
 				var children = [
 					el('span', { class: 'lrc-module__kind', text: kindLabel(m.kind) + (m.pretest ? ' · ' + t('Diagnostic pretest') : '') }),
-					titleBlock(m),
-					moduleBadge(m)
+					titleBlock(m)
 				];
+				var badge = moduleBadge(m);
+				if (badge) children.push(badge);
 				if (!m.unlocked) {
 					children.push(el('span', { class: 'lrc-hint', text: lockExplanation(m, modules, course) }));
 				}
@@ -372,12 +383,23 @@
 	// FM-08: author/admin preview — read-only body render with a visible
 	// banner; never posts dwell/ack/attempt (server refuses with
 	// preview_readonly anyway, but the UI simply does not offer writes).
+	// FM-08: keep the disclosure's visible label and accessible name in sync
+	// in both directions (WCAG 2.5.3 label-in-name; no stale "Close preview"
+	// after the pane is gone).
+	function setPreviewButton(btn, open, title) {
+		var label = open ? t('Close preview') : t('Preview');
+		btn.textContent = label;
+		btn.setAttribute('aria-label', label + (title ? ': ' + title : ''));
+		btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+	}
+
 	function previewModule(btn, moduleId) {
 		var item = document.getElementById('lrc-module-' + moduleId);
+		var title = btn.getAttribute('data-preview-title') || '';
 		var existing = item && item.querySelector('.lrc-lesson');
 		if (existing) {
 			existing.remove();
-			btn.setAttribute('aria-expanded', 'false');
+			setPreviewButton(btn, false, title);
 			return;
 		}
 		btn.disabled = true;
@@ -426,11 +448,10 @@
 			}
 			item.appendChild(body);
 			btn.disabled = false;
-			btn.textContent = t('Close preview');
-			btn.setAttribute('aria-expanded', 'true');
+			setPreviewButton(btn, true, title);
 		}).catch(function (e) {
 			btn.disabled = false;
-			btn.setAttribute('aria-expanded', 'false');
+			setPreviewButton(btn, false, title);
 			LRC.handleError(e);
 		});
 	}
