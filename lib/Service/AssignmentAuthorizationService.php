@@ -85,6 +85,23 @@ class AssignmentAuthorizationService
 		return $a;
 	}
 
+	/**
+	 * Assignment-id form for callers holding a stored row (certificate
+	 * registry / PDF) instead of an entity. Same rule as canManage: app
+	 * admins see everything, managers only what they administer.
+	 */
+	public function canManageAssignmentId(string $uid, ?int $assignmentId): bool
+	{
+		if ($this->access->isAppAdmin($uid)) {
+			return true;
+		}
+		if ($assignmentId === null || $assignmentId <= 0) {
+			return false;
+		}
+		$assignment = $this->assignments->findById($assignmentId);
+		return $assignment !== null && $this->canManage($uid, $assignment);
+	}
+
 	public function canManage(string $uid, Assignment $assignment): bool
 	{
 		if ($this->access->isAppAdmin($uid)) {

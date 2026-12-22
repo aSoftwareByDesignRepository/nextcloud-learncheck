@@ -62,6 +62,25 @@ final class CardStateServiceTest extends TestCase
 		);
 	}
 
+	public function testExistingCardIsReadForUpdateBeforeScheduling(): void
+	{
+		$state = new Cardstate();
+		$state->setUserId('u1');
+		$state->setQuestionId(42);
+		$state->setBox(4);
+		$state->setLapses(0);
+		// Third argument = row lock: two writers of one card must serialize
+		// instead of both scheduling from the same stale box.
+		$this->states->expects($this->once())
+			->method('findForUserQuestion')
+			->with('u1', 42, true)
+			->willReturn($state);
+		$this->states->method('save')->willReturnArgument(0);
+
+		$result = $this->service->applyResult('u1', 42, true);
+		$this->assertSame(5, $result->getBox());
+	}
+
 	public function testOlderOfflineEventDoesNotRewindNewerCardState(): void
 	{
 		$state = new Cardstate();

@@ -61,58 +61,65 @@ class CardStateService
 
 	private function applyOutcome(string $uid, int $questionId, bool $correct, ?\DateTimeInterface $occurredAt, ?string $selfGrade): Cardstate
 	{
-		// lrc_cs_uq (user_id, question_id) backstops the create race: two
-		// concurrent first-exposure writes → the loser re-reads the winner's
-		// row and applies its own event on top. Bounded retries; a real
-		// DB error still surfaces on the last pass.
+		// lrc_cs_uq (user_id, question_id) backstops the create race; the row
+		// lock below serializes updates of an existing card, so the later
+		// writer schedules from the earlier one's committed state instead of
+		// overwriting it (a lost SRS transition). Bounded retries; a real DB
+		// error still surfaces on the last pass.
 		for ($try = 0; $try < 3; $try++) {
-			$engine = $this->engineFor($uid);
-			$state = $this->states->findForUserQuestion($uid, $questionId);
-			if ($state === null) {
-				$state = new Cardstate();
-				$state->setUserId($uid);
-				$state->setQuestionId($questionId);
-				$state->setBox(0);
-				$state->setLapses(0);
-				$state->setEngine($engine);
-			}
-			$now = $occurredAt !== null
-				? \DateTimeImmutable::createFromInterface($occurredAt)
-				: new \DateTimeImmutable();
-			if ($occurredAt !== null && $state->getLastEventAt() !== null && $state->getLastEventAt() > new \DateTime($occurredAt->format('c'))) {
-				// Offline/web events are append-only history, but card state is
-				// last-event-wins: a delayed older sync event must not rewind a
-				// newer web review (US-050 AC-2).
-				return $state;
-			}
-			$previousBox = (int)$state->getBox();
-			$tz = $this->clock->timezoneFor($uid);
-			$scheduler = $engine === FsrsLiteScheduler::ENGINE_NAME && $this->fsrs !== null ? $this->fsrs : $this->scheduler;
-			$sched = $selfGrade !== null
-				? $scheduler->scheduleSelfGrade($state, $selfGrade, $now, $tz)
-				: $scheduler->schedule($state, $correct, $now, $tz);
-			$state->setEngine($engine === FsrsLiteScheduler::ENGINE_NAME && $this->fsrs !== null ? FsrsLiteScheduler::ENGINE_NAME : CardScheduler::ENGINE);
-			$state->setBox($sched['box']);
-			$state->setDueAt(\DateTime::createFromImmutable($sched['due_at']));
-			if (isset($sched['stability'])) {
-				$state->setStability((float)$sched['stability']);
-			}
-			if (isset($sched['difficulty'])) {
-				$state->setDifficulty((float)$sched['difficulty']);
-			}
-			if (isset($sched['reps'])) {
-				$state->setReps((int)$sched['reps']);
-			}
-			$state->setLastEventAt(new \DateTime($now->format('c')));
-			$state->setUpdatedAt(new \DateTime());
-			if (!$correct) {
-				$state->setLapses($state->getLapses() + 1);
-			}
 			$ownTransaction = $this->db !== null && !$this->db->inTransaction();
 			if ($ownTransaction) {
 				$this->db->beginTransaction();
 			}
+			$previousBox = 0;
 			try {
+				$engine = $this->engineFor($uid);
+				// FOR UPDATE: effective because a transaction is open here (own
+				// or the caller's) whenever a connection is available.
+				$state = $this->states->findForUserQuestion($uid, $questionId, true);
+				if ($state === null) {
+					$state = new Cardstate();
+					$state->setUserId($uid);
+					$state->setQuestionId($questionId);
+					$state->setBox(0);
+					$state->setLapses(0);
+					$state->setEngine($engine);
+				}
+				$now = $occurredAt !== null
+					? \DateTimeImmutable::createFromInterface($occurredAt)
+					: new \DateTimeImmutable();
+				if ($occurredAt !== null && $state->getLastEventAt() !== null && $state->getLastEventAt() > new \DateTime($occurredAt->format('c'))) {
+					// Offline/web events are append-only history, but card state is
+					// last-event-wins: a delayed older sync event must not rewind a
+					// newer web review (US-050 AC-2).
+					if ($ownTransaction) {
+						$this->db->commit();
+					}
+					return $state;
+				}
+				$previousBox = (int)$state->getBox();
+				$tz = $this->clock->timezoneFor($uid);
+				$scheduler = $engine === FsrsLiteScheduler::ENGINE_NAME && $this->fsrs !== null ? $this->fsrs : $this->scheduler;
+				$sched = $selfGrade !== null
+					? $scheduler->scheduleSelfGrade($state, $selfGrade, $now, $tz)
+					: $scheduler->schedule($state, $correct, $now, $tz);
+				$state->setEngine($engine === FsrsLiteScheduler::ENGINE_NAME && $this->fsrs !== null ? FsrsLiteScheduler::ENGINE_NAME : CardScheduler::ENGINE);
+				$state->setBox($sched['box']);
+				$state->setDueAt(\DateTime::createFromImmutable($sched['due_at']));
+				if (isset($sched['stability'])) {
+					$state->setStability((float)$sched['stability']);
+				}
+				if (isset($sched['difficulty'])) {
+					$state->setDifficulty((float)$sched['difficulty']);
+				}
+				if (isset($sched['reps'])) {
+					$state->setReps((int)$sched['reps']);
+				}
+				$state->setLastEventAt(new \DateTime($now->format('c')));
+				$state->setUpdatedAt(new \DateTime());
+				if (!$correct) {
+					$state->setLapses($state->getLapses() + 1);
+				}
 				$saved = $this->states->save($state);
 				$this->recordTransition($saved, $correct, $now);
 				if ($ownTransaction) {
@@ -122,7 +129,10 @@ class CardStateService
 				if ($ownTransaction && $this->db !== null && $this->db->inTransaction()) {
 					$this->db->rollBack();
 				}
-				if ($try < 2 && $this->isUniqueViolation($e)) {
+				// Retry only when we own the transaction: inside a caller's
+				// transaction a retry would run in an aborted transaction on
+				// PostgreSQL, so the caller recovers instead.
+				if ($this->isUniqueViolation($e) && $ownTransaction && $try < 2) {
 					continue;
 				}
 				throw $e;

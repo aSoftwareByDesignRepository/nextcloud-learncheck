@@ -45,6 +45,24 @@ final class AssignmentAuthorizationServiceTest extends TestCase
 		];
 	}
 
+	public function testAssignmentIdPredicateIsAdminWideButManagerScoped(): void
+	{
+		[$assignments, $assignees, $courses, $access, $users, $groups, $subAdmin] = $this->mocks();
+		$access->method('isAppAdmin')->willReturnCallback(static fn (string $u): bool => $u === 'root');
+		$access->method('isManager')->willReturnCallback(static fn (string $u): bool => $u === 'mgr');
+		$a = new Assignment();
+		$a->setId(5);
+		$a->setCreatorUid('mgr');
+		$assignments->method('findById')->willReturnMap([[5, $a], [99, null]]);
+		$svc = $this->service($assignments, $assignees, $courses, $access, $users, $groups, $subAdmin);
+
+		self::assertTrue($svc->canManageAssignmentId('root', null), 'admin needs no assignment id');
+		self::assertFalse($svc->canManageAssignmentId('someone', null), 'no id -> no for non-admins');
+		self::assertFalse($svc->canManageAssignmentId('someone', 5), 'foreign manager -> no');
+		self::assertFalse($svc->canManageAssignmentId('mgr', 99), 'unknown id -> no');
+		self::assertTrue($svc->canManageAssignmentId('mgr', 5), 'manager of that assignment -> yes');
+	}
+
 	public function testCreateRequiresManagerButNotCourseEdit(): void
 	{
 		[$assignments, $assignees, $courses, $access, $users, $groups, $subAdmin] = $this->mocks();

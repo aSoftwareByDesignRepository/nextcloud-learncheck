@@ -25,7 +25,7 @@ final class ResponseRetentionIntegrationTest extends TestCase
 		parent::setUp();
 		$this->db = \OCP\Server::get(IDBConnection::class);
 		$this->uid = 'lrcret' . bin2hex(random_bytes(5));
-		foreach (['lrc_response', 'lrc_review', 'lrc_qflag'] as $table) {
+		foreach (['lrc_response', 'lrc_review', 'lrc_qflag', 'lrc_cardtrans', 'lrc_syncevent'] as $table) {
 			if (!$this->db->tableExists($table)) {
 				self::markTestSkipped('LearnCheck response retention tables not present.');
 			}
@@ -34,7 +34,7 @@ final class ResponseRetentionIntegrationTest extends TestCase
 
 	protected function tearDown(): void
 	{
-		foreach (['lrc_qflag', 'lrc_response'] as $table) {
+		foreach (['lrc_qflag', 'lrc_response', 'lrc_cardtrans', 'lrc_syncevent'] as $table) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->delete($table)->where($qb->expr()->eq('user_id', $qb->createNamedParameter($this->uid)))->executeStatement();
 		}
@@ -47,6 +47,10 @@ final class ResponseRetentionIntegrationTest extends TestCase
 		$newId = $this->insertResponse('new', new \DateTime('now'));
 		$this->insertReview($oldId);
 		$this->insertFlag($oldId);
+		$this->insertHistory('lrc_cardtrans', ['engine' => 'leitner'], new \DateTime('-25 months'));
+		$this->insertHistory('lrc_cardtrans', ['engine' => 'leitner'], new \DateTime('now'));
+		$this->insertHistory('lrc_syncevent', [], new \DateTime('-25 months'));
+		$this->insertHistory('lrc_syncevent', [], new \DateTime('now'));
 
 		$settings = $this->createMock(SettingsService::class);
 		$settings->method('getAnonRetentionMonths')->willReturn(0);
@@ -68,6 +72,9 @@ final class ResponseRetentionIntegrationTest extends TestCase
 		self::assertSame(1, $this->countWhere('lrc_response', 'id = ' . $newId));
 		self::assertSame(0, $this->countWhere('lrc_review', 'response_id = ' . $oldId));
 		self::assertSame(1, $this->countWhere('lrc_qflag', "user_id = '{$this->uid}'"));
+		// Append-only history follows the same retention; the newest row stays.
+		self::assertSame(1, $this->countWhere('lrc_cardtrans', "user_id = '{$this->uid}'"));
+		self::assertSame(1, $this->countWhere('lrc_syncevent', "user_id = '{$this->uid}'"));
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('response_id')->from('lrc_qflag')
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($this->uid)));
@@ -117,6 +124,25 @@ final class ResponseRetentionIntegrationTest extends TestCase
 			'status' => $qb->createNamedParameter('open'),
 			'created_at' => $qb->createNamedParameter((new \DateTime())->format('Y-m-d H:i:s')),
 		])->executeStatement();
+	}
+
+	private function insertHistory(string $table, array $extra, \DateTime $occurredAt): void
+	{
+		$qb = $this->db->getQueryBuilder();
+		$values = [
+			'user_id' => $qb->createNamedParameter($this->uid),
+			'question_id' => $qb->createNamedParameter(990000010, IQueryBuilder::PARAM_INT),
+			'occurred_at' => $qb->createNamedParameter($occurredAt->format('Y-m-d H:i:s')),
+			'created_at' => $qb->createNamedParameter($occurredAt->format('Y-m-d H:i:s')),
+		];
+		if ($table === 'lrc_syncevent') {
+			$values['correct'] = $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT);
+			$values['client_uuid'] = $qb->createNamedParameter(substr('se-' . bin2hex(random_bytes(12)), 0, 64));
+		}
+		foreach ($extra as $k => $v) {
+			$values[$k] = $qb->createNamedParameter($v);
+		}
+		$qb->insert($table)->values($values)->executeStatement();
 	}
 
 	private function countWhere(string $table, string $where): int

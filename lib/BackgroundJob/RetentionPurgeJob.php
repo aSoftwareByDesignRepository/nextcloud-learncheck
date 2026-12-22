@@ -68,6 +68,28 @@ class RetentionPurgeJob extends TimedJob
 					->where($qb->expr()->in('id', $qb->createNamedParameter($ids, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)))
 					->executeStatement();
 			}
+			// Append-only review/sync history carries the same personal facts
+			// as the responses above, so it follows the same configured
+			// retention. Bounded per run exactly like responses. The XP
+			// ledger (totals are summed from it) and the attempt-event audit
+			// trail are deliberately NOT purged here: deleting them changes
+			// earned totals / certificate audit evidence and needs an
+			// explicit DPO decision.
+			foreach (['lrc_cardtrans', 'lrc_syncevent'] as $historyTable) {
+				$select = $this->db->getQueryBuilder();
+				$select->select('id')->from($historyTable)
+					->where($select->expr()->lt('occurred_at', $select->createNamedParameter($responseCutoff)))
+					->orderBy('id', 'ASC')
+					->setMaxResults(1000);
+				$historyIds = array_map('intval', array_column($select->executeQuery()->fetchAll(), 'id'));
+				if ($historyIds === []) {
+					continue;
+				}
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete($historyTable)
+					->where($qb->expr()->in('id', $qb->createNamedParameter($historyIds, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)))
+					->executeStatement();
+			}
 		}
 		// AI job metadata purged after 90 days (§10.3b).
 		$cutoff = (new \DateTime())->modify('-90 days')->format('Y-m-d H:i:s');

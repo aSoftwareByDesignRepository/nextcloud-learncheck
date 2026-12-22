@@ -27,6 +27,7 @@ class CertificateApiController extends ApiController
 		private readonly CompletionService $completionService,
 		private readonly CertificatePdfService $pdfs,
 		private readonly IURLGenerator $urls,
+		private readonly \OCA\LearnCheck\Service\AssignmentAuthorizationService $assignmentAuth,
 	) {
 		parent::__construct($request, $userSession, $access);
 	}
@@ -60,7 +61,13 @@ class CertificateApiController extends ApiController
 	{
 		$c = $this->completions->findByCertId($certId);
 		$uid = $this->uid();
-		if ($c === null || ($c->getUserId() !== $uid && !$this->access->isManager($uid))) {
+		// Owner always; manager only for assignments they administer; app
+		// admin instance-wide. Uniform 404 for everything else.
+		$allowed = $c !== null && (
+			$c->getUserId() === $uid
+			|| $this->assignmentAuth->canManageAssignmentId($uid, $c->getAssignmentId() !== null ? (int)$c->getAssignmentId() : null)
+		);
+		if (!$allowed) {
 			throw new NotFoundException();
 		}
 		$pdf = $this->pdfs->build($c, $this->verifyUrl($certId));

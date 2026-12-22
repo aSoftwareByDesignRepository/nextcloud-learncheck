@@ -539,7 +539,7 @@ Bir şey mi pürüzlü, bir şey mi eksik? GitHub Issue açın (https://github.c
 - PHP 8.2–8.5
 - MySQL veya PostgreSQL
 	]]></description>
-	<version>1.1.4</version>
+	<version>1.1.5</version>
 	<licence>agpl</licence>
 	<author mail="info@software-by-design.de" homepage="https://software-by-design.de">Alexander Mäule</author>
 	<namespace>LearnCheck</namespace>

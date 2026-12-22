@@ -681,6 +681,15 @@ class ReportingService
 			. ' WHERE co.cert_id IS NOT NULL AND co.cert_id != \'\''
 			. ' ORDER BY co.issued_at DESC, co.id DESC'
 		);
+		if (!$this->access->isAppAdmin($uid)) {
+			// Instance-wide registry is admin-only data; a manager sees only
+			// certificates of assignments they administer (same rule as the
+			// assignment reports and the certificate PDF).
+			$rows = array_values(array_filter(
+				$rows,
+				fn (array $r): bool => $this->assignmentAuth->canManageAssignmentId($uid, isset($r['assignment_id']) ? (int)$r['assignment_id'] : null)
+			));
+		}
 		foreach ($rows as &$r) {
 			$r['verify_url'] = $this->urls->linkToRouteAbsolute('learncheck.verify.page', ['certId' => $r['cert_id']]);
 		}

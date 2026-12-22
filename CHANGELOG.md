@@ -1,10 +1,39 @@
 # Changelog
 
-## 1.1.4 — 2026-12-20
+All notable changes to this project will be documented in this file.
 
-### Added — test round V2 feedback (status/resume truthfulness, content language, enrollment-lite, preview)
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-- Course page and companion show "In progress" plus a Continue action for an open quiz/exam attempt instead of "Not started", and the companion resumes that exact attempt by id
+## 1.1.5 - 2026-12-21
+
+### Fixed
+
+- close the test-v2 audit findings (status truth, resume, a11y, l10n)
+- clamp the mobile hero column for long course titles
+- close verified concurrency races in progress, completion and prefs
+- close authorization and sanitization holes found by the Atlas audit
+- resolve every literal used key and mechanize the check
+- cohort score bands read attempt projection, not fact table
+
+### Added
+
+- brand icon parity + GDPR export relocation (FM-01/FM-05)
+- enrollment-lite hiding + author module preview (FM-07/FM-08)
+- content-language true/false labels (FM-04)
+- honest module status, resume position, explicit restart (FM-02/FM-03)
+
+### Changed
+
+- settle the dashboard DOM before the focus surgery
+- real waits instead of fixed sleeps; WCAG target on the export hint
+- changelog for test round V2; companion restart in the contract
+- de-flake test-v2 journeys on the shared instance
+- attempt lifecycle integration and resume contract entry
+- e2e journeys for test-v2 slice + missing session l10n
+- refresh license message mirrors
+- refresh generated config-transfer and license files
+
 - Resuming an attempt lands on the first unanswered question; the session intro names how many questions are already answered
 - Explicit "Start over" on web and companion behind a dialog that names the lost answers; exams cannot be restarted and restarts are capped at 3 per module per rolling 24h
 - True/false option labels follow the question's authored content language, including offline packs

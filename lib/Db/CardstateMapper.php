@@ -32,12 +32,15 @@ class CardstateMapper extends LrcMapper
 		}
 	}
 
-	public function findForUserQuestion(string $uid, int $questionId): ?Cardstate
+	public function findForUserQuestion(string $uid, int $questionId, bool $forUpdate = false): ?Cardstate
 	{
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')->from($this->getTableName())
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($uid)))
 			->andWhere($qb->expr()->eq('question_id', $qb->createNamedParameter($questionId, IQueryBuilder::PARAM_INT)));
+		if ($forUpdate) {
+			$qb->forUpdate();
+		}
 		try {
 			return $this->findEntity($qb);
 		} catch (DoesNotExistException) {

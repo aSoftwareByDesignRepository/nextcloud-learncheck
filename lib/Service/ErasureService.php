@@ -17,10 +17,13 @@ class ErasureService
 {
 	/** Tables wiped by user_id equality, child-first order. */
 	private const WIPE_TABLES = [
-		'lrc_objmast' => 'user_id',
+		// Same order as CourseDeletionService (modprog → cardtrans →
+		// cardstate → objmast): two transactions touching the same tables
+		// in opposite orders is a deadlock invitation.
 		'lrc_modprog' => 'user_id',
 		'lrc_cardtrans' => 'user_id',
 		'lrc_cardstate' => 'user_id',
+		'lrc_objmast' => 'user_id',
 		'lrc_ledger' => 'user_id',
 		'lrc_leaderoptin' => 'user_id',
 		'lrc_syncevent' => 'user_id',
@@ -87,7 +90,9 @@ class ErasureService
 			$qb->executeStatement();
 			$this->db->commit();
 		} catch (\Throwable $e) {
-			$this->db->rollBack();
+			if ($this->db->inTransaction()) {
+				$this->db->rollBack();
+			}
 			throw $e;
 		}
 	}
