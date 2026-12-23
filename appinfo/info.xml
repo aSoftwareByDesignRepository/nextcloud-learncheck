@@ -21,6 +21,7 @@
 	<summary lang="zh-hant">在您的 Nextcloud 提供可驗證的團隊與學校訓練：題庫、閃卡、限時考試、指派與證書。</summary>
 	<summary lang="sv">Bevisbar utbildning för team och skolor: frågepooler, flashkort, tidsbegränsade prov, uppgifter och intyg i din Nextcloud.</summary>
 	<summary lang="tr">Ekipler ve okullar için kanıtlanabilir eğitim: sorular, kartlar, süreli sınavlar, ödevler, sertifikalar.</summary>
+	<summary lang="pt-br">Bancos de perguntas, cartões, exames cronometrados, tarefas e certificados para treinar equipes e escolas no Nextcloud</summary>
 	<description><![CDATA[# LearnCheck: provable training where your data lives
 
 Run learning and mandatory training inside your own Nextcloud. Authors build courses with question pools in six question types, with media from Nextcloud Files. Learners practise with flashcards and spaced repetition. Managers assign training with due dates, recurrence and a compliance matrix an auditor can read.
@@ -539,6 +540,39 @@ Bir şey mi pürüzlü, bir şey mi eksik? GitHub Issue açın (https://github.c
 - PHP 8.2–8.5
 - MySQL veya PostgreSQL
 	]]></description>
+	<description lang="pt-br"><![CDATA[# LearnCheck: treinamento que deixa prova onde os seus dados estão
+
+Cursos e treinamentos obrigatórios rodam dentro do seu Nextcloud. Quem cria conteúdo monta cursos com bancos de perguntas em seis tipos de questão e mídia vinda dos Arquivos do Nextcloud. Quem aprende treina com cartões de estudo e repetição espaçada. Quem administra atribui treinamentos com prazo, recorrência e uma matriz de conformidade que um auditor consegue ler.
+
+**Aplicativo web gratuito** (AGPL-3.0-or-later). O companheiro oficial para celular é um complemento licenciado, com licenças por vaga para organizações e licenças por unidade de ensino.
+
+## Por que as equipes instalam
+
+- **Percurso de treinamento de verdade**: cursos com módulos em ordem, lições, pontos de verificação em quiz e portas de exame, incluindo liberação em sequência e tempo mínimo de permanência nas lições obrigatórias
+- **Certificados que se verificam**: exames aprovados geram certificados assinados com QR code, link público de verificação, prazo de validade e ciência digital do conteúdo treinado
+- **Atribuições com acompanhamento**: público de usuários, grupos, círculos ou equipes, janelas de disponibilidade e recorrência anual, lembretes antes do prazo e histórico de escalonamento depois dele
+- **Matriz de conformidade e relatórios**: quem concluiu, quem está em andamento e quem está atrasado, com exportação, além da saúde dos bancos de perguntas para os autores e do histórico pessoal de cada participante
+- **Aprendizagem que fixa**: cartões de estudo com repetição espaçada, quizzes de prática com explicações, nota de prontidão e sessões focadas nos pontos fracos
+- **Gamificação opcional**: sequências, XP, medalhas e rankings pseudônimos por adesão. Cada elemento pode ser desligado por instância, curso ou usuário.
+- **A IA ajuda os autores, nunca quem aprende**: elaboração e revisão de perguntas opcionais pelo provedor de IA da própria instância, desligadas por padrão, limitadas por perfil e licença, apenas rascunhos
+- **Privacidade desde o projeto**: links públicos de prática não guardam identidade, a análise tem piso de coorte e a interface em alemão e inglês está incluída
+
+## Limites claros
+
+- Não é um LMS. Não há SCORM/xAPI, caderno de notas nem multijogador ao vivo.
+- Exames exigem conexão. Prática anônima é só prática.
+- Registros de auditoria, tentativas, respostas e conclusões são apenas anexados.
+- Bancos de dados declarados: MySQL/MariaDB e PostgreSQL.
+
+## Comentários são bem-vindos
+
+Algo áspero, algo faltando? Abra um GitHub Issue (https://github.com/aSoftwareByDesignRepository/nextcloud-learncheck/issues) ou escreva para info@software-by-design.de. Relatos de salas de aula reais e de responsáveis por conformidade orientam o que será construído em seguida.
+
+## Requisitos
+
+- Nextcloud 32 a 35
+- PHP 8.2 a 8.5
+- MySQL ou PostgreSQL]]></description>
 	<version>1.1.5</version>
 	<licence>agpl</licence>
 	<author mail="info@software-by-design.de" homepage="https://software-by-design.de">Alexander Mäule</author>

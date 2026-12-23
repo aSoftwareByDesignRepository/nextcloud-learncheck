@@ -17,7 +17,7 @@ test-unit:
 
 mutation:
 	docker build -t lrc-infection tests/Mutation/docker
-	docker run --rm -v $(CURDIR):/app -w /app lrc-infection \
+	docker run --rm -v $(CURDIR):/app -v $(CURDIR)/../../../mobile:/mobile:ro -w /app lrc-infection \
 		php -d memory_limit=1G /usr/local/bin/infection --configuration=infection-learncheck.json5 --threads=4
 
 release: clean

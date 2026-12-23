@@ -20,6 +20,7 @@ test.describe('public practice share surface', () => {
 		const marker = `lrps${Date.now()}${process.pid}${Math.random().toString(36).slice(2, 7)}`;
 		let courseId = null;
 		let poolId = null;
+		let shareId = null;
 		let guestContext = null;
 		await page.goto('/apps/learncheck/author');
 		await expect(page.locator('.lrc-author')).toBeVisible();
@@ -45,6 +46,7 @@ test.describe('public practice share surface', () => {
 			});
 			const share = await api(page, 'POST', `/pools/${poolId}/shares`, { label: `${marker} public` });
 			expect(share.token).toBeTruthy();
+			shareId = share.share_id;
 
 			guestContext = await browser.newContext({ storageState: { cookies: [], origins: [] } });
 			const guest = await guestContext.newPage();
@@ -73,6 +75,12 @@ test.describe('public practice share surface', () => {
 			await expect(guest.locator('#lrc-ps-progress')).toBeVisible();
 		} finally {
 			if (guestContext) await guestContext.close();
+			// Retire the public link first: the guest's started attempt keeps the
+			// pool/course undeletable until anonymous retention ages it out, but
+			// an active share must never survive the test.
+			if (shareId) {
+				await api(page, 'POST', `/shares/${shareId}/revoke`).catch((error) => console.warn('public-share revoke refused', error));
+			}
 			if (poolId && courseId) {
 				const pools = await api(page, 'GET', `/courses/${courseId}/pools`).catch(() => ({ pools: [] }));
 				const found = (pools.pools || []).find((p) => p.id === poolId);
