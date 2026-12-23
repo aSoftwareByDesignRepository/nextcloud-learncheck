@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.6 - 2026-12-23
+
+### Security
+
+- License page attributes are quote-escaped now, closing an attribute injection through user-facing names.
+
+### Added
+
+- Brazilian Portuguese summary and description.
+
+### Changed
+
+- The public-share e2e test revokes its link during cleanup.
+- The mutation run mounts the mobile repository read-only.
+
 ## 1.1.5 - 2026-12-21
 
 ### Fixed
