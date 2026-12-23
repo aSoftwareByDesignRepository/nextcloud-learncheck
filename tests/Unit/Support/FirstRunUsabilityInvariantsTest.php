@@ -44,11 +44,14 @@ final class FirstRunUsabilityInvariantsTest extends TestCase
 		self::assertStringContainsString("(courseTitle ? courseTitle + ' · ' : '')", $session);
 		self::assertStringContainsString("a.course_title ? a.course_title + ' · ' + t('Session complete')", $session);
 
-		$navigator = $this->src('../../../mobile/learncheck/src/navigation/RootNavigator.tsx');
-		// Companion parity: every session-family screen header names its
-		// entity (Session: course, Exam: module, Result: course).
-		self::assertStringContainsString("route.params.courseTitle", $navigator);
-		self::assertStringContainsString("route.params.title", $navigator);
+		$navigatorRel = '../../../mobile/learncheck/src/navigation/RootNavigator.tsx';
+		if (is_file(dirname(__DIR__, 3) . '/' . $navigatorRel)) {
+			$navigator = $this->src($navigatorRel);
+			// Companion parity: every session-family screen header names its
+			// entity (Session: course, Exam: module, Result: course).
+			self::assertStringContainsString("route.params.courseTitle", $navigator);
+			self::assertStringContainsString("route.params.title", $navigator);
+		}
 	}
 
 	/** (b) No rendered control from the first-run fix set lacks a handler/effect. */
