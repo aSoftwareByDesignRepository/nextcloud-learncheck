@@ -4,6 +4,7 @@
    self-contained even in apps whose own CSS names them differently. */
 .lrc-section__header { margin: 0 0 var(--lrc-space-4, 16px); }
 .lrc-section__sub { color: var(--color-text-maxcontrast, #6b6b6b); margin: var(--lrc-space-1, 4px) 0 0; }
+.lrc-callout .lrc-section__sub { color: var(--lrc-muted-on-tint, color-mix(in srgb, var(--color-text-maxcontrast) 55%, var(--color-main-text))); }
 .lrc-form-row { margin: 0 0 var(--lrc-space-4, 16px); }
 /* The transfer forms are wrap-flex containers at ≥1024 and column stacks
    below (.lrc-form is app css). Direct children are flex items — and a
