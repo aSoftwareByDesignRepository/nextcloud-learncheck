@@ -65,18 +65,6 @@ class UpgradeBackupService
 	}
 
 	/**
-	 * Snapshot for a caller that already holds LOCK_KEY (shared or
-	 * exclusive): acquiring it again would deadlock, because the locking
-	 * providers are not reentrant and a shared hold cannot upgrade.
-	 *
-	 * @return array{id:string,manifest:array<string,mixed>}
-	 */
-	public function createSnapshotWithoutLock(string $reason, bool $rotate = true): array
-	{
-		return $this->doCreateSnapshot($reason, $rotate, []);
-	}
-
-	/**
 	 * @param list<string> $rotationExcludeIds
 	 * @return array{id: string, manifest: array<string, mixed>}
 	 */

@@ -1,39 +1,40 @@
 {
-	"name": "software-by-design/nextcloud-learncheck",
-	"description": "Provable training for teams and schools: question pools, flashcards, timed exams, assignments, certificates — on your Nextcloud",
-	"type": "project",
-	"license": "AGPL-3.0-or-later",
-	"authors": [
-		{
-			"name": "Alexander Mäule",
-			"email": "info@software-by-design.de"
-		}
-	],
-	"require": {
-		"php": ">=8.2"
-	},
-	"require-dev": {
-		"nextcloud/ocp": "^32.0 || ^33.0 || ^34.0 || ^35.0",
-		"phpunit/phpunit": "^9.6",
-		"doctrine/dbal": "^3.0",
-		"symfony/http-foundation": "^6.4",
-		"dg/bypass-finals": "^1.4",
-		"symfony/console": "^6.4 || ^7.0"
-	},
-	"autoload": {
-		"psr-4": {
-			"OCA\\LearnCheck\\": "lib/"
-		}
-	},
-	"autoload-dev": {
-		"psr-4": {
-			"OCA\\LearnCheck\\Tests\\": "tests/",
-			"OCP\\": "vendor/nextcloud/ocp/OCP/",
-			"NCU\\": "vendor/nextcloud/ocp/NCU/"
-		}
-	},
-	"scripts": {
-		"test": "phpunit",
-		"test:unit": "phpunit --testsuite unit"
-	}
+    "name": "software-by-design/nextcloud-learncheck",
+    "description": "Provable training for teams and schools: question pools, flashcards, timed exams, assignments, certificates \u2014 on your Nextcloud",
+    "type": "project",
+    "license": "AGPL-3.0-or-later",
+    "authors": [
+        {
+            "name": "Alexander M\u00e4ule",
+            "email": "info@software-by-design.de"
+        }
+    ],
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "dg/bypass-finals": "^1.4",
+        "doctrine/dbal": "^3.0",
+        "nextcloud/ocp": "^32.0 || ^33.0 || ^34.0 || ^35.0",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^9.6",
+        "symfony/console": "^6.4 || ^7.0",
+        "symfony/http-foundation": "^6.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "OCA\\LearnCheck\\": "lib/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "OCA\\LearnCheck\\Tests\\": "tests/",
+            "OCP\\": "vendor/nextcloud/ocp/OCP/",
+            "NCU\\": "vendor/nextcloud/ocp/NCU/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "test:unit": "phpunit --testsuite unit"
+    }
 }
