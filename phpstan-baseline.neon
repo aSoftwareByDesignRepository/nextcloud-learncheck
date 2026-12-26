@@ -1,0 +1,1519 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Method OCA\\LearnCheck\\AppInfo\\Application\:\:__construct\(\) has parameter \$urlParams with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/AppInfo/Application.php
+
+		-
+			message: '#^Parameter \#1 \$container of static method OCA\\LearnCheck\\Support\\NavGate\:\:register\(\) expects OCP\\AppFramework\\IAppContainer, Psr\\Container\\ContainerInterface given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/AppInfo/Application.php
+
+		-
+			message: '#^Call to an undefined method OCA\\LearnCheck\\Service\\UpgradeBackupService\:\:createSnapshotWithoutLock\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/ConfigTransfer/TransferHooks.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\ConfigTransfer\\TransferHooks\:\:settingsSectionForKey\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: lib/ConfigTransfer/TransferHooks.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\ConfigTransfer\\TransferService\:\:planRow\(\) has parameter \$bundleTables with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/ConfigTransfer/TransferService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Controller\\ApiController\:\:json\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/ApiController.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<int\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Controller/CompanionApiController.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Response\:\:setRecall\(\) expects string\|null, string\|false\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/CompanionApiController.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Syncevent\:\:setRecall\(\) expects string\|null, string\|false\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/CompanionApiController.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Controller\\CourseApiController\:\:courseOut\(\) has parameter \$c with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: lib/Controller/CourseApiController.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Controller\\CourseApiController\:\:lessonSegmentsOut\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/CourseApiController.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Controller\\CourseApiController\:\:moduleOut\(\) has parameter \$m with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: lib/Controller/CourseApiController.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Controller\\CourseApiController\:\:moduleOut\(\) has parameter \$p with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: lib/Controller/CourseApiController.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Controller\\CourseApiController\:\:poolOut\(\) has parameter \$p with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: lib/Controller/CourseApiController.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Controller\\CourseApiController\:\:questionOut\(\) has parameter \$q with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: lib/Controller/CourseApiController.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Import\:\:setReportJson\(\) expects string\|null, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/CourseApiController.php
+
+		-
+			message: '#^Parameter \#3 \$orderedIds of method OCA\\LearnCheck\\Service\\ModuleService\:\:reorder\(\) expects list\<int\>, array\<int\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/CourseApiController.php
+
+		-
+			message: '#^Method OCP\\AppFramework\\Http\\Response@anonymous/Controller/ExportApiController\.php\:269\:\:__construct\(\) has parameter \$lines with no value type specified in iterable type Traversable\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/ExportApiController.php
+
+		-
+			message: '#^Cannot call method format\(\) on DateTime\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: lib/Controller/LearnApiController.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Controller\\LearnApiController\:\:attemptOut\(\) has parameter \$a with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: lib/Controller/LearnApiController.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type OCA\\LearnCheck\\Db\\Assignment\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: lib/Controller/LearnApiController.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type OCA\\LearnCheck\\Db\\Course\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: lib/Controller/LearnApiController.php
+
+		-
+			message: '#^Parameter \#2 \$fileSize of class OCA\\LearnCheck\\Http\\FileRangeResponse constructor expects int, float\|int\<0, max\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Controller/MediaApiController.php
+
+		-
+			message: '#^Parameter \#2 \$fileSize of static method OCA\\LearnCheck\\Http\\FileRangeResponse\:\:parseRange\(\) expects int, float\|int\<0, max\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/MediaApiController.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Controller\\PageController\:\:page\(\) has parameter \$boot with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/PageController.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Controller\\PageController\:\:page\(\) has parameter \$templateParams with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/PageController.php
+
+		-
+			message: '#^Parameter \#1 \$data of class OCP\\AppFramework\\Http\\DataDownloadResponse constructor expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/ReportApiController.php
+
+		-
+			message: '#^Parameter \#1 \$gids of method OCA\\LearnCheck\\Service\\SettingsService\:\:setAccessAllowedGroupIds\(\) expects list\<string\>, array\<string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/SettingsApiController.php
+
+		-
+			message: '#^Parameter \#1 \$uids of method OCA\\LearnCheck\\Service\\SettingsService\:\:setAccessAllowedUserIds\(\) expects list\<string\>, array\<string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/SettingsApiController.php
+
+		-
+			message: '#^Cannot call method format\(\) on DateTime\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: lib/Controller/ShareApiController.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setAssignmentId\(\) expects int\|null, DateTime\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/AttemptMapper.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setConfigJson\(\) expects string\|null, DateTime\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/AttemptMapper.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setCreatedAt\(\) expects DateTime\|null, DateTime\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/AttemptMapper.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setExpiresAt\(\) expects DateTime\|null, DateTime\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/AttemptMapper.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setModuleId\(\) expects int\|null, DateTime\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/AttemptMapper.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setPoolId\(\) expects int, DateTime\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/AttemptMapper.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setQuestionIds\(\) expects string\|null, DateTime\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/AttemptMapper.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setQuizKind\(\) expects string, DateTime\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/AttemptMapper.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setRequestId\(\) expects string\|null, DateTime\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/AttemptMapper.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setSeed\(\) expects string, DateTime\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/AttemptMapper.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setStartedAt\(\) expects DateTime\|null, DateTime\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/AttemptMapper.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setUserId\(\) expects string, DateTime\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/AttemptMapper.php
+
+		-
+			message: '#^Call to an undefined method T of OCP\\AppFramework\\Db\\Entity\:\:getCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Db/LrcMapper.php
+
+		-
+			message: '#^Call to an undefined method T of OCP\\AppFramework\\Db\\Entity\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Db/LrcMapper.php
+
+		-
+			message: '#^Call to an undefined method T of OCP\\AppFramework\\Db\\Entity\:\:setUpdatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Db/LrcMapper.php
+
+		-
+			message: '#^Parameter \#2 \$type of method OCP\\DB\\QueryBuilder\\IQueryBuilder\:\:createNamedParameter\(\) expects 0\|1\|2\|3\|16\|101\|102\|''boolean''\|''date''\|''date_immutable''\|''datetime''\|''datetime_immutable''\|''datetimetz''\|''datetimetz_immutable''\|''json''\|''time'', 1\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/MisconceptionMapper.php
+
+		-
+			message: '#^Parameter \#2 \$type of method OCP\\DB\\QueryBuilder\\IQueryBuilder\:\:createNamedParameter\(\) expects 0\|1\|2\|3\|16\|101\|102\|''boolean''\|''date''\|''date_immutable''\|''datetime''\|''datetime_immutable''\|''datetimetz''\|''datetimetz_immutable''\|''json''\|''time'', 1\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/ObjectiveMapper.php
+
+		-
+			message: '#^Parameter \#2 \$params of method OCP\\IDBConnection\:\:executeQuery\(\) expects array\<string\>, array\<int, int\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Db/QuestionMapper.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Db\\ShareMapper\:\:findForUser\(\) has parameter \$groupIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Db/ShareMapper.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Exception\\DomainException\:\:__construct\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Exception/DomainException.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Exception\\ValidationException\:\:__construct\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Exception/ValidationException.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Http\\FileRangeResponse\:\:__construct\(\) has parameter \$range with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Http/FileRangeResponse.php
+
+		-
+			message: '#^Parameter \#2 \$length of function fread expects int\<1, max\>, \(float\<min, 8192\.0\>\|int\<min, 8192\>\) given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Http/FileRangeResponse.php
+
+		-
+			message: '#^Call to an undefined method object\:\:managersFor\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Integration/AzcOrgBridge.php
+
+		-
+			message: '#^Call to an undefined method object\:\:teamIdsFor\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Integration/AzcOrgBridge.php
+
+		-
+			message: '#^Parameter \#2 \$params of method OCP\\IDBConnection\:\:executeQuery\(\) expects array\<string\>, array\<int, int\|string\> given\.$#'
+			identifier: argument.type
+			count: 3
+			path: lib/Integration/CirclesBridge.php
+
+		-
+			message: '#^Call to an undefined method object\:\:getPublishedArticle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Integration/TicketCheckKbBridge.php
+
+		-
+			message: '#^Parameter \#3 \$public_key of function sodium_crypto_sign_verify_detached expects non\-empty\-string, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/License/Lrc2Codec.php
+
+		-
+			message: '#^Parameter \#1 \$text of method OCP\\IL10N\:\:t\(\) expects non\-empty\-string, string given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Middleware/ApiExceptionMiddleware.php
+
+		-
+			message: '#^Call to method getInner\(\) on an unknown class OC\\DB\\ConnectionAdapter\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Repair/EnsureLearnCheckSchema.php
+
+		-
+			message: '#^Call to method getTable\(\) on an unknown class OC\\DB\\SchemaWrapper\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Repair/EnsureLearnCheckSchema.php
+
+		-
+			message: '#^Call to method getWrappedSchema\(\) on an unknown class OC\\DB\\SchemaWrapper\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Repair/EnsureLearnCheckSchema.php
+
+		-
+			message: '#^Call to method hasTable\(\) on an unknown class OC\\DB\\SchemaWrapper\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Repair/EnsureLearnCheckSchema.php
+
+		-
+			message: '#^Class OC\\DB\\ConnectionAdapter not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Repair/EnsureLearnCheckSchema.php
+
+		-
+			message: '#^Instantiated class OC\\DB\\SchemaWrapper not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Repair/EnsureLearnCheckSchema.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Repair\\EnsureLearnCheckSchema\:\:createSchemaWrapper\(\) has invalid return type OC\\DB\\SchemaWrapper\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Repair/EnsureLearnCheckSchema.php
+
+		-
+			message: '#^Parameter \#1 \$schema of static method OCA\\LearnCheck\\Migration\\LearnCheckSchema\:\:apply\(\) expects OCP\\DB\\ISchemaWrapper, OC\\DB\\SchemaWrapper given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Repair/EnsureLearnCheckSchema.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Search\\CourseSearchProvider\:\:getOrder\(\) has parameter \$routeParameters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Search/CourseSearchProvider.php
+
+		-
+			message: '#^Cannot cast float\|int\|list\<float\|int\|string\>\|string to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: lib/Service/AiAssistService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Aijob\:\:setInputJson\(\) expects string\|null, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/AiAssistService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Aijob\:\:setResultJson\(\) expects string\|null, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/AiAssistService.php
+
+		-
+			message: '#^Parameter \#2 \$params of method OCP\\IDBConnection\:\:executeQuery\(\) expects array\<string\>, array\<int, int\<1, max\>\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Service/AiAssistService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\AssignmentService\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/AssignmentService.php
+
+		-
+			message: '#^Call to an undefined method object\:\:getPoolId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Call to an undefined method object\:\:getType\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Cannot call method getCourseId\(\) on OCA\\LearnCheck\\Db\\Pool\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\AttemptService\:\:coursePracticeQuestions\(\) has parameter \$recallByPool with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\AttemptService\:\:insertAttemptEvent\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\AttemptService\:\:respond\(\) has parameter \$recall with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\AttemptService\:\:shuffledCopy\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\AttemptService\:\:shuffledCopy\(\) should return list\<mixed\> but returns array\<int, mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\AttemptService\:\:snapshotRecallFirst\(\) has parameter \$poolRecallCache with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<OCA\\LearnCheck\\Db\\Question\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<mixed\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Parameter \#1 \$ids of method OCA\\LearnCheck\\Db\\QuestionMapper\:\:findByIds\(\) expects list\<int\>, non\-empty\-array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Parameter \#1 \$pool of method OCA\\LearnCheck\\Service\\AttemptService\:\:sample\(\) expects list\<OCA\\LearnCheck\\Db\\Question\>, non\-empty\-array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setPoolId\(\) expects int, int\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attempt\:\:setQuestionIds\(\) expects string\|null, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\AttemptEvent\:\:setPayloadJson\(\) expects string\|null, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Attsnap\:\:setSnapshotJson\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Response\:\:setPayload\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Response\:\:setRecall\(\) expects string\|null, string\|false\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Parameter \#2 \$pool of method OCA\\LearnCheck\\Service\\AttemptService\:\:adaptiveSample\(\) expects list\<OCA\\LearnCheck\\Db\\Question\>, non\-empty\-array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: lib/Service/AttemptService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\BlueprintService\:\:storeCache\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/BlueprintService.php
+
+		-
+			message: '#^Parameter \#1 \$modules of method OCA\\LearnCheck\\Service\\BlueprintService\:\:brokenCheckpoints\(\) expects list\<OCA\\LearnCheck\\Db\\Module\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/BlueprintService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\BlueprintCache\:\:setPayloadJson\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/BlueprintService.php
+
+		-
+			message: '#^Parameter \#2 \$activeQuestions of method OCA\\LearnCheck\\Service\\BlueprintService\:\:brokenCheckpoints\(\) expects array\<int, array\{id\: int, pool_id\: int, active\: int, stem\: string\}\>, array\<int, array\{id\: int, pool_id\: int, active\: 1, stem\: string\|null\}\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/BlueprintService.php
+
+		-
+			message: '#^Call to static method svg\(\) on an unknown class splitbrain\\phpQRCode\\QRCode\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Service/CertificatePdfService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\CompletionService\:\:issue\(\) has parameter \$ackEvidence with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/CompletionService.php
+
+		-
+			message: '#^Parameter \#1 \$signature of function sodium_crypto_sign_verify_detached expects non\-empty\-string, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/CompletionService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Completion\:\:setCertId\(\) expects string, null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/CompletionService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Completion\:\:setVerifyTokenHash\(\) expects string, null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/CompletionService.php
+
+		-
+			message: '#^Parameter \#2 \$secret_key of function sodium_crypto_sign_detached expects non\-empty\-string, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/CompletionService.php
+
+		-
+			message: '#^Parameter \#3 \$public_key of function sodium_crypto_sign_verify_detached expects non\-empty\-string, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/CompletionService.php
+
+		-
+			message: '#^Parameter \#3 \$ids of method OCA\\LearnCheck\\Service\\CourseDeletionService\:\:countIn\(\) expects list\<int\>, array given\.$#'
+			identifier: argument.type
+			count: 7
+			path: lib/Service/CourseDeletionService.php
+
+		-
+			message: '#^Parameter \#3 \$ids of method OCA\\LearnCheck\\Service\\CourseDeletionService\:\:deleteIn\(\) expects list\<int\>, array given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Service/CourseDeletionService.php
+
+		-
+			message: '#^Parameter \#3 \$ids of method OCA\\LearnCheck\\Service\\CourseDeletionService\:\:idsIn\(\) expects list\<int\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/CourseDeletionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\CourseService\:\:contentHashInput\(\) has parameter \$modules with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/CourseService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\CourseService\:\:contentHashInput\(\) has parameter \$questions with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/CourseService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\CourseService\:\:contentHashInput\(\) should return string but returns string\|false\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/CourseService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\CourseService\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/CourseService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\CourseService\:\:listFor\(\) should return list\<OCA\\LearnCheck\\Db\\Course\> but returns array\.$#'
+			identifier: return.type
+			count: 2
+			path: lib/Service/CourseService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\CourseService\:\:listShares\(\) should return list\<OCA\\LearnCheck\\Db\\Share\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/CourseService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\CourseService\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/CourseService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Service/CourseService.php
+
+		-
+			message: '#^Parameter \#1 \$in of method OCA\\LearnCheck\\Service\\CourseService\:\:dedupe\(\) expects list\<OCA\\LearnCheck\\Db\\Course\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/CourseService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Response\:\:setRecall\(\) expects string\|null, string\|false\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/FlashcardReviewService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\FsrsLiteScheduler\:\:dot\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/FsrsLiteScheduler.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\FsrsLiteScheduler\:\:schedule\(\) should return array\{box\: int, due_at\: DateTimeImmutable\} but returns array\.$#'
+			identifier: return.type
+			count: 2
+			path: lib/Service/FsrsLiteScheduler.php
+
+		-
+			message: '#^Offset ''difficulty'' on array\{box\: int, due_at\: DateTimeImmutable\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: lib/Service/FsrsLiteScheduler.php
+
+		-
+			message: '#^Offset ''stability'' on array\{box\: int, due_at\: DateTimeImmutable\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: lib/Service/FsrsLiteScheduler.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\GamificationService\:\:history\(\) should return list\<OCA\\LearnCheck\\Db\\Ledger\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/GamificationService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\GamificationService\:\:recordReviewClaimed\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/GamificationService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Ledger\:\:setPayload\(\) expects string\|null, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/GamificationService.php
+
+		-
+			message: '#^Parameter \#6 \$payload of method OCA\\LearnCheck\\Service\\GamificationService\:\:award\(\) expects string\|null, string\|false given\.$#'
+			identifier: argument.type
+			count: 3
+			path: lib/Service/GamificationService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 2
+			path: lib/Service/HeatmapService.php
+
+		-
+			message: '#^Parameter \#2 \$params of method OCP\\IDBConnection\:\:executeQuery\(\) expects array\<string\>, array\<int, int\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/HeatmapService.php
+
+		-
+			message: '#^Parameter \#2 \$params of method OCP\\IDBConnection\:\:executeQuery\(\) expects array\<string\>, array\<int, int\|string\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Service/HeatmapService.php
+
+		-
+			message: '#^Parameter \#2 \$params of method OCP\\IDBConnection\:\:executeQuery\(\) expects array\<string\>, list\<int\> given\.$#'
+			identifier: argument.type
+			count: 3
+			path: lib/Service/HeatmapService.php
+
+		-
+			message: '#^Parameter \#2 \$params of method OCP\\IDBConnection\:\:executeQuery\(\) expects array\<string\>, list\<int\|string\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Service/HeatmapService.php
+
+		-
+			message: '#^If condition is always false\.$#'
+			identifier: if.alwaysFalse
+			count: 1
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\KjugoImportService\:\:countMediaFlags\(\) has parameter \$tables with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\KjugoImportService\:\:import\(\) has parameter \$opts with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\KjugoImportService\:\:mapQuestion\(\) has parameter \$answers with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\KjugoImportService\:\:mapQuestion\(\) has parameter \$row with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\KjugoImportService\:\:resolveOwner\(\) has parameter \$kjugoUsers with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\KjugoImportService\:\:resolveOwner\(\) has parameter \$kurs with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Offset ''fallback'' on array\{type\: string, stem\: string, payload\: array\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<non\-empty\-string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Parameter \#1 \$string of function strip_tags expects string, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Parameter \#1 \$string of function trim expects string, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Import\:\:setReportJson\(\) expects string\|null, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Parameter \#3 \$subject of function preg_replace expects array\<float\|int\|string\>\|string, string\|null given\.$#'
+			identifier: argument.type
+			count: 4
+			path: lib/Service/KjugoImportService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\LearningService\:\:submitDailyChallenge\(\) has parameter \$answers with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/LearningService.php
+
+		-
+			message: '#^Parameter \#1 \$ids of method OCA\\LearnCheck\\Db\\QuestionMapper\:\:findByIds\(\) expects list\<int\>, array\<int\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/LearningService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Daily\:\:setQuestionIds\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/LearningService.php
+
+		-
+			message: '#^Parameter \#6 \$payload of method OCA\\LearnCheck\\Service\\GamificationService\:\:awardClaimed\(\) expects string\|null, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/LearningService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\LicenseService\:\:apply\(\) should return array but returns array\<string, array\<string, mixed\>\|bool\|int\|string\>\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/LicenseService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\MarkdownRenderer\:\:inline\(\) should return string but returns string\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/MarkdownRenderer.php
+
+		-
+			message: '#^Parameter \#3 \$subject of function preg_replace expects array\<float\|int\|string\>\|string, string\|null given\.$#'
+			identifier: argument.type
+			count: 3
+			path: lib/Service/MarkdownRenderer.php
+
+		-
+			message: '#^Parameter \#3 \$subject of function preg_replace_callback expects array\<float\|int\|string\>\|string, string\|null given\.$#'
+			identifier: argument.type
+			count: 4
+			path: lib/Service/MarkdownRenderer.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between array\{\} and array\{\} will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: lib/Service/MarkdownRenderer.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between null and null will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: lib/Service/MarkdownRenderer.php
+
+		-
+			message: '#^Binary operation "/" between 0\.0 and 0\.0 results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Call to function in_array\(\) with arguments ''not_started'', array\{''needs_review'', ''decaying''\} and true will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Comparison operation "\<" between \*NEVER\* and 60 results in an error\.$#'
+			identifier: smaller.invalid
+			count: 1
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Comparison operation "\<\=" between 2147483647\|9223372036854775807 and 30 is always false\.$#'
+			identifier: smallerOrEqual.alwaysFalse
+			count: 1
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Comparison operation "\>\=" between \*NEVER\* and 3 results in an error\.$#'
+			identifier: greaterOrEqual.invalid
+			count: 1
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Comparison operation "\>\=" between \*NEVER\* and 5 results in an error\.$#'
+			identifier: greaterOrEqual.invalid
+			count: 1
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Comparison operation "\>\=" between \*NEVER\* and int results in an error\.$#'
+			identifier: greaterOrEqual.invalid
+			count: 1
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\MasteryProjectionService\:\:moduleLessThan\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Offset ''last_unix'' on array\{evidence_count\: 1, weighted_correct\: float, weighted_total\: float, last_unix\: null\} on left side of \?\? always exists and is always null\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Parameter \#2 \$params of method OCP\\IDBConnection\:\:executeQuery\(\) expects array\<string\>, array\<int, int\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Parameter \#2 \$params of method OCP\\IDBConnection\:\:executeQuery\(\) expects array\<string\>, array\<int, int\|string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Result of && is always false\.$#'
+			identifier: booleanAnd.alwaysFalse
+			count: 4
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between null and null will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 2
+			path: lib/Service/MasteryProjectionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\MediaService\:\:register\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/MediaService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\MediaService\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/MediaService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\MisconceptionFeedbackService\:\:remediationForQuestion\(\) has parameter \$optionFeedback with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/MisconceptionFeedbackService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\MisconceptionFeedbackService\:\:remediationForQuestion\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/MisconceptionFeedbackService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{objective_id\: int, title\: string, answered\: int\<1, max\>, correct\: int, incorrect\: int\<0, max\>, top_misconception\: array\{code\: string, title\: string, count\: int\<1, max\>\}\|null, remediation\: array\{lesson_module_id\: int\|null, practice_available\: bool\}\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Service/MisconceptionFeedbackService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\AttemptEvent\:\:setPayloadJson\(\) expects string\|null, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/MisconceptionFeedbackService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\MisconceptionService\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/MisconceptionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\MisconceptionService\:\:expectedRevision\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/MisconceptionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\MisconceptionService\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/MisconceptionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ModuleService\:\:bindPool\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ModuleService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ModuleService\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ModuleService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ModuleService\:\:listFor\(\) should return list\<OCA\\LearnCheck\\Db\\Module\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/ModuleService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ModuleService\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ModuleService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ModuleService\:\:validateLessonSegments\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ModuleService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ModuleService\:\:validatePayload\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ModuleService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Module\:\:setPayloadJson\(\) expects string\|null, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Service/ModuleService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\NotificationService\:\:send\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/NotificationService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ObjectiveService\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ObjectiveService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ObjectiveService\:\:delete\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ObjectiveService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ObjectiveService\:\:expectedRevision\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ObjectiveService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ObjectiveService\:\:objectiveOut\(\) has parameter \$prereqIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ObjectiveService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ObjectiveService\:\:optionalInt\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ObjectiveService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ObjectiveService\:\:optionalNullableInt\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ObjectiveService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ObjectiveService\:\:replaceLinks\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ObjectiveService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ObjectiveService\:\:replacePrereqs\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ObjectiveService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ObjectiveService\:\:requiredInt\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ObjectiveService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ObjectiveService\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ObjectiveService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\<string, mixed\>\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Service/ObjectiveService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ObligationService\:\:byAssignment\(\) should return list\<OCA\\LearnCheck\\Db\\Obligation\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/ObligationService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ObligationService\:\:openFor\(\) should return list\<OCA\\LearnCheck\\Db\\Obligation\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/ObligationService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(non\-empty\-list\<int\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Service/PreferenceService.php
+
+		-
+			message: '#^Parameter \#2 \$array of function array_map expects array, list\<string\>\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/PreferenceService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\QuestionImportService\:\:choicePayload\(\) has parameter \$c with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/QuestionImportService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\QuestionImportService\:\:import\(\) should return array\{imported\: int, failed\: int, errors\: list\<array\{line\: int, message\: string\}\>, created_question_ids\: list\<int\>\} but returns array\{imported\: int\<0, max\>, failed\: int\<0, max\>, errors\: list\<array\{line\: int\<2, max\>, message\: string\|false\}\>, created_question_ids\: list\<int\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/QuestionImportService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\QuestionImportService\:\:rowToQuestionData\(\) has parameter \$row with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/QuestionImportService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\QuestionImportService\:\:validateOnly\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/QuestionImportService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\QuestionService\:\:createPool\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/QuestionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\QuestionService\:\:createQuestion\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/QuestionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\QuestionService\:\:listQuestions\(\) should return list\<OCA\\LearnCheck\\Db\\Question\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/QuestionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\QuestionService\:\:poolsForCourse\(\) should return list\<OCA\\LearnCheck\\Db\\Pool\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/QuestionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\QuestionService\:\:stampContentLang\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/QuestionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\QuestionService\:\:updatePool\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/QuestionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\QuestionService\:\:updateQuestion\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/QuestionService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Question\:\:setPayload\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Service/QuestionService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Question\:\:setTags\(\) expects string\|null, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/QuestionService.php
+
+		-
+			message: '#^Parameter \#1 \$v of method OCA\\LearnCheck\\Db\\Question\:\:setTags\(\) expects string\|null, string\|false\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/QuestionService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\QuizPrintPdfService\:\:letterForOptionId\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/QuizPrintPdfService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ReportingService\:\:csvRow\(\) has parameter \$cells with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ReportingService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ReportingService\:\:indexBy\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ReportingService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ReportingService\:\:isEvenSpread\(\) has parameter \$picks with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ReportingService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ReportingService\:\:pretestDeltas\(\) should return array\<string, array\{pretest_baseline_score\: float\|null, pretest_baseline_at\: string\|null, final_assessment_score\: float\|null, final_assessment_at\: string\|null, baseline_final_delta\: float\|null, baseline_final_status\: string\}\> but returns array\<int, array\{pretest_baseline_score\: float\|null, pretest_baseline_at\: string\|null, final_assessment_score\: float\|null, final_assessment_at\: string\|null, baseline_final_delta\: float\|null, baseline_final_status\: ''pending_baseline''\|''pending_final''\|''ready''\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/ReportingService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ReportingService\:\:query\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ReportingService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ReportingService\:\:row\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ReportingService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ReportingService\:\:scalar\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ReportingService.php
+
+		-
+			message: '#^Offset decimal\-int\-string on array\<string, array\{pretest_baseline_score\: float\|null, pretest_baseline_at\: string\|null, final_assessment_score\: float\|null, final_assessment_at\: string\|null, baseline_final_delta\: float\|null, baseline_final_status\: string\}\> on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: lib/Service/ReportingService.php
+
+		-
+			message: '#^Parameter \#2 \$columns of static method OCA\\LearnCheck\\Service\\ReportingService\:\:writeCsvStream\(\) expects list\<string\>, list\<int\|string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/ReportingService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ScoringService\:\:countCorrect\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ScoringService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ScoringService\:\:isPartial\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ScoringService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ScoringService\:\:requireOptions\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ScoringService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ScoringService\:\:score\(\) should return array\{correct\: bool\|null, needs_review\: bool, auto_scored\: bool, matched_rule\: string\|null\} but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/ScoringService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ScoringService\:\:scoreFreeText\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ScoringService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ScoringService\:\:scoreMulti\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ScoringService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ScoringService\:\:scoreNumeric\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ScoringService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ScoringService\:\:scoreOrdering\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ScoringService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ScoringService\:\:scoreSingle\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ScoringService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ScoringService\:\:scoreTrueFalse\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ScoringService.php
+
+		-
+			message: '#^Parameter \#2 \$params of method OCP\\IDBConnection\:\:executeQuery\(\) expects array\<string\>, array\<int, int\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/SessionPlanService.php
+
+		-
+			message: '#^Parameter \#2 \$params of method OCP\\IDBConnection\:\:executeQuery\(\) expects array\<string\>, array\<int, int\|string\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Service/SessionPlanService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\SettingsService\:\:setJson\(\) has parameter \$value with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/SettingsService.php
+
+		-
+			message: '#^Parameter \#2 \$value of method OCA\\LearnCheck\\Service\\SettingsService\:\:set\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Service/SettingsService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\ShareLinkService\:\:listForPool\(\) should return list\<OCA\\LearnCheck\\Db\\Pubshare\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/ShareLinkService.php
+
+		-
+			message: '#^Parameter \#2 \$params of method OCP\\IDBConnection\:\:executeQuery\(\) expects array\<string\>, array\<int, int\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/StudyTeamService.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''Ο'' \(''Ο'', ''Ο''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: lib/Service/TextNormalizer.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''і'' \(''і'', ''і''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: lib/Service/TextNormalizer.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\TextNormalizer\:\:levenshtein\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/TextNormalizer.php
+
+		-
+			message: '#^Call to function in_array\(\) with arguments string, array\{\} and true will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 2
+			path: lib/Service/UpgradeBackupService.php
+
+		-
+			message: '#^Empty array passed to foreach\.$#'
+			identifier: foreach.emptyArray
+			count: 2
+			path: lib/Service/UpgradeBackupService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\UpgradeBackupService\:\:copyFolderTree\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: lib/Service/UpgradeBackupService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Service\\UpgradeBackupService\:\:restoreAppDataFolders\(\) returns void but does not have any side effects\.$#'
+			identifier: void.pure
+			count: 1
+			path: lib/Service/UpgradeBackupService.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 2
+			path: lib/Service/UpgradeBackupService.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Support\\CalibrationInsight\:\:add\(\) has parameter \$state with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Support/CalibrationInsight.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Support\\CalibrationInsight\:\:finish\(\) has parameter \$state with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Support/CalibrationInsight.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\<string, mixed\>\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Support/SessionPlanner.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Support\\TfLabels\:\:forPayload\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Support/TfLabels.php
+
+		-
+			message: '#^Method OCA\\LearnCheck\\Support\\TopicInterleaver\:\:order\(\) has parameter \$questions with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Support/TopicInterleaver.php
