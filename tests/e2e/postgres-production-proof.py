@@ -39,6 +39,19 @@ SHARED_EXACT_NAMES = {
 # It verifies only because postgres.yml explicitly swaps in the matching test
 # public key for this isolated harness; production builds use the embedded
 # vendor key and reject it.
+# argus SF-01: revoke app-passwords minted by this run (admin uid).
+import atexit as _apx_atexit
+def _apx_ids():
+    import subprocess as _s, re as _r
+    o = _s.run("docker compose -f /home/alex/Development/nextcloud-dev/nextcloud/docker-compose.yml exec -T -u www-data nextcloud php occ user:auth-tokens:list admin".split(), capture_output=True, text=True).stdout
+    return {int(m.group(1)) for m in _r.finditer(r"\|\s*(\d+)\s*\|", o)}
+_apx_pre = _apx_ids()
+def _apx_clean():
+    for _i in _apx_ids() - _apx_pre:
+        import subprocess as _s
+        _s.run("docker compose -f /home/alex/Development/nextcloud-dev/nextcloud/docker-compose.yml exec -T -u www-data nextcloud php occ user:auth-tokens:delete admin".split() + [str(_i)], capture_output=True)
+_apx_atexit.register(_apx_clean)
+
 TEST_LICENSE_WIRE = "LRC2.eyJ2IjoyLCJwcm9kdWN0IjoibGVhcm5jaGVjayIsImN1c3RvbWVySWQiOiJpc29sYXRlZC1wZy10ZXN0IiwiaXNzdWVkQXQiOiIyMDI2LTAxLTAxIiwidmFsaWRVbnRpbCI6IjIwOTktMTItMzEiLCJtb2JpbGVTZWF0cyI6MTAwLCJ0aWVyIjoiZWR1In0.ev5A5U2vLbtpKZSkYwTy2SrFIEur5vpGf-gaS_liStKSt7AspBs6ZYJvGko1mYoY1j9TcFrXpl63nES_xfYsDQ"
 
 

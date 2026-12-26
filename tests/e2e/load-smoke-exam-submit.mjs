@@ -20,6 +20,12 @@ import { dirname, join } from 'node:path'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { acquireSharedInstanceLock, releaseSharedInstanceLock } from './shared-instance-lock.mjs'
+import { execSync as __apx_exec } from 'node:child_process';
+// argus SF-01: revoke app-passwords minted by this run (admin uid)
+const __apxIds = () => ([...(__apx_exec('docker compose -f /home/alex/Development/nextcloud-dev/nextcloud/docker-compose.yml exec -T -u www-data nextcloud php occ user:auth-tokens:list admin', {encoding:'utf8'}).matchAll(/\|\s*(\d+)\s*\|/g))].map(m => +m[1]));
+const __apxPre = new Set(__apxIds());
+process.on('exit', () => { try { for (const i of __apxIds()) if (!__apxPre.has(i)) __apx_exec('docker compose -f /home/alex/Development/nextcloud-dev/nextcloud/docker-compose.yml exec -T -u www-data nextcloud php occ user:auth-tokens:delete admin ' + i); } catch {} });
+
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const COMPOSE_ROOT = join(HERE, '..', '..', '..', '..')
